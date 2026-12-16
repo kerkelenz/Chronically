@@ -42,9 +42,12 @@ that has run anywhere but your machine — write a new one.
 
 ## Workflow
 
-- **Never commit or push.** Implement, verify, then report: files changed (path
-  - one-line purpose), verification results, and anything that didn't land.
-    The developer tests on web + Android + iOS and commits himself.
+- **Commit locally when asked; never push.** Implement, verify, then commit on
+  the task's branch when the task says to, and report: commit hash, files
+  changed (path + one-line purpose), verification results, and anything that
+  didn't land. Never `git push`, never open or merge a pull request, never
+  change a remote — the developer tests on web + Android + iOS and pushes
+  himself. A hook enforces this (.claude/hooks/guard-bash.mjs).
 - Verification means observable outcomes, not "it builds". Say plainly when
   something is untested or couldn't be checked.
 - Changes land on **both platforms** unless the task is explicitly one-platform.
@@ -137,3 +140,28 @@ who notices things, never as a product announcing features.
 - Core tracking is free forever. Premium (planned) sells understanding —
   insights, weather — never access to a user's own data or exports.
 - Accessibility is specced, not assumed: real labels, real hit targets.
+
+## Claude Code setup
+
+`.claude/` holds the shared Claude Code setup. Skills and agents point back to
+this file for the rules; they don't restate them.
+
+- Skills (`.claude/skills/`):
+  - `gates`: the full CI check list, in order, reported per gate with counts.
+  - `migration`: how to make a schema change safely.
+  - `cross-platform-change`: the web↔mobile screen map, paired files and UI kits.
+  - `release`: the version bump, EAS commands and App Store copy checklist.
+    Kevin runs the builds.
+  - `verify-landed`: checks a commit or PR against its spec, item by item.
+- Agents (`.claude/agents/`):
+  - `brand-reviewer`: brand, tone, Chronicle and accessibility findings on a diff.
+  - `parity-reviewer`: where web and mobile now behave or read differently.
+  - `test-writer`: writes failing tests first, then stops.
+- Hooks (`.claude/hooks/`, registered in `.claude/settings.json`):
+  - they block `git push`, PRs and remote changes;
+  - they block force-adding or adding secrets, and `--no-verify`;
+  - they block edits to migrations that have already shipped, and to `.env` files;
+  - they re-run the paired-files check after editing either side of a pair and
+    before a session ends.
+- Personal overrides go in `.claude/settings.local.json` (gitignored). Deny
+  rules in the shared file still win.

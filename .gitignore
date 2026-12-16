@@ -27,3 +27,6 @@ server/.env 1
 # Anchored to server/ — a bare "scripts/" also hid .github/scripts/, so CI's own
 # scripts were never committed.
 server/scripts/
+
+# Claude Code: personal overrides stay local; .claude/settings.json is shared
+.claude/settings.local.json
