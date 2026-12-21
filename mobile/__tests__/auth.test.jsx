@@ -1,17 +1,28 @@
-import { render, screen, fireEvent } from "@testing-library/react-native";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import LoginScreen from "../app/(auth)/login";
 import RegisterScreen from "../app/(auth)/register";
 import ForgotPasswordScreen from "../app/(auth)/forgot-password";
 
-jest.mock("../lib/api", () => ({ __esModule: true, default: { post: jest.fn(async () => ({ data: {} })) } }));
-jest.mock("../context/AuthContext", () => ({ useAuth: () => ({ login: jest.fn(), register: jest.fn() }) }));
+const mockAuth = { signIn: jest.fn(), signUp: jest.fn() };
+const mockResend = jest.fn();
+jest.mock("../lib/api", () => ({
+  __esModule: true,
+  default: { post: jest.fn(async () => ({ data: {} })) },
+  resendVerification: (...args) => mockResend(...args),
+}));
+// the names the real context exports, so the forms are really exercised
+jest.mock("../context/AuthContext", () => ({ useAuth: () => mockAuth }));
 jest.mock("../lib/openLink", () => ({ openLink: jest.fn() }));
 // decoration with animation or images; not what these tests are about
 jest.mock("../components/FloatingPetals", () => () => null);
 jest.mock("../components/BrandWordmark", () => () => null);
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockAuth.signIn = jest.fn();
+  mockAuth.signUp = jest.fn();
+});
 
 describe("every field announces its name", () => {
   it.each([
@@ -44,5 +55,77 @@ describe("text links are announced as links, are big enough to hit, and go somew
     fireEvent.press(link);
     if (target) expect(router[method]).toHaveBeenCalledWith(target);
     else expect(router[method]).toHaveBeenCalled();
+  });
+});
+
+const VERIFY = "Please verify your email before logging in.";
+
+async function failVerifyLogin(email = "  Megan@Example.com ") {
+  mockAuth.signIn.mockRejectedValue(new Error(VERIFY));
+  render(<LoginScreen />);
+  fireEvent.changeText(screen.getByLabelText("Email"), email);
+  fireEvent.changeText(screen.getByLabelText("Password"), "hunter2hunter2");
+  fireEvent.press(screen.getByText("Log in"));
+  await screen.findByText("Please verify your email, then log in.");
+}
+
+describe("an unverified log in can ask for the email again", () => {
+  it("offers the button only after the verify message", async () => {
+    mockAuth.signIn.mockRejectedValue(new Error("Invalid credentials"));
+    render(<LoginScreen />);
+    fireEvent.changeText(screen.getByLabelText("Email"), "a@b.co");
+    fireEvent.changeText(screen.getByLabelText("Password"), "x");
+    fireEvent.press(screen.getByText("Log in"));
+    await screen.findByText("Invalid credentials");
+    expect(screen.queryByText("Send the email again")).toBeNull();
+  });
+
+  it("posts the trimmed, lower-cased email and then shows the server's message", async () => {
+    mockResend.mockResolvedValue({ data: { message: "If that email needs verification, a new link has been sent." } });
+    await failVerifyLogin();
+    expect(screen.getByText("Didn't get the email? Check spam, or we can send it again.")).toBeTruthy();
+    const button = screen.getByRole("button", { name: "Send the email again" });
+    fireEvent.press(button);
+    await screen.findByText("If that email needs verification, a new link has been sent.");
+    expect(mockResend).toHaveBeenCalledWith("megan@example.com");
+    expect(screen.getByRole("button", { name: "Send again in 0:59" }).props.accessibilityState.disabled).toBe(true);
+    // pressing a disabled button does nothing
+    fireEvent.press(screen.getByRole("button", { name: "Send again in 0:59" }));
+    expect(mockResend).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the server's error when it fails, and lets them try again", async () => {
+    mockResend.mockRejectedValue({ response: { data: { error: "We couldn't send the email just now. Please try again in a minute." } } });
+    await failVerifyLogin();
+    fireEvent.press(screen.getByRole("button", { name: "Send the email again" }));
+    await screen.findByText("We couldn't send the email just now. Please try again in a minute.");
+    expect(screen.getByRole("button", { name: "Send the email again" }).props.accessibilityState.disabled).toBe(false);
+  });
+});
+
+describe("register", () => {
+  const fill = (password) => {
+    fireEvent.changeText(screen.getByLabelText("Username"), "megan");
+    fireEvent.changeText(screen.getByLabelText("Email"), "Megan@Example.com");
+    fireEvent.changeText(screen.getByLabelText("Password"), password);
+    fireEvent.changeText(screen.getByLabelText("Confirm password"), password);
+    fireEvent.press(screen.getByText("Create Account"));
+  };
+
+  it("asks for the same 8 characters the server does", async () => {
+    render(<RegisterScreen />);
+    fill("1234567");
+    expect(await screen.findByText("Password must be at least 8 characters.")).toBeTruthy();
+    expect(mockAuth.signUp).not.toHaveBeenCalled();
+  });
+
+  it("when the server couldn't send the email, says so and offers the button", async () => {
+    mockAuth.signUp.mockResolvedValue({ message: "Account created. We couldn't send the verification email just now — use 'Send the email again' on the log in screen.", emailFailed: true });
+    mockResend.mockResolvedValue({ data: { message: "If that email needs verification, a new link has been sent." } });
+    render(<RegisterScreen />);
+    fill("12345678");
+    expect(await screen.findByText(/We couldn't send the verification email just now/)).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Send the email again" }));
+    await waitFor(() => expect(mockResend).toHaveBeenCalledWith("megan@example.com"));
   });
 });

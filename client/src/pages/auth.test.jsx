@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
@@ -6,6 +6,7 @@ import LoginPage from "./LoginPage";
 import RegisterPage from "./RegisterPage";
 import ForgotPasswordPage from "./ForgotPasswordPage";
 import ResetPasswordPage from "./ResetPasswordPage";
+import axios from "axios";
 
 vi.mock("axios", () => ({ default: { post: vi.fn(async () => ({ data: {} })), get: vi.fn() } }));
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ user: null, login: vi.fn() }) }));
@@ -66,5 +67,84 @@ describe("every field announces its name", () => {
     // and nothing on the page is a field without one
     const fields = document.querySelectorAll("input:not([type=hidden]):not([aria-hidden=true]), select, textarea");
     expect(fields.length).toBe(names.length);
+  });
+});
+
+describe("an unverified account can ask for the email again", () => {
+  const VERIFY = "Please verify your email before logging in.";
+  const SENT = "If that email needs verification, a new link has been sent.";
+  beforeEach(() => vi.mocked(axios.post).mockReset());
+
+  async function failVerifyLogin(user) {
+    vi.mocked(axios.post).mockRejectedValueOnce({ response: { data: { error: VERIFY } } });
+    renderAt("/login", <LoginPage />);
+    await user.type(screen.getByLabelText("Email"), " Megan@Example.com ");
+    await user.type(screen.getByLabelText("Password"), "hunter2hunter2");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    await screen.findByText(VERIFY);
+  }
+
+  it("a wrong password does not offer it", async () => {
+    const user = userEvent.setup();
+    vi.mocked(axios.post).mockRejectedValueOnce({ response: { data: { error: "Invalid credentials" } } });
+    renderAt("/login", <LoginPage />);
+    await user.type(screen.getByLabelText("Email"), "a@b.co");
+    await user.type(screen.getByLabelText("Password"), "x");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    await screen.findByText("Invalid credentials");
+    expect(screen.queryByRole("button", { name: "Send the email again" })).toBeNull();
+  });
+
+  it("posts the typed email, shows the server's message, then waits 60 seconds", async () => {
+    const user = userEvent.setup();
+    await failVerifyLogin(user);
+    expect(screen.getByText("Didn't get the email? Check spam, or we can send it again.")).toBeTruthy();
+
+    vi.mocked(axios.post).mockResolvedValueOnce({ data: { message: SENT } });
+    await user.click(screen.getByRole("button", { name: "Send the email again" }));
+
+    expect((await screen.findByText(SENT)).getAttribute("role")).toBe("status");
+    const [url, body] = vi.mocked(axios.post).mock.calls.at(-1);
+    expect(url).toMatch(/\/api\/auth\/resend-verification$/);
+    expect(body).toEqual({ email: "megan@example.com" });
+
+    const wait = screen.getByRole("button", { name: "Send again in 0:59" });
+    expect(wait.disabled).toBe(true);
+    await user.click(wait);
+    expect(vi.mocked(axios.post).mock.calls.filter(([u]) => u.includes("resend-verification"))).toHaveLength(1);
+  });
+
+  it("shows the server's error when it fails and leaves the button usable", async () => {
+    const user = userEvent.setup();
+    await failVerifyLogin(user);
+    vi.mocked(axios.post).mockRejectedValueOnce({ response: { data: { error: "We couldn't send the email just now. Please try again in a minute." } } });
+    await user.click(screen.getByRole("button", { name: "Send the email again" }));
+    expect(await screen.findByText("We couldn't send the email just now. Please try again in a minute.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send the email again" }).disabled).toBe(false);
+  });
+
+  it("after sign-up, the check-your-email screen has the same button, and says so if the email failed", async () => {
+    const user = userEvent.setup();
+    const message = "Account created. We couldn't send the verification email just now — use 'Send the email again' on the log in screen.";
+    vi.mocked(axios.post).mockResolvedValueOnce({ data: { message, emailFailed: true } });
+    renderAt("/register", <RegisterPage />);
+    await user.type(screen.getByLabelText("Username"), "megan");
+    await user.type(screen.getByLabelText("Email"), "Megan@Example.com");
+    await user.type(screen.getByLabelText("Password"), "12345678");
+    await user.click(screen.getByRole("button", { name: "Create Account" }));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.queryByText(/We sent a verification link/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Send the email again" })).toBeTruthy();
+  });
+
+  it("a short password is stopped before the server is asked", async () => {
+    const user = userEvent.setup();
+    renderAt("/register", <RegisterPage />);
+    await user.type(screen.getByLabelText("Username"), "megan");
+    await user.type(screen.getByLabelText("Email"), "m@e.co");
+    await user.type(screen.getByLabelText("Password"), "1234567");
+    await user.click(screen.getByRole("button", { name: "Create Account" }));
+    expect(await screen.findByText("Password must be between 8 and 72 characters.")).toBeTruthy();
+    expect(axios.post).not.toHaveBeenCalled();
   });
 });

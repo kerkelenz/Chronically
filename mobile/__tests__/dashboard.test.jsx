@@ -30,8 +30,10 @@ jest.mock("../lib/api", () => ({
 jest.mock("../context/AuthContext", () => ({
   useAuth: () => ({ user: mockAuth.user, updateUser: jest.fn() }),
 }));
-// permission already settled, so the notification primer stays away
-jest.mock("../lib/pushNotifications", () => ({ getPermissionState: jest.fn(async () => "granted") }));
+// permission is "granted" unless a test says otherwise, so the notification
+// primer stays away by default
+const mockPush = { state: "granted" };
+jest.mock("../lib/pushNotifications", () => ({ getPermissionState: jest.fn(async () => mockPush.state) }));
 jest.mock("../lib/analytics", () => ({ track: jest.fn() }));
 // the icon pack draws natively; these tests only care which symptoms are listed
 jest.mock("../components/SymptomIcon", () => ({ SymptomIcon: () => null }));
@@ -68,6 +70,7 @@ beforeEach(() => {
   jest.setSystemTime(NOW);
   Object.assign(mockApi, { checkIns: [], flares: [], failFlares: false, loaded: false });
   mockAuth.user = baseUser();
+  mockPush.state = "granted";
 });
 afterEach(() => jest.useRealTimers());
 
@@ -182,5 +185,24 @@ describe("check-in header, dials and edit (phone)", () => {
     await openEdit(recent());
     expect(screen.getByText("Nausea")).toBeTruthy();
     expect(screen.queryByText("Emotional numbness")).toBeNull();
+  });
+});
+
+describe("notification primer waits for a first check-in", () => {
+  const primer = () => screen.queryByText("Want a nudge?");
+
+  test("a new user with permission undetermined and no check-ins is not asked", async () => {
+    mockPush.state = "undetermined";
+    await open();
+    // give the effect's async permission lookup time to land
+    await new Promise((r) => setTimeout(r, 50));
+    expect(primer()).toBeNull();
+  });
+
+  test("once there is a check-in, the primer is offered", async () => {
+    mockPush.state = "undetermined";
+    mockApi.checkIns = [checkInAgo(30 * HOUR)];
+    await open();
+    expect(await screen.findByText("Want a nudge?")).toBeTruthy();
   });
 });

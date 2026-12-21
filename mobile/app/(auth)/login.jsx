@@ -15,11 +15,13 @@ import ScreenBackground from "../../components/ScreenBackground";
 import FloatingPetals from "../../components/FloatingPetals";
 import BrandWordmark from "../../components/BrandWordmark";
 import { useAuth } from "../../context/AuthContext";
+import ResendVerification from "../../components/ResendVerification";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [needsVerify, setNeedsVerify] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { signIn } = useAuth();
   const router = useRouter();
@@ -30,6 +32,7 @@ export default function LoginScreen() {
       return;
     }
     setError("");
+    setNeedsVerify(false);
     setIsSubmitting(true);
     try {
       await signIn(email.trim().toLowerCase(), password);
@@ -38,6 +41,7 @@ export default function LoginScreen() {
       let msg = err.message;
       if (msg.toLowerCase().includes("verify")) {
         msg = "Please verify your email, then log in.";
+        setNeedsVerify(true);
       }
       setError(msg);
     } finally {
@@ -95,6 +99,7 @@ export default function LoginScreen() {
                 <Text style={styles.errorText}>{error}</Text>
               </View>
             )}
+            {needsVerify && <ResendVerification email={email} />}
 
             <TouchableOpacity
               style={[styles.button, isSubmitting && styles.buttonDisabled]}

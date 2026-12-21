@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import ResendVerification from "../components/ResendVerification";
 
 function RegisterPage() {
   const navigate = useNavigate();
@@ -11,15 +12,24 @@ function RegisterPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [emailFailedMessage, setEmailFailedMessage] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
+    // same rule as the server (8 to 72), checked before we ask it
+    if (password.length < 8 || password.length > 72) {
+      setError("Password must be between 8 and 72 characters.");
+      return;
+    }
     setLoading(true);
     try {
-      await axios.post(
+      const res = await axios.post(
         `${import.meta.env.VITE_API_URL}/api/auth/register`,
-        { username, email, password },
+        { username: username.trim(), email: email.trim().toLowerCase(), password },
       );
+      // the account exists either way; say so plainly if the email didn't go
+      if (res.data?.emailFailed) setEmailFailedMessage(res.data.message);
       setSubmitted(true);
     } catch (error) {
       setError(
@@ -152,8 +162,11 @@ function RegisterPage() {
             <>
               <p className="text-white font-medium text-sm">Check your email</p>
               <p className="text-white/80 text-xs leading-relaxed">
-                We sent a verification link to <span className="text-white">{email}</span>. Click it to activate your account.
+                {emailFailedMessage || (
+                  <>We sent a verification link to <span className="text-white">{email.trim().toLowerCase()}</span>. Click it to activate your account.</>
+                )}
               </p>
+              <ResendVerification email={email} />
               <button
                 onClick={() => navigate("/login")}
                 className="w-full py-2 rounded-full bg-white font-medium text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"

@@ -215,12 +215,14 @@ export default function DashboardScreen() {
     if (user && user.hasSeenWelcome === false) setShowWelcome(true);
   }, [user]);
 
-  // Ask about notifications once, and only after Welcome is out of the way —
-  // two modals stacked on a first launch is not a welcome. Asked once ever:
-  // "Not now" is remembered, and Profile is where it can be turned on later.
+  // Ask about notifications once, only after Welcome is out of the way — two
+  // modals stacked on a first launch is not a welcome — and only once there is
+  // a check-in to remind someone about: a first run should not meet a
+  // permission request before it has done anything. Asked once ever: "Not now"
+  // is remembered, and Profile is where it can be turned on later.
   useEffect(() => {
     let active = true;
-    if (!user || showWelcome) return;
+    if (!user || showWelcome || loading || checkIns.length === 0) return;
     (async () => {
       if (await getPushDeclined()) return;
       const state = await getPermissionState();
@@ -229,7 +231,7 @@ export default function DashboardScreen() {
     return () => {
       active = false;
     };
-  }, [user, showWelcome]);
+  }, [user, showWelcome, loading, checkIns.length]);
 
   useEffect(() => {
     if (!user || loading) return;

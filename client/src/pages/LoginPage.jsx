@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
 import BrandWordmark from "../components/BrandWordmark";
+import ResendVerification from "../components/ResendVerification";
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -173,6 +174,7 @@ function LoginPage() {
           />
 
           {error && <p className="text-white/85 text-xs">{error}</p>}
+          {error && error.toLowerCase().includes("verify") && <ResendVerification email={email} />}
 
           <button
             type="submit"

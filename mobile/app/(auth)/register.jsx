@@ -15,6 +15,7 @@ import ScreenBackground from "../../components/ScreenBackground";
 import FloatingPetals from "../../components/FloatingPetals";
 import BrandWordmark from "../../components/BrandWordmark";
 import { useAuth } from "../../context/AuthContext";
+import ResendVerification from "../../components/ResendVerification";
 import { openLink } from "../../lib/openLink";
 
 export default function RegisterScreen() {
@@ -25,6 +26,7 @@ export default function RegisterScreen() {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [registeredEmail, setRegisteredEmail] = useState("");
   const { signUp } = useAuth();
   const router = useRouter();
 
@@ -37,16 +39,18 @@ export default function RegisterScreen() {
       setError("Passwords do not match.");
       return;
     }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
       return;
     }
     setError("");
     setIsSubmitting(true);
     try {
-      const msg = await signUp(username.trim(), email.trim().toLowerCase(), password);
+      const address = email.trim().toLowerCase();
+      const data = await signUp(username.trim(), address, password);
+      setRegisteredEmail(address);
       setSuccessMessage(
-        msg || "Account created — check your email to verify, then log in."
+        data?.message || "Account created — check your email to verify, then log in."
       );
     } catch (err) {
       setError(err.message);
@@ -69,6 +73,7 @@ export default function RegisterScreen() {
           <View style={styles.card}>
             <Text style={styles.successTitle}>Almost there!</Text>
             <Text style={styles.successBody}>{successMessage}</Text>
+            <ResendVerification email={registeredEmail} />
             <TouchableOpacity
               style={styles.button}
               onPress={() => router.replace("/(auth)/login")}

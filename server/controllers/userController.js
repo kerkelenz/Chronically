@@ -57,6 +57,7 @@ const updateProfile = async (req, res) => {
         { where: { id: user.id } },
       );
 
+      try {
       await resend.emails.send({
         from: "Chronically <noreply@mychronically.app>",
         to: email,
@@ -70,6 +71,14 @@ const updateProfile = async (req, res) => {
           </div>
         `,
       });
+      } catch (emailError) {
+        console.error("Email-change verification failed to send:", emailError);
+        // nothing was confirmed, so don't leave a half-finished change behind
+        await User.update({ pendingEmail: null, verificationToken: null }, { where: { id: user.id } });
+        return res.status(502).json({
+          error: "We couldn't send the verification email just now. Your email hasn't changed — please try again in a minute.",
+        });
+      }
 
       return res.status(200).json({
         message: `A verification link has been sent to ${email}. Your email will update once confirmed.`,
