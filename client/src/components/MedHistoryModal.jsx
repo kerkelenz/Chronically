@@ -47,7 +47,7 @@ export default function MedHistoryModal({ open, med, token, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-full text-sm text-white/70 hover:text-white transition-colors"
+            className="px-4 py-2.5 rounded-full text-sm text-white/80 hover:text-white transition-colors"
           >
             Close
           </button>
@@ -61,7 +61,7 @@ export default function MedHistoryModal({ open, med, token, onClose }) {
             <button
               type="button"
               onClick={load}
-              className="text-xs text-white/70 hover:text-white transition-colors"
+              className="text-xs text-white/80 hover:text-white transition-colors"
               style={{ minHeight: 44 }}
             >
               Try again
@@ -85,7 +85,7 @@ export default function MedHistoryModal({ open, med, token, onClose }) {
                 style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.18)" }}
                 aria-label={`${describeChangeDate(entry.changedAt)}: ${lines.join(", ")}`}
               >
-                <p className="text-[11px] text-white/50">{describeChangeDate(entry.changedAt)}</p>
+                <p className="text-xs text-white/80">{describeChangeDate(entry.changedAt)}</p>
                 {lines.map((line, j) => (
                   <p key={j} className="text-sm text-white mt-0.5">{line}</p>
                 ))}

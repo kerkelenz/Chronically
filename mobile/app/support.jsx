@@ -10,6 +10,7 @@ import {
   SUPPORT_RESOURCES,
 } from "../theme/supportResources";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../theme/surfaces";
 /**
  * The support pathway. A door, not an intervention: always here, never
  * triggered by anything the app thinks it has detected.
@@ -90,13 +91,20 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     color: "rgba(255,255,255,0.85)",
     marginBottom: 22,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    overflow: "hidden",
   },
   list: { gap: 12 },
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     // generous padding: a real touch target, comfortably past 44pt tall
     paddingVertical: 18,
     paddingHorizontal: 16,
@@ -113,7 +121,14 @@ const styles = StyleSheet.create({
     fontFamily: "Lato_400Regular",
     fontSize: 14,
     lineHeight: 21,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     marginTop: 26,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    overflow: "hidden",
   },
 });

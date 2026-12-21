@@ -40,6 +40,7 @@ import {
   toDateOnly,
 } from "../../theme/appointments";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 const EMPTY_FORM = {
   doctorName: "", specialty: "", date: "", location: "",
   reason: "", notesBefore: "", notesAfter: "", followUpDate: "", status: "upcoming",
@@ -540,7 +541,9 @@ export default function AppointmentsScreen() {
     return (
       <ScreenBackground edges={["top", "left", "right"]}>
         <View style={styles.loadingCenter}>
-          <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
+          <View style={styles.loadingPanel}>
+            <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
+          </View>
         </View>
       </ScreenBackground>
     );
@@ -1150,7 +1153,7 @@ export default function AppointmentsScreen() {
                 value={form.doctorName}
                 onChangeText={(v) => setForm((f) => ({ ...f, doctorName: v }))}
                 placeholder="Dr. Smith" accessibilityLabel="Doctor name, required"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 autoCapitalize="words"
                 returnKeyType="next"
               />
@@ -1175,7 +1178,7 @@ export default function AppointmentsScreen() {
                 value={form.specialty}
                 onChangeText={(v) => setForm((f) => ({ ...f, specialty: v }))}
                 placeholder="Neurology" accessibilityLabel="Specialty"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 autoCapitalize="words"
                 returnKeyType="next"
               />
@@ -1223,7 +1226,7 @@ export default function AppointmentsScreen() {
                 value={form.location}
                 onChangeText={(v) => setForm((f) => ({ ...f, location: v }))}
                 placeholder="Hospital or clinic name" accessibilityLabel="Location"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 autoCapitalize="words"
                 returnKeyType="next"
               />
@@ -1235,7 +1238,7 @@ export default function AppointmentsScreen() {
                 value={form.reason}
                 onChangeText={(v) => setForm((f) => ({ ...f, reason: v }))}
                 placeholder="Annual checkup, follow-up, etc." accessibilityLabel="Reason for visit"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 autoCapitalize="sentences"
                 returnKeyType="next"
               />
@@ -1247,7 +1250,7 @@ export default function AppointmentsScreen() {
                 value={form.notesBefore}
                 onChangeText={(v) => setForm((f) => ({ ...f, notesBefore: v }))}
                 placeholder="Questions to ask, things to mention..." accessibilityLabel="Notes before"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 multiline
                 numberOfLines={2}
                 autoCapitalize="sentences"
@@ -1288,7 +1291,7 @@ export default function AppointmentsScreen() {
                     value={form.notesAfter}
                     onChangeText={(v) => setForm((f) => ({ ...f, notesAfter: v }))}
                     placeholder="What was discussed, next steps..." accessibilityLabel="Notes after"
-                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    placeholderTextColor="rgba(255,255,255,0.6)"
                     multiline
                     numberOfLines={2}
                     autoCapitalize="sentences"
@@ -1355,7 +1358,7 @@ export default function AppointmentsScreen() {
           value={prepText}
           onChangeText={setPrepText}
           placeholder="Questions to ask, symptoms to mention, refills to request…" accessibilityLabel="Notes for this visit"
-          placeholderTextColor="rgba(255,255,255,0.3)"
+          placeholderTextColor="rgba(255,255,255,0.6)"
           multiline
           numberOfLines={4}
           autoCapitalize="sentences"
@@ -1385,7 +1388,7 @@ export default function AppointmentsScreen() {
           value={outcomeText}
           onChangeText={setOutcomeText}
           placeholder="What was said, decisions, next steps…" accessibilityLabel="Visit notes"
-          placeholderTextColor="rgba(255,255,255,0.3)"
+          placeholderTextColor="rgba(255,255,255,0.6)"
           multiline
           numberOfLines={4}
           autoCapitalize="sentences"
@@ -1470,6 +1473,15 @@ export default function AppointmentsScreen() {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  loadingPanel: {
+    alignItems: "center",
+    gap: 12,
+    padding: 24,
+    borderRadius: 20,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+  },
   loadingCenter: {
     flex: 1,
     alignItems: "center",
@@ -1503,7 +1515,7 @@ const styles = StyleSheet.create({
   myDoctorsText: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   headerTitle: {
     fontFamily: "PlayfairDisplay_500Medium",
@@ -1559,10 +1571,10 @@ const styles = StyleSheet.create({
 
   // Card base
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     padding: 14,
   },
 
@@ -1596,8 +1608,8 @@ const styles = StyleSheet.create({
   },
   dayHeaderText: {
     fontFamily: "Lato_400Regular",
-    fontSize: 10,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
   dayGrid: {
     flexDirection: "row",
@@ -1636,10 +1648,10 @@ const styles = StyleSheet.create({
 
   // Popover
   popoverCard: {
-    backgroundColor: "rgba(255,255,255,0.2)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.4)",
+    borderColor: PANEL_BORDER,
     padding: 14,
     gap: 4,
   },
@@ -1662,13 +1674,13 @@ const styles = StyleSheet.create({
   popoverSpecialty: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   popoverClose: { padding: 4 },
   popoverDate: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   popoverRow: {
     flexDirection: "row",
@@ -1679,7 +1691,7 @@ const styles = StyleSheet.create({
   popoverDetail: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     flexShrink: 1,
   },
   popoverFooter: {
@@ -1696,8 +1708,8 @@ const styles = StyleSheet.create({
   },
   notesLabel: {
     fontFamily: "Lato_700Bold",
-    fontSize: 9,
-    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
   },
@@ -1711,20 +1723,26 @@ const styles = StyleSheet.create({
   pillUpcoming:  { backgroundColor: "rgba(124,107,174,0.4)" },
   statusPillText: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
+    fontSize: 12,
     color: "white",
   },
   extraText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
   },
 
   // Empty state
   emptyState: {
     alignItems: "center",
-    paddingVertical: 40,
     gap: 10,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    overflow: "hidden",
   },
   emptyIconCircle: {
     width: 56,
@@ -1743,7 +1761,7 @@ const styles = StyleSheet.create({
   emptySubtitle: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
     paddingHorizontal: 16,
   },
@@ -1766,18 +1784,26 @@ const styles = StyleSheet.create({
   section: { gap: 8 },
   sectionLabel: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.7)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    alignSelf: "flex-start",
+    overflow: "hidden",
   },
 
   // Appointment cards
   apptCard: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     padding: 14,
     gap: 8,
   },
@@ -1828,7 +1854,7 @@ const styles = StyleSheet.create({
   apptTimeText: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   apptDoctor: {
     fontFamily: "Lato_700Bold",
@@ -1838,7 +1864,7 @@ const styles = StyleSheet.create({
   apptMeta: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     flexShrink: 1,
   },
   apptDateFaded: {
@@ -1854,7 +1880,7 @@ const styles = StyleSheet.create({
   apptMetaFaded: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     flexShrink: 1,
   },
   pastPillRow: {
@@ -1869,7 +1895,7 @@ const styles = StyleSheet.create({
   },
   completedPillText: {
     fontFamily: "Lato_700Bold",
-    fontSize: 10,
+    fontSize: 12,
     color: "#E9F7EE",
   },
   cancelledPill: {
@@ -1880,17 +1906,23 @@ const styles = StyleSheet.create({
   },
   cancelledPillText: {
     fontFamily: "Lato_700Bold",
-    fontSize: 10,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
   noUpcoming: {
     alignItems: "center",
-    paddingVertical: 12,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    overflow: "hidden",
   },
   noUpcomingText: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
   },
   noUpcomingAddBtn: {
     marginTop: 12,
@@ -1951,7 +1983,7 @@ const styles = StyleSheet.create({
   reportShortcutText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     textDecorationLine: "underline",
   },
 
@@ -1967,7 +1999,7 @@ const styles = StyleSheet.create({
   happenText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.75)",
+    color: TEXT_SECONDARY,
   },
   happenBtns: {
     flexDirection: "row",
@@ -1995,7 +2027,7 @@ const styles = StyleSheet.create({
   happenNoText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.65)",
+    color: TEXT_SECONDARY,
   },
 
   // Completed: add-notes link + follow-up
@@ -2009,7 +2041,7 @@ const styles = StyleSheet.create({
   addNotesLinkText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     textDecorationLine: "underline",
   },
   followUpRow: {
@@ -2032,7 +2064,7 @@ const styles = StyleSheet.create({
   followUpText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     flexShrink: 1,
   },
   scheduleBtn: {
@@ -2164,7 +2196,7 @@ const styles = StyleSheet.create({
   segmentedBtnText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   segmentedBtnTextActive: {
     fontFamily: "Lato_700Bold",
@@ -2172,10 +2204,10 @@ const styles = StyleSheet.create({
   },
   // Doctor report card
   reportCard: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     padding: 16,
     gap: 8,
   },
@@ -2187,7 +2219,7 @@ const styles = StyleSheet.create({
   reportCardDesc: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     lineHeight: 18,
   },
   reportBtn: {
@@ -2205,7 +2237,7 @@ const styles = StyleSheet.create({
   outcomeMarksDone: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.65)",
+    color: TEXT_SECONDARY,
     marginTop: -8,
   },
   reportActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 4 },
@@ -2213,7 +2245,7 @@ const styles = StyleSheet.create({
   customizeText: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   reportBtnText: {
     fontFamily: "Lato_700Bold",
@@ -2223,7 +2255,7 @@ const styles = StyleSheet.create({
   reportBtnCaption: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     lineHeight: 16,
   },
   reportErrorText: {

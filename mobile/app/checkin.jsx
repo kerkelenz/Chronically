@@ -47,6 +47,7 @@ import {
 } from "../theme/checkinCopy";
 import { SUPPORT_TOAST_LINK } from "../theme/supportResources";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../theme/surfaces";
 // dedupe a name list case-insensitively, preserving first-seen order + casing
 function uniqByLower(arr) {
   const seen = new Set();
@@ -168,7 +169,7 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
         value={search}
         onChangeText={setSearch}
         placeholder="Search or add a symptom…" accessibilityLabel="Search or add a symptom"
-        placeholderTextColor="rgba(255,255,255,0.4)"
+        placeholderTextColor="rgba(255,255,255,0.6)"
         autoCapitalize="none"
         returnKeyType="done"
       />
@@ -626,6 +627,7 @@ export default function CheckInScreen() {
             accessibilityHint={toastSupport ? undefined : "Tap to continue"}
           >
           <Animated.View style={[styles.toastView, { opacity: toastOpacity }]}>
+            <View style={styles.toastPanel}>
             <Text style={styles.toastText}>{toastMessage}</Text>
             {toastSupport ? (
               <TouchableOpacity
@@ -651,6 +653,7 @@ export default function CheckInScreen() {
                 <Text style={styles.toastContinueText}>Continue</Text>
               </TouchableOpacity>
             ) : null}
+            </View>
           </Animated.View>
           </Pressable>
         ) : (
@@ -674,6 +677,8 @@ export default function CheckInScreen() {
             <View style={styles.outerWrap}>
               {/* ── Step content ───────────────────────────────────────── */}
               <View style={styles.stepWrap}>
+                {/* one panel per step; the review step is already made of panels */}
+                <View style={[styles.stepInner, step !== 7 && styles.stepPanel]}>
                 {/* Step 0 — Sleep (first check-in of the day only) */}
                 {step === 0 && (
                   <>
@@ -957,7 +962,7 @@ export default function CheckInScreen() {
                           returnKeyType="done"
                           autoFocus
                           placeholder="A few words, if you like"
-                          placeholderTextColor="rgba(255,255,255,0.4)"
+                          placeholderTextColor="rgba(255,255,255,0.6)"
                           accessibilityLabel="Anything else about today?"
                         />
                         <View style={styles.noteFooter}>
@@ -1055,6 +1060,7 @@ export default function CheckInScreen() {
                     </TouchableOpacity>
                   </View>
                 )}
+                </View>
               </View>
 
               {/* ── Back / Cancel (all steps except 8) ──────────────────── */}
@@ -1102,6 +1108,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 32,
   },
+  toastPanel: {
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 24,
+    padding: 20,
+    alignItems: "center",
+    alignSelf: "stretch",
+  },
   toastText: {
     fontFamily: "Lato_400Regular",
     fontSize: 17,
@@ -1115,13 +1130,13 @@ const styles = StyleSheet.create({
   toastContinueText: {
     fontFamily: "Lato_700Bold",
     fontSize: 15,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   toastSupportText: {
     fontFamily: "Lato_400Regular",
     fontSize: 15,
-    color: "rgba(255,255,255,0.75)",
+    color: TEXT_SECONDARY,
     textDecorationLine: "underline",
     textAlign: "center",
   },
@@ -1137,7 +1152,14 @@ const styles = StyleSheet.create({
   stepWrap: {
     flex: 1,
     justifyContent: "center",
-    gap: 24,
+  },
+  stepInner: { gap: 24 },
+  stepPanel: {
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 24,
+    padding: 20,
   },
 
   // Heading
@@ -1188,8 +1210,8 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
     textAlign: "center",
@@ -1197,7 +1219,7 @@ const styles = StyleSheet.create({
   searchHint: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.55)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   addChip: {
@@ -1257,9 +1279,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 14,
     borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
   },
   reviewSpacer: {
     width: 28,
@@ -1271,8 +1293,8 @@ const styles = StyleSheet.create({
   },
   reviewLabel: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     marginBottom: 3,
     textAlign: "center",
   },
@@ -1287,9 +1309,9 @@ const styles = StyleSheet.create({
   reviewSymptomsBox: {
     padding: 14,
     borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
   },
   reviewSymptomsHeader: {
     flexDirection: "row",
@@ -1320,7 +1342,7 @@ const styles = StyleSheet.create({
   addSymptomsLink: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.55)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   // the collapsed link needs a real target, not just its text box
@@ -1332,9 +1354,9 @@ const styles = StyleSheet.create({
   noteBox: {
     padding: 14,
     borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     gap: 8,
   },
   noteInput: {
@@ -1364,12 +1386,12 @@ const styles = StyleSheet.create({
   noteRemoveText: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.55)",
+    color: TEXT_SECONDARY,
   },
   noteCounter: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
   skipAnchor: { alignSelf: "center" },
   // the quiet Skip link needs a real target, not just its text box
@@ -1397,26 +1419,32 @@ const styles = StyleSheet.create({
   flareBoxChecked: { backgroundColor: "white", borderColor: "white" },
   flareTick: { color: "#7C6BAE", fontSize: 13, fontWeight: "700", lineHeight: 16 },
   flareCheckLabel: { fontFamily: "Lato_400Regular", fontSize: 14, color: "rgba(255,255,255,0.85)" },
-  flareCheckHelp: { fontFamily: "Lato_400Regular", fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 2 },
+  flareCheckHelp: { fontFamily: "Lato_400Regular", fontSize: 12, color: TEXT_SECONDARY, marginTop: 2 },
   skipLink: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.55)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   copiedNote: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
-    marginBottom: 2,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    overflow: "hidden",
   },
   sleepRowBox: {
     padding: 14,
     borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     gap: 12,
   },
   errorText: {
@@ -1425,6 +1453,13 @@ const styles = StyleSheet.create({
     color: SOFT_ERROR,
     textAlign: "center",
     marginTop: 4,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    overflow: "hidden",
   },
 
   // Celebration
@@ -1450,13 +1485,21 @@ const styles = StyleSheet.create({
   // Nav links
   navLinks: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "center",
+    alignSelf: "center",
     gap: 32,
-    paddingTop: 16,
+    marginTop: 16,
+    paddingHorizontal: 28,
+    minHeight: 44,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 999,
   },
   navLink: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
   },
 });

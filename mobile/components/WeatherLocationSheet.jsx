@@ -6,6 +6,7 @@ import BottomSheet from "./BottomSheet";
 import { SheetHeader, formStyles } from "./FormSheet";
 import api from "../lib/api";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 /**
  * Picks a weather location by name — never from device GPS, so there is no OS
  * permission prompt and nothing to declare on the privacy label.
@@ -92,7 +93,7 @@ export default function WeatherLocationSheet({ visible, current, onClose, onSave
           value={query}
           onChangeText={(v) => { setQuery(v); setError(""); }}
           placeholder="Torrance"
-          placeholderTextColor="rgba(255,255,255,0.35)"
+          placeholderTextColor="rgba(255,255,255,0.6)"
           autoCapitalize="words"
           returnKeyType="search"
           onSubmitEditing={search}
@@ -171,7 +172,7 @@ const styles = StyleSheet.create({
   searchBtnText: { fontFamily: "Lato_700Bold", fontSize: 14, color: "#7C6BAE" },
   noResults: {
     fontFamily: "Lato_400Regular", fontSize: 13,
-    color: "rgba(255,255,255,0.6)", marginTop: 14,
+    color: TEXT_SECONDARY, marginTop: 14,
   },
   resultList: { marginTop: 14 },
   resultRow: {

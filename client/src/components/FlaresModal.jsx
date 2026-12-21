@@ -124,11 +124,11 @@ export default function FlaresModal({
         value={form.note}
         onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
         placeholder="Anything you want to remember about it"
-        className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/40"
+        className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
         style={inputStyle}
       />
       {form.note.length >= NOTE_COUNTER_FROM && (
-        <p className="text-[11px] text-right mt-1 text-white/60" aria-live="polite">
+        <p className="text-xs text-right mt-1 text-white/80" aria-live="polite">
           {form.note.length}/{NOTE_MAX}
         </p>
       )}
@@ -164,7 +164,7 @@ export default function FlaresModal({
               <button
                 type="button"
                 onClick={closeAll}
-                className="px-4 py-2.5 rounded-full text-sm text-white/70 hover:text-white transition-colors"
+                className="px-4 py-2.5 rounded-full text-sm text-white/80 hover:text-white transition-colors"
               >
                 Close
               </button>
@@ -191,7 +191,7 @@ export default function FlaresModal({
       >
         {view === "list" ? (
           flares.length === 0 ? (
-            <p className="text-sm text-white/65 py-2">
+            <p className="text-sm text-white/80 py-2">
               When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.
             </p>
           ) : (
@@ -204,13 +204,13 @@ export default function FlaresModal({
                 >
                   <p className="text-sm text-white">{formatFlareRange(f, today)}</p>
                   {f.note ? (
-                    <p className="text-xs text-white/60 mt-0.5 line-clamp-2">{f.note}</p>
+                    <p className="text-xs text-white/80 mt-0.5 line-clamp-2">{f.note}</p>
                   ) : null}
                   <div className="flex items-center gap-1 mt-1">
                     <button
                       type="button"
                       onClick={() => openForm("edit", f)}
-                      className="text-xs text-white/70 hover:text-white transition-colors min-h-[44px] px-3 -ml-3"
+                      className="text-xs text-white/80 hover:text-white transition-colors min-h-[44px] px-3 -ml-3"
                       aria-label={`Edit flare ${formatFlareRange(f, today)}`}
                     >
                       Edit
@@ -218,7 +218,7 @@ export default function FlaresModal({
                     <button
                       type="button"
                       onClick={() => { setRemoveError(""); setRemoving(f); }}
-                      className="text-xs text-white/70 hover:text-white transition-colors min-h-[44px] px-3"
+                      className="text-xs text-white/80 hover:text-white transition-colors min-h-[44px] px-3"
                       aria-label={`Remove flare ${formatFlareRange(f, today)}`}
                     >
                       Remove

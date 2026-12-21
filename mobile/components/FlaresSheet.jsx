@@ -10,6 +10,7 @@ import { SheetHeader, SheetFooter, formStyles, PLUM } from "./FormSheet";
 import { formatFlareRange, localToday } from "../theme/flareHelpers";
 import api from "../lib/api";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 const PRIMARY = "#7C6BAE";
 const NOTE_MAX = 280;
 const NOTE_COUNTER_FROM = 240;
@@ -252,7 +253,7 @@ export default function FlaresSheet({
                 blurOnSubmit
                 returnKeyType="done"
                 placeholder="Anything you want to remember about it"
-                placeholderTextColor="rgba(255,255,255,0.4)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 accessibilityLabel="Note"
               />
               {form.note.length >= NOTE_COUNTER_FROM ? (
@@ -334,7 +335,7 @@ const styles = StyleSheet.create({
   empty: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.65)",
+    color: TEXT_SECONDARY,
     lineHeight: 20,
     paddingVertical: 4,
   },
@@ -353,12 +354,12 @@ const styles = StyleSheet.create({
   rowNote: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     marginTop: 2,
   },
   rowActions: { flexDirection: "row", alignItems: "center", marginLeft: -8 },
   rowBtn: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
-  rowBtnText: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.7)" },
+  rowBtnText: { fontFamily: "Lato_400Regular", fontSize: 13, color: TEXT_SECONDARY },
 
   dateBtn: {
     flexDirection: "row",
@@ -414,8 +415,8 @@ const styles = StyleSheet.create({
   },
   counter: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     textAlign: "right",
     marginTop: 4,
   },
@@ -431,7 +432,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,255,255,0.1)",
   },
   closeBtn: { paddingVertical: 12, paddingHorizontal: 14 },
-  closeText: { fontFamily: "Lato_400Regular", fontSize: 15, color: "rgba(255,255,255,0.7)" },
+  closeText: { fontFamily: "Lato_400Regular", fontSize: 15, color: TEXT_SECONDARY },
   addBtn: {
     backgroundColor: "white",
     borderRadius: 999,

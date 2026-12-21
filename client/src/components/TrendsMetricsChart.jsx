@@ -41,7 +41,7 @@ function Glyph({ items }) {
   if (items.length > 1) {
     return (
       <span
-        className="inline-flex items-center justify-center text-[10px] font-bold"
+        className="inline-flex items-center justify-center text-xs font-bold"
         style={{ minWidth: 16, height: 16, padding: "0 4px", borderRadius: 8, background: "white", color: "#342656" }}
       >
         {items.length}
@@ -152,13 +152,13 @@ export default function TrendsMetricsChart({ rows, win, annotations }) {
               allowDataOverflow
               ticks={ticks.map((t) => t.idx)}
               tickFormatter={(v) => tickLabel[v] ?? ""}
-              tick={{ fontSize: 10, fill: "rgba(255,255,255,0.7)" }}
+              tick={{ fontSize: 12, fill: "rgba(255,255,255,0.8)" }}
             />
             <YAxis
               domain={[1, 5]}
               ticks={[1, 3, 5]}
               width={PLOT_LEFT}
-              tick={{ fontSize: 9, fill: "rgba(255,255,255,0.7)" }}
+              tick={{ fontSize: 12, fill: "rgba(255,255,255,0.8)" }}
               tickFormatter={(v) => ({ 1: "Bad", 3: "Mid", 5: "Good" })[v] ?? ""}
             />
             {/* behind the lines: drawn first */}
@@ -238,7 +238,7 @@ export default function TrendsMetricsChart({ rows, win, annotations }) {
 
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-3">
         {METRIC_SERIES.map(({ key, color }) => (
-          <span key={key} className="flex items-center gap-1 text-xs" style={{ color: "rgba(255,255,255,0.7)" }}>
+          <span key={key} className="flex items-center gap-1 text-xs" style={{ color: "var(--text-secondary)" }}>
             <span style={{ display: "inline-block", width: 16, height: 2, background: color, borderRadius: 1 }} />
             {key}
           </span>
@@ -257,7 +257,7 @@ export default function TrendsMetricsChart({ rows, win, annotations }) {
               type="button"
               aria-pressed={show[t.key]}
               onClick={() => { setShow((s) => ({ ...s, [t.key]: !s[t.key] })); setOpenAt(null); }}
-              className={`flex items-center gap-1.5 px-2 text-xs transition-opacity ${show[t.key] ? "text-white/85" : "text-white/45"}`}
+              className={`flex items-center gap-1.5 px-2 text-xs transition-opacity ${show[t.key] ? "text-white/85" : "text-white/80"}`}
               style={{ minHeight: 44 }}
             >
               <span style={{ opacity: show[t.key] ? 1 : 0.4, display: "inline-flex" }}>{SWATCH[t.key]}</span>

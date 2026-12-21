@@ -131,7 +131,7 @@ export default function DoctorsModal({ open, onClose, doctors, token, onChanged 
               <button
                 type="button"
                 onClick={closeAll}
-                className="px-4 py-2.5 rounded-full text-sm text-white/70 hover:text-white transition-colors"
+                className="px-4 py-2.5 rounded-full text-sm text-white/80 hover:text-white transition-colors"
               >
                 Close
               </button>
@@ -156,7 +156,7 @@ export default function DoctorsModal({ open, onClose, doctors, token, onChanged 
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 placeholder="Dr. Smith"
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/30"
+                className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
                 style={inputStyle}
               />
             </div>
@@ -167,7 +167,7 @@ export default function DoctorsModal({ open, onClose, doctors, token, onChanged 
                 value={form.specialty}
                 onChange={(e) => setForm((f) => ({ ...f, specialty: e.target.value }))}
                 placeholder="Neurology"
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/30"
+                className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
                 style={inputStyle}
               />
             </div>
@@ -178,13 +178,13 @@ export default function DoctorsModal({ open, onClose, doctors, token, onChanged 
                 value={form.location}
                 onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
                 placeholder="Hospital or clinic name"
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/30"
+                className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
                 style={inputStyle}
               />
             </div>
           </div>
         ) : saved.length === 0 ? (
-          <p className="text-sm text-white/65 py-2">
+          <p className="text-sm text-white/80 py-2">
             Doctors you save show up here, and when you add an appointment.
           </p>
         ) : (
@@ -204,14 +204,14 @@ export default function DoctorsModal({ open, onClose, doctors, token, onChanged 
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-white truncate">{doctor.name}</p>
                     {detail ? (
-                      <p className="text-xs text-white/60 truncate">{detail}</p>
+                      <p className="text-xs text-white/80 truncate">{detail}</p>
                     ) : null}
                   </div>
                   <button
                     type="button"
                     onClick={() => openEdit(doctor)}
                     aria-label={`Edit ${doctor.name}`}
-                    className="w-11 h-11 flex items-center justify-center flex-shrink-0 text-white/60 hover:text-white transition-colors"
+                    className="w-11 h-11 flex items-center justify-center flex-shrink-0 text-white/80 hover:text-white transition-colors"
                   >
                     <FiEdit2 size={15} />
                   </button>
@@ -219,7 +219,7 @@ export default function DoctorsModal({ open, onClose, doctors, token, onChanged 
                     type="button"
                     onClick={() => { setRemoving(doctor); setRemoveError(""); }}
                     aria-label={`Remove ${doctor.name}`}
-                    className="w-11 h-11 flex items-center justify-center flex-shrink-0 text-white/60 hover:text-white transition-colors"
+                    className="w-11 h-11 flex items-center justify-center flex-shrink-0 text-white/80 hover:text-white transition-colors"
                   >
                     <FiTrash2 size={15} />
                   </button>

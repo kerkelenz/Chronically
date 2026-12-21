@@ -8,7 +8,7 @@ export default function MilestoneBadges({ milestones }) {
   const visible = allSixEarned ? MILESTONES : firstSix;
   return (
     <div>
-      <p className="text-xs mb-3" style={{ color: "rgba(255,255,255,0.7)" }}>
+      <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>
         {earned.size} of {MILESTONES.length} earned
       </p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" }}>
@@ -17,10 +17,10 @@ export default function MilestoneBadges({ milestones }) {
           return (
             <div key={m} className="flex flex-col items-center text-center gap-1">
               <Badge days={m} earned={got} size={64} />
-              <span className="text-xs font-medium" style={{ color: got ? "white" : "rgba(255,255,255,0.55)" }}>
+              <span className="text-xs font-medium" style={{ color: got ? "white" : "var(--text-secondary)" }}>
                 {MILESTONE_META[m].name}
               </span>
-              <span className="text-xs" style={{ color: got ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.45)" }}>
+              <span className="text-xs" style={{ color: got ? "var(--text-secondary)" : "var(--text-secondary)" }}>
                 {m} days
               </span>
             </div>

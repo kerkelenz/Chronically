@@ -38,6 +38,7 @@ import {
   HELPED_CHOICES,
 } from "../../theme/medications";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const EMPTY_FORM = {
@@ -526,7 +527,7 @@ function MedModal({ visible, form, setForm, onSave, onCancel, saving, saveError 
             <TextInput
               style={formStyles.input}
               placeholder="e.g. Baclofen" accessibilityLabel="Name, required"
-              placeholderTextColor="rgba(255,255,255,0.35)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
               value={form.name}
               onChangeText={(v) => setForm({ ...form, name: v })}
               returnKeyType="done"
@@ -563,7 +564,7 @@ function MedModal({ visible, form, setForm, onSave, onCancel, saving, saveError 
             <TextInput
               style={formStyles.input}
               placeholder="e.g. 20mg" accessibilityLabel="Dosage (optional)"
-              placeholderTextColor="rgba(255,255,255,0.35)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
               value={form.dosage}
               onChangeText={(v) => setForm({ ...form, dosage: v })}
               returnKeyType="done"
@@ -796,7 +797,7 @@ function MedModal({ visible, form, setForm, onSave, onCancel, saving, saveError 
             <TextInput
               style={[formStyles.input, formStyles.inputMultiline]}
               placeholder="Any notes about this medication…" accessibilityLabel="Notes (optional)"
-              placeholderTextColor="rgba(255,255,255,0.35)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
               value={form.notes}
               onChangeText={(v) => setForm({ ...form, notes: v })}
               multiline
@@ -822,7 +823,7 @@ function MedModal({ visible, form, setForm, onSave, onCancel, saving, saveError 
                 <TextInput
                   style={formStyles.input}
                   placeholder="e.g. 60"
-                  placeholderTextColor="rgba(255,255,255,0.35)"
+                  placeholderTextColor="rgba(255,255,255,0.6)"
                   value={form.supplyCount}
                   onChangeText={(v) => setForm({ ...form, supplyCount: v, supplyDirty: true })}
                   keyboardType="number-pad"
@@ -1328,11 +1329,13 @@ export default function MedicationsScreen() {
     return (
       <ScreenBackground edges={["top", "left", "right"]}>
         <View style={styles.loadingCenter}>
-          <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
-          <Text style={styles.loadingText}>Loading medications…</Text>
-          <Text style={styles.loadingHint}>
-            The server may take a moment to wake up.
-          </Text>
+          <View style={styles.loadingPanel}>
+            <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
+            <Text style={styles.loadingText}>Loading medications…</Text>
+            <Text style={styles.loadingHint}>
+              The server may take a moment to wake up.
+            </Text>
+          </View>
         </View>
       </ScreenBackground>
     );
@@ -1712,6 +1715,15 @@ export default function MedicationsScreen() {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  loadingPanel: {
+    alignItems: "center",
+    gap: 12,
+    padding: 24,
+    borderRadius: 20,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+  },
   loadingCenter: {
     flex: 1,
     alignItems: "center",
@@ -1727,7 +1739,7 @@ const styles = StyleSheet.create({
   loadingHint: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   scroll: {
@@ -1767,10 +1779,10 @@ const styles = StyleSheet.create({
 
   // Cards / errors
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
+    borderColor: PANEL_BORDER,
     padding: 16,
     marginBottom: 12,
   },
@@ -1801,16 +1813,16 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
     marginBottom: 12,
   },
   groupTitle: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.45)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
     marginTop: 10,
@@ -1832,7 +1844,7 @@ const styles = StyleSheet.create({
   progressText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   progressTrack: {
     height: 4,
@@ -1848,7 +1860,7 @@ const styles = StyleSheet.create({
   allDoneText: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.75)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
     paddingTop: 8,
     paddingBottom: 2,
@@ -1856,7 +1868,7 @@ const styles = StyleSheet.create({
   emptyText: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.65)",
+    color: TEXT_SECONDARY,
     lineHeight: 21,
     textAlign: "center",
     paddingVertical: 8,
@@ -1889,12 +1901,12 @@ const styles = StyleSheet.create({
   doseStatus: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
   },
   doseStatusTaken: { color: "#D6F2DF" },
   doseError: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
+    fontSize: 12,
     color: SOFT_ERROR,
     marginTop: 3,
   },
@@ -1924,7 +1936,7 @@ const styles = StyleSheet.create({
   skipBtnText: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.55)",
+    color: TEXT_SECONDARY,
   },
   skippedChip: {
     paddingHorizontal: 12,
@@ -1937,7 +1949,7 @@ const styles = StyleSheet.create({
   skippedChipText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.75)",
+    color: TEXT_SECONDARY,
   },
   undoBtn: {
     padding: 6,
@@ -1961,7 +1973,7 @@ const styles = StyleSheet.create({
   helpedSheetSkipText: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
   },
   helpedRow: {
     flexDirection: "row",
@@ -1972,8 +1984,8 @@ const styles = StyleSheet.create({
   },
   helpedPrompt: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
   helpedChip: {
     paddingHorizontal: 10,
@@ -2016,8 +2028,8 @@ const styles = StyleSheet.create({
   },
   skipReasonLabel: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     marginBottom: 8,
   },
   skipReasonChips: {
@@ -2043,7 +2055,7 @@ const styles = StyleSheet.create({
     color: "white",
   },
   skipCancelBtn: { marginTop: 10, alignSelf: "flex-start", paddingVertical: 4 },
-  skipCancelText: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.7)" },
+  skipCancelText: { fontFamily: "Lato_400Regular", fontSize: 13, color: TEXT_SECONDARY },
 
   // ── Cabinet cards ──────────────────────────────────────────────────────────
 
@@ -2065,14 +2077,22 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.85)",
     marginTop: 8,
     marginBottom: 10,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    alignSelf: "flex-start",
+    overflow: "hidden",
   },
   medCard: {
-    backgroundColor: "rgba(255,255,255,0.1)",
+    backgroundColor: PANEL_BG,
     borderRadius: 12,
     padding: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
+    borderColor: PANEL_BORDER,
     gap: 10,
   },
   medCardTop: {
@@ -2090,40 +2110,40 @@ const styles = StyleSheet.create({
   medCardSub: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
   },
   nextDoseLine: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     marginTop: 2,
   },
   supplyRow: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
   historyLink: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     textDecorationLine: "underline",
     marginTop: 4,
   },
   refilledLink: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.7)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     textDecorationLine: "underline",
     marginTop: 2,
   },
   supplyHint: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     marginTop: 4,
   },
   supplyToggleBtn: { minHeight: 44, justifyContent: "center" },
   supplyToggleText: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.55)",
+    color: TEXT_SECONDARY,
   },
   supplyRemindRow: {
     flexDirection: "row",
@@ -2161,7 +2181,7 @@ const styles = StyleSheet.create({
     fontFamily: "Lato_400Regular",
     fontSize: 13,
     fontStyle: "italic",
-    color: "rgba(255,255,255,0.65)",
+    color: TEXT_SECONDARY,
     marginTop: 6,
     lineHeight: 18,
   },
@@ -2204,7 +2224,7 @@ const styles = StyleSheet.create({
   fieldHint: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.55)",
+    color: TEXT_SECONDARY,
     marginTop: 2,
   },
 
@@ -2231,8 +2251,8 @@ const styles = StyleSheet.create({
   },
   typeBtnLabel: {
     fontFamily: "Lato_400Regular",
-    fontSize: 10,
-    color: "rgba(255,255,255,0.7)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
   typeBtnLabelActive: {
     color: "white",
@@ -2287,8 +2307,8 @@ const styles = StyleSheet.create({
   },
   dayChipText: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.75)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
   dayChipTextActive: {
     fontFamily: "Lato_700Bold",
@@ -2341,7 +2361,7 @@ const styles = StyleSheet.create({
   addTimeBtnText: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.75)",
+    color: TEXT_SECONDARY,
   },
 
   // Time picker

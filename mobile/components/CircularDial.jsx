@@ -1,6 +1,7 @@
 import { View, Text, StyleSheet } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 const SW = 5; // stroke width
 
 export default function CircularDial({ value, color, label, size = 60 }) {
@@ -72,8 +73,8 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.65)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     marginTop: 5,
     textAlign: "center",
   },

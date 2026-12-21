@@ -2,6 +2,7 @@ import { View, Text, StyleSheet } from "react-native";
 import { MILESTONES, MILESTONE_META } from "../lib/milestones";
 import Badge from "./Badge";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 export default function MilestoneBadges({ milestones }) {
   const earnedSet = new Set(milestones || []);
   const firstSix = MILESTONES.slice(0, 6);
@@ -36,7 +37,7 @@ const styles = StyleSheet.create({
   count: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     marginBottom: 12,
   },
   grid: {
@@ -51,20 +52,20 @@ const styles = StyleSheet.create({
   },
   name: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
+    fontSize: 12,
     color: "white",
     textAlign: "center",
     marginTop: 6,
   },
   days: {
     fontFamily: "Lato_400Regular",
-    fontSize: 10,
-    color: "rgba(255,255,255,0.7)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     textAlign: "center",
     marginTop: 2,
   },
   dimText: {
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
   },
   dimDays: {
     color: "rgba(255,255,255,0.35)",

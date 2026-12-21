@@ -317,26 +317,26 @@ function DashboardPage() {
         style={{ maxWidth: "1024px", margin: "0 auto" }}
       >
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-24 gap-3">
+          <div className="flex flex-col items-center justify-center py-10 gap-3 rounded-2xl surface-panel">
             <div
               className="w-8 h-8 rounded-full border-2 animate-spin"
               style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }}
             />
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>Loading...</p>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>Loading...</p>
           </div>
         ) : (
           <>
         <AnnouncementCard announcement={announcement} onDismiss={dismissAnnouncement} />
 
         {showCheckInPrompt && (
-          <div className="flex flex-col items-center justify-center py-4 gap-3">
+          <div className="flex flex-col items-center justify-center py-5 px-5 gap-3 rounded-2xl surface-panel">
             <p
               className="text-2xl font-medium"
               style={{ color: "white", fontFamily: "Playfair Display, Georgia, serif" }}
             >
               How are you feeling right now?
             </p>
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
               It only takes a moment.
             </p>
             <button
@@ -351,7 +351,7 @@ function DashboardPage() {
               // a quieter secondary action, with a full 44px touch target
               <button
                 onClick={() => { setCheckInPrefill(repeatPrefill); setShowCheckIn(true); }}
-                className="text-sm text-white/70 hover:text-white transition-colors min-h-[44px] px-3"
+                className="text-sm text-white/80 hover:text-white transition-colors min-h-[44px] px-3"
               >
                 Same as last time
               </button>
@@ -360,8 +360,8 @@ function DashboardPage() {
         )}
 
         {todaysDone && overAnHourSinceCheckIn && (
-          <div className="flex flex-col items-center justify-center py-5 gap-2">
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.75)" }}>
+          <div className="flex flex-col items-center justify-center py-5 px-5 gap-2 rounded-2xl surface-panel">
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
               Feeling different than earlier?
             </p>
             <button
@@ -395,7 +395,7 @@ function DashboardPage() {
                 {flareSinceLabel(ongoing.startDate, today)}
               </p>
               {ongoing.note ? (
-                <p className="text-xs text-white/70 truncate">{ongoing.note}</p>
+                <p className="text-xs text-white/80 truncate">{ongoing.note}</p>
               ) : null}
               <div className="flex items-center gap-2">
                 <button
@@ -408,7 +408,7 @@ function DashboardPage() {
                 </button>
                 <button
                   onClick={() => setFlareView("edit")}
-                  className="text-sm text-white/70 hover:text-white transition-colors min-h-[44px] px-3"
+                  className="text-sm text-white/80 hover:text-white transition-colors min-h-[44px] px-3"
                 >
                   Edit
                 </button>
@@ -477,12 +477,12 @@ function DashboardPage() {
 
               return (
                 <>
-                  <p className="text-xs uppercase tracking-wide" style={{ color: "rgba(255,255,255,0.7)" }}>
-                    Last 14 days
-                  </p>
                   <div className="flex flex-col gap-3" data-tip="dashboard.dials">
-                    {/* Circular progress dials */}
-                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-4 items-start py-3">
+                    {/* Circular progress dials, under their label, on one panel */}
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-4 items-start p-4 rounded-2xl surface-panel">
+                      <p className="col-span-full text-xs uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                        Last 14 days
+                      </p>
                       {dials.map(({ label, value, color }) => {
                         const hasValue = value != null;
                         return (
@@ -512,7 +512,7 @@ function DashboardPage() {
                                 </div>
                               )}
                             </div>
-                            <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.8)" }}>{label}</p>
+                            <p className="text-xs" style={{ color: "rgba(255,255,255,0.8)" }}>{label}</p>
                           </div>
                         );
                       })}
@@ -520,27 +520,26 @@ function DashboardPage() {
 
                     {/* Common symptoms */}
                     <div
-                      className="px-4 py-3 rounded-2xl"
-                      style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+                      className="px-4 py-3 rounded-2xl surface-panel"
                     >
-                      <p className="text-xs mb-3" style={{ color: "rgba(255,255,255,0.7)" }}>Common symptoms</p>
+                      <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>Common symptoms</p>
                       {topSymptoms.length > 0 ? (
                         <div className="grid grid-cols-3 gap-1">
                           {topSymptoms.slice(0, 3).map(({ s, n }) => (
                             <div key={s} className="flex flex-col items-center gap-0.5">
                               <SymptomIcon name={s} size={36} />
                               <span
-                                className="text-[11px] text-center leading-tight"
+                                className="text-xs text-center leading-tight"
                                 style={{ color: "rgba(255,255,255,0.8)" }}
                               >
                                 {s}
                               </span>
-                              <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>{n}d</span>
+                              <span className="text-xs" style={{ color: "var(--text-secondary)" }}>{n}d</span>
                             </div>
                           ))}
                         </div>
                       ) : (
-                        <p className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>
+                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                           No symptoms logged recently
                         </p>
                       )}
@@ -569,8 +568,7 @@ function DashboardPage() {
               };
               return (
                 <div
-                  className="p-4 rounded-2xl flex flex-col gap-2"
-                  style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+                  className="p-4 rounded-2xl flex flex-col gap-2 surface-panel"
                 >
                   <p className="text-sm font-medium" style={{ color: "white" }}>Upcoming appointments</p>
                   {upcomingAppts.map((appt) => (
@@ -591,7 +589,7 @@ function DashboardPage() {
                           {appt.doctorName}
                           {appt.specialty ? ` — ${appt.specialty}` : ""}
                         </p>
-                        <p className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.6)" }}>
+                        <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
                           {formatApptLabel(appt.date)} at {new Date(appt.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                         </p>
                       </div>
@@ -622,17 +620,17 @@ function DashboardPage() {
                     onClick={openCustomize}
                     disabled={exporting}
                     aria-label="Customize doctor report"
-                    className="px-3 text-xs text-white/70 hover:text-white hover:underline transition-colors"
+                    className="px-3 text-xs text-white/80 hover:text-white hover:underline transition-colors"
                     style={{ minHeight: 44 }}
                   >
                     Customize
                   </button>
                   </div>
                   {prefsSummary(reportPrefs) && (
-                    <p className="text-[11px] text-white/60">{prefsSummary(reportPrefs)}</p>
+                    <p className="text-xs text-white/80">{prefsSummary(reportPrefs)}</p>
                   )}
                   {exportError && (
-                    <p className="text-[11px]" style={{ color: SOFT_ERROR }}>
+                    <p className="text-xs" style={{ color: SOFT_ERROR }}>
                       Failed to prepare report. Please try again.
                     </p>
                   )}
@@ -642,8 +640,7 @@ function DashboardPage() {
 
             {/* check-in history */}
             <div
-              className="p-4 rounded-2xl"
-              style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+              className="p-4 rounded-2xl surface-panel"
             >
               <p className="text-sm font-medium mb-3" style={{ color: "white" }}>
                 Last 24 hours
@@ -655,7 +652,7 @@ function DashboardPage() {
                 const weatherByDate = Object.fromEntries((weather || []).map((w) => [w.date, w]));
                 if (recentCheckIns.length === 0) {
                   return (
-                    <p className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>
+                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                       No check-ins in the last 24 hours
                     </p>
                   );
@@ -673,7 +670,7 @@ function DashboardPage() {
                     return (
                       <div key={c.id}>
                       {weatherLine ? (
-                        <p className="text-xs mb-1" style={{ color: "rgba(255,255,255,0.55)" }}>
+                        <p className="text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
                           {weatherLine}
                         </p>
                       ) : null}
@@ -683,7 +680,7 @@ function DashboardPage() {
                         data-tip={i === 0 ? "dashboard.history" : undefined}
                       >
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs" style={{ color: "rgba(255,255,255,0.7)" }}>
+                          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                             {new Date(c.createdAt).toLocaleTimeString([], {
                               hour: "2-digit",
                               minute: "2-digit",
@@ -707,8 +704,8 @@ function DashboardPage() {
                                     style={{ width: "80px" }}
                                   >
                                     <span
-                                      className="text-[10px] shrink-0"
-                                      style={{ color: "rgba(255,255,255,0.7)", width: "46px" }}
+                                      className="text-xs shrink-0"
+                                      style={{ color: "var(--text-secondary)", width: "46px" }}
                                     >
                                       {label}
                                     </span>
@@ -797,7 +794,8 @@ function DashboardPage() {
             ].map(([title, field, labelKey]) => (
               <div key={field}>
                 <p className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>{title}</p>
-                <div className="flex gap-2">
+                {/* labels are 12px now, so the five levels wrap onto a second row instead of shrinking */}
+                <div className="flex flex-wrap gap-2">
                   {[5, 4, 3, 2, 1].map((level) => {
                     const selected = editingCheckIn[field] === level;
                     return (
@@ -810,7 +808,7 @@ function DashboardPage() {
                             [field]: selected && field !== "moodLevel" ? null : level,
                           })
                         }
-                        className="flex-1 py-2 rounded-xl text-[10px] font-medium leading-tight transition-all duration-200"
+                        className="flex-1 basis-[28%] min-w-[5.5rem] min-h-[44px] px-1 py-2 rounded-xl text-xs font-medium leading-tight break-words transition-all duration-200"
                         style={{
                           background: selected ? "#7C6BAE" : "rgba(255,255,255,0.15)",
                           color: "white",
@@ -886,11 +884,11 @@ function DashboardPage() {
                 onChange={(e) => setEditingCheckIn({ ...editingCheckIn, note: e.target.value })}
                 onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
                 placeholder="A few words, if you like"
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/40"
+                className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
                 style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)", color: "white" }}
               />
               {(editingCheckIn.note ?? "").length >= NOTE_COUNTER_FROM && (
-                <p className="text-[11px] text-right mt-1" style={{ color: "rgba(255,255,255,0.6)" }} aria-live="polite">
+                <p className="text-xs text-right mt-1" style={{ color: "var(--text-secondary)" }} aria-live="polite">
                   {(editingCheckIn.note ?? "").length}/{NOTE_MAX}
                 </p>
               )}

@@ -5,6 +5,7 @@ import { SheetHeader, SOFT_ERROR } from "./FormSheet";
 import { describeChange, describeChangeDate } from "../theme/medications";
 import api from "../lib/api";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 /**
  * What this medication's dosage and schedule used to be, newest first.
  *
@@ -105,11 +106,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  date: { fontFamily: "Lato_400Regular", fontSize: 11, color: "rgba(255,255,255,0.5)" },
+  date: { fontFamily: "Lato_400Regular", fontSize: 12, color: TEXT_SECONDARY },
   line: { fontFamily: "Lato_400Regular", fontSize: 15, color: "white", marginTop: 2 },
   error: { fontFamily: "Lato_400Regular", fontSize: 14, color: SOFT_ERROR },
   retryBtn: { minHeight: 44, justifyContent: "center" },
-  retryText: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.7)" },
+  retryText: { fontFamily: "Lato_400Regular", fontSize: 13, color: TEXT_SECONDARY },
   footer: {
     flexDirection: "row",
     justifyContent: "flex-end",
@@ -120,5 +121,5 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,255,255,0.1)",
   },
   closeBtn: { paddingVertical: 12, paddingHorizontal: 14, minHeight: 44, justifyContent: "center" },
-  closeText: { fontFamily: "Lato_400Regular", fontSize: 15, color: "rgba(255,255,255,0.7)" },
+  closeText: { fontFamily: "Lato_400Regular", fontSize: 15, color: TEXT_SECONDARY },
 });

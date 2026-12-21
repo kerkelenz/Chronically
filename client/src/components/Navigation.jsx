@@ -120,7 +120,7 @@ function Navigation() {
               }}
             >
               <Icon size={20} />
-              <span style={{ fontSize: "9px" }}>{mobileLabel}</span>
+              <span style={{ fontSize: "11px" }}>{mobileLabel}</span>
             </Link>
           );
         })}

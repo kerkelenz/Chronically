@@ -153,7 +153,8 @@ function TrendsPage() {
     ? COMPARE_METRICS.filter((k) => !summary.comparison[k]?.comparable)
     : [];
 
-  const card = { background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" };
+  // the panel surface, as a style object for the cards below (see .surface-panel)
+  const card = { background: "var(--surface-panel)", border: "1px solid var(--surface-panel-border)" };
 
   return (
     <div
@@ -179,14 +180,14 @@ function TrendsPage() {
               <button
                 data-tip="trends.flares"
                 onClick={() => setShowFlares(true)}
-                className="text-sm text-white/70 hover:text-white transition-colors"
+                className="text-sm text-white/80 hover:text-white transition-colors"
               >
                 Your flares
               </button>
               <button
                 onClick={openCustomize}
                 disabled={exporting}
-                className="text-sm text-white/70 hover:text-white transition-colors px-1"
+                className="text-sm text-white/80 hover:text-white transition-colors px-1"
                 style={{ minHeight: 44, opacity: exporting ? 0.6 : 1 }}
               >
                 {exporting ? "Preparing…" : "Doctor report"}
@@ -202,24 +203,24 @@ function TrendsPage() {
         style={{ maxWidth: "1024px", margin: "0 auto" }}
       >
         {exportError && (
-          <p role="status" className="text-[11px]" style={{ color: SOFT_ERROR }}>
+          <p role="status" className="text-xs w-fit surface-panel rounded-2xl px-4 py-2" style={{ color: SOFT_ERROR }}>
             Failed to prepare report. Please try again.
           </p>
         )}
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-24 gap-3">
+          <div className="flex flex-col items-center justify-center py-10 gap-3 rounded-2xl surface-panel">
             <div
               className="w-8 h-8 rounded-full border-2 animate-spin"
               style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }}
             />
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>Loading...</p>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>Loading...</p>
           </div>
         ) : (
           <>
             {/* Insights */}
             {insights && (
               <div className="flex flex-col gap-3" data-tip="trends.insights">
-                <p className="text-xs uppercase tracking-wide" style={{ color: "rgba(255,255,255,0.7)" }}>
+                <p className="text-xs uppercase tracking-wide w-fit surface-panel rounded-full px-3 py-1" style={{ color: "var(--text-secondary)" }}>
                   Insights
                 </p>
                 {insights.cards.length > 0 ? (
@@ -227,7 +228,8 @@ function TrendsPage() {
                     <div key={c.id} className="p-4 rounded-2xl" style={card} data-tip={i === 0 ? "trends.insightCard" : undefined}>
                       <p className="font-bold text-white" style={{ fontSize: "15px" }}>{c.headline}</p>
                       <p className="mt-1" style={{ fontSize: "14px", color: "rgba(255,255,255,0.8)" }}>{c.body}</p>
-                      <p className="mt-1.5" style={{ fontSize: "12px", color: "rgba(255,255,255,0.5)" }}>{c.evidence}</p>
+                      {/* the sample counts are always shown, so they are also readable */}
+                      <p className="mt-1.5" style={{ fontSize: "13px", color: "rgba(255,255,255,0.85)" }}>{c.evidence}</p>
                     </div>
                   ))
                 ) : (
@@ -239,12 +241,12 @@ function TrendsPage() {
                   </div>
                 )}
                 {insights.cards.length > 0 && (
-                  <p className="text-center" style={{ fontSize: "12px", color: "rgba(255,255,255,0.5)" }}>
+                  <p className="text-center surface-panel rounded-2xl px-4 py-2" style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
                     Patterns from your own check-ins, not medical advice.
                   </p>
                 )}
                 {insights.meta.sleepHint && (
-                  <p className="text-center" style={{ fontSize: "12px", color: "rgba(255,255,255,0.5)" }}>
+                  <p className="text-center surface-panel rounded-2xl px-4 py-2" style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
                     Answering the sleep question unlocks sleep insights.
                   </p>
                 )}
@@ -253,8 +255,8 @@ function TrendsPage() {
 
             {/* Health metrics chart */}
             {!summary || !summary.everLogged ? (
-              <div className="flex flex-col items-center justify-center py-16 gap-3">
-                <p className="text-base" style={{ color: "rgba(255,255,255,0.7)" }}>
+              <div className="flex flex-col items-center justify-center py-10 px-5 gap-3 text-center rounded-2xl surface-panel">
+                <p className="text-base" style={{ color: "var(--text-secondary)" }}>
                   Nothing to chart yet. Your trends appear here after your first check-in.
                 </p>
               </div>
@@ -288,7 +290,7 @@ function TrendsPage() {
                     </div>
                   </div>
                   {rows.length === 0 ? (
-                    <p className="text-sm text-center py-12" style={{ color: "rgba(255,255,255,0.7)" }}>
+                    <p className="text-sm text-center py-12" style={{ color: "var(--text-secondary)" }}>
                       {emptyRangeText(win.days)}
                     </p>
                   ) : (
@@ -300,7 +302,7 @@ function TrendsPage() {
                 {rows.length > 0 && (
                   <div className="p-4 rounded-2xl" style={card}>
                     <p className="text-sm font-medium text-white">{comparisonTitle(win.days)}</p>
-                    <p className="text-xs mt-1 mb-3" style={{ color: "rgba(255,255,255,0.6)" }}>{COMPARISON_CAPTION}</p>
+                    <p className="text-xs mt-1 mb-3" style={{ color: "var(--text-secondary)" }}>{COMPARISON_CAPTION}</p>
                     {comparable.length === 0 ? (
                       <p className="text-sm" style={{ color: "rgba(255,255,255,0.8)" }}>{COMPARISON_NONE}</p>
                     ) : (
@@ -311,7 +313,7 @@ function TrendsPage() {
                           </li>
                         ))}
                         {notComparable.length > 0 && (
-                          <li className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.6)" }}>
+                          <li className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
                             {comparisonFootnote(notComparable)}
                           </li>
                         )}
@@ -329,12 +331,12 @@ function TrendsPage() {
 
               return (
                 <div className="flex flex-col gap-4 transition-opacity" style={{ opacity: refreshing ? 0.55 : 1 }}>
-                  <p className="text-xs uppercase tracking-wide" style={{ color: "rgba(255,255,255,0.7)" }}>
+                  <p className="text-xs uppercase tracking-wide w-fit surface-panel rounded-full px-3 py-1" style={{ color: "var(--text-secondary)" }}>
                     Medication Adherence
                   </p>
 
                   {medAdherence.length === 0 ? (
-                    <p className="text-sm text-center py-4" style={{ color: "rgba(255,255,255,0.6)" }}>
+                    <p className="text-sm text-center surface-panel rounded-2xl px-4 py-2" style={{ color: "var(--text-secondary)" }}>
                       No medication data for this period
                     </p>
                   ) : (
@@ -353,14 +355,14 @@ function TrendsPage() {
                             <XAxis
                               type="number"
                               domain={[0, 100]}
-                              tick={{ fontSize: 9, fill: "rgba(255,255,255,0.7)" }}
+                              tick={{ fontSize: 12, fill: "rgba(255,255,255,0.8)" }}
                               tickFormatter={(v) => `${v}%`}
                             />
                             <YAxis
                               type="category"
                               dataKey="name"
                               width={110}
-                              tick={{ fontSize: 9, fill: "rgba(255,255,255,0.7)" }}
+                              tick={{ fontSize: 12, fill: "rgba(255,255,255,0.8)" }}
                             />
                             <Tooltip
                               formatter={(value, _name, props) => {
@@ -384,11 +386,11 @@ function TrendsPage() {
                               data={dailyAdherence}
                               margin={{ top: 5, right: 32, left: 0, bottom: 0 }}
                             >
-                              <XAxis dataKey="date" tick={{ fontSize: 10, fill: "rgba(255,255,255,0.7)" }} />
+                              <XAxis dataKey="date" tick={{ fontSize: 12, fill: "rgba(255,255,255,0.8)" }} />
                               <YAxis
                                 domain={[0, 100]}
                                 width={36}
-                                tick={{ fontSize: 9, fill: "rgba(255,255,255,0.7)" }}
+                                tick={{ fontSize: 12, fill: "rgba(255,255,255,0.8)" }}
                                 tickFormatter={(v) => `${v}%`}
                               />
                               <Tooltip
@@ -401,13 +403,13 @@ function TrendsPage() {
                                 y={75}
                                 stroke="#C4A882"
                                 strokeDasharray="3 3"
-                                label={{ value: "75%", position: "right", fontSize: 8, fill: "#C4A882" }}
+                                label={{ value: "75%", position: "right", fontSize: 12, fill: "#C4A882" }}
                               />
                               <ReferenceLine
                                 y={90}
                                 stroke="#A9D8B4"
                                 strokeDasharray="3 3"
-                                label={{ value: "90%", position: "right", fontSize: 8, fill: "#A9D8B4" }}
+                                label={{ value: "90%", position: "right", fontSize: 12, fill: "#A9D8B4" }}
                               />
                               <Line
                                 type={curveCatmullRom.alpha(0.5)}

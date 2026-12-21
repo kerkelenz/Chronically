@@ -8,6 +8,7 @@ import {
   suggestionLabel,
 } from "../theme/doctorHelpers";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 /**
  * Sits under the Doctor name field in the appointment sheet: a short list of
  * doctors to fill the form from, and (when adding) the offer to remember a new
@@ -93,8 +94,8 @@ const styles = StyleSheet.create({
   list: { gap: 6 },
   sectionLabel: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 0.8,
     textTransform: "uppercase",
   },
@@ -117,7 +118,7 @@ const styles = StyleSheet.create({
   rowDetail: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     marginTop: 2,
   },
   checkRow: {

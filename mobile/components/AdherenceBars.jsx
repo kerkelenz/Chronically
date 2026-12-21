@@ -1,5 +1,6 @@
 import { View, Text, StyleSheet } from "react-native";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 export default function AdherenceBars({ data }) {
   return (
     <View style={styles.container}>
@@ -71,7 +72,7 @@ const styles = StyleSheet.create({
   },
   fracText: {
     fontFamily: "Lato_400Regular",
-    fontSize: 10,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
 });

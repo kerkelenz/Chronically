@@ -137,7 +137,7 @@ export default function WeatherLocationModal({ open, current, token, onClose, on
         {error ? <p className="text-sm text-white/85">{error}</p> : null}
 
         {results !== null && results.length === 0 && !searching ? (
-          <p className="text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>
+          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
             No places matched that. Try a nearby larger town.
           </p>
         ) : null}

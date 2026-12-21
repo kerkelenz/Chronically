@@ -5,6 +5,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import ChronicleMark from "./ChronicleMark";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../theme/surfaces";
 const EXIT_MS = 260;
 
 /**
@@ -76,17 +77,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     padding: 16,
   },
   content: { flex: 1, minWidth: 0 },
   label: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
   },

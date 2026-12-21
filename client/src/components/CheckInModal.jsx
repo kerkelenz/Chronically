@@ -143,13 +143,13 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
         value={search}
         onChange={(e) => setSearch(e.target.value)} aria-label="Search or add a symptom"
         placeholder="Search or add a symptom…"
-        className="w-full px-4 py-2.5 rounded-xl text-sm outline-none placeholder-white/40"
+        className="w-full px-4 py-2.5 rounded-xl text-sm outline-none placeholder-white/60"
         style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)", color: "white" }}
       />
       {searchingCatalog ? (
         visible.length > 0 && (
           <div className="flex flex-col gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-center" style={{ color: "rgba(255,255,255,0.6)" }}>
+            <p className="text-xs font-bold uppercase tracking-wider text-center" style={{ color: "var(--text-secondary)" }}>
               Results
             </p>
             <div className="flex flex-wrap gap-2 justify-center">
@@ -162,7 +162,7 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
         <>
           {yourShown.length > 0 && (
             <div className="flex flex-col gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-center" style={{ color: "rgba(255,255,255,0.6)" }}>
+              <p className="text-xs font-bold uppercase tracking-wider text-center" style={{ color: "var(--text-secondary)" }}>
                 Your symptoms
               </p>
               <div className="flex flex-wrap gap-2 justify-center">
@@ -172,7 +172,7 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
           )}
           {commonShown.length > 0 && (
             <div className="flex flex-col gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-center" style={{ color: "rgba(255,255,255,0.6)" }}>
+              <p className="text-xs font-bold uppercase tracking-wider text-center" style={{ color: "var(--text-secondary)" }}>
                 Common
               </p>
               <div className="flex flex-wrap gap-2 justify-center">
@@ -182,7 +182,7 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
           )}
           {mentalShown.length > 0 && (
             <div className="flex flex-col gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-center" style={{ color: "rgba(255,255,255,0.6)" }}>
+              <p className="text-xs font-bold uppercase tracking-wider text-center" style={{ color: "var(--text-secondary)" }}>
                 Mood &amp; mind
               </p>
               <div className="flex flex-wrap gap-2 justify-center">
@@ -193,7 +193,7 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
         </>
       )}
       {truncatedFrom > 0 && (
-        <p className="text-xs text-center" style={{ color: "rgba(255,255,255,0.55)" }}>
+        <p className="text-xs text-center" style={{ color: "var(--text-secondary)" }}>
           Showing {commonShown.length} of {truncatedFrom} — keep typing to narrow
         </p>
       )}
@@ -245,16 +245,15 @@ function LevelButtons({ labels, selected, onSelect }) {
 function ReviewRow({ label, value, labels, onEdit, emptyLabel = "Skipped" }) {
   return (
     <div
-      className="w-full p-3 rounded-2xl text-center relative"
-      style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+      className="w-full p-3 rounded-2xl text-center relative surface-panel"
     >
-      <p className="text-white/60 text-xs mb-1">{label}</p>
+      <p className="text-white/80 text-xs mb-1">{label}</p>
       {/* null means not asked or skipped — never a value, never a zero. Pain
           words it as "No pain" so the review echoes the button that set it. */}
       <p className="text-white font-medium">{value == null ? emptyLabel : labels[value]}</p>
       <button aria-label={`Edit ${label}`}
         onClick={onEdit}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white transition-colors"
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-white/80 hover:text-white transition-colors"
       >
         <FiEdit2 size={14} />
       </button>
@@ -566,7 +565,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
           // on the background and waits for Continue.
           <div
             role="status"
-            className="flex items-center justify-center w-full text-center"
+            className="flex items-center justify-center w-full text-center p-5 rounded-3xl surface-panel"
             style={{
               opacity: toastVisible ? 1 : 0,
               transition: prefersReducedMotion() ? "none" : "opacity 0.5s",
@@ -595,7 +594,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
                   rel="noopener noreferrer"
                   aria-label={SUPPORT_TOAST_LINK}
                   className="underline transition-opacity hover:opacity-80"
-                  style={{ color: "rgba(255,255,255,0.75)", fontSize: 15, padding: "8px 12px" }}
+                  style={{ color: "var(--text-secondary)", fontSize: 15, padding: "8px 12px" }}
                 >
                   {SUPPORT_TOAST_LINK}
                 </a>
@@ -606,7 +605,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
                   onClick={dismissToast}
                   aria-label="Continue the check-in"
                   className="transition-opacity hover:opacity-80"
-                  style={{ color: "rgba(255,255,255,0.6)", fontSize: 15, fontWeight: 700, padding: "10px 24px" }}
+                  style={{ color: "var(--text-secondary)", fontSize: 15, fontWeight: 700, padding: "10px 24px" }}
                 >
                   Continue
                 </button>
@@ -624,7 +623,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
 
         {/* Step 0 — Sleep (first check-in of the day only) */}
         {step === 0 && (
-          <div className="flex flex-col items-center gap-6 w-full">
+          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
             <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
               How did you sleep?
             </p>
@@ -636,7 +635,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
             <button
               data-tip="checkin.skip"
               onClick={skipSleepStep}
-              className="text-white/50 text-xs hover:text-white/80 transition-colors"
+              className="text-white/80 text-xs hover:text-white/80 transition-colors"
             >
               Skip
             </button>
@@ -645,7 +644,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
 
         {/* Step 1 — Pain */}
         {step === 1 && (
-          <div className="flex flex-col items-center gap-6 w-full">
+          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
             <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
               How is your pain right now?
             </p>
@@ -656,7 +655,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
             />
             <button
               onClick={skipPainStep}
-              className="text-white/50 text-xs hover:text-white/80 transition-colors"
+              className="text-white/80 text-xs hover:text-white/80 transition-colors"
             >
               No pain
             </button>
@@ -665,7 +664,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
 
         {/* Step 2 — Mood */}
         {step === 2 && (
-          <div className="flex flex-col items-center gap-6 w-full">
+          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
             <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
               How is your mood right now?
             </p>
@@ -679,7 +678,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
 
         {/* Step 3 — Energy */}
         {step === 3 && (
-          <div className="flex flex-col items-center gap-6 w-full">
+          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
             <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
               How is your energy right now?
             </p>
@@ -691,7 +690,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
             <button
               onClick={() => skipMetricStep("energy")}
               aria-label="Skip energy"
-              className="text-white/50 text-xs hover:text-white/80 transition-colors min-h-[44px] px-4"
+              className="text-white/80 text-xs hover:text-white/80 transition-colors min-h-[44px] px-4"
             >
               Skip
             </button>
@@ -700,7 +699,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
 
         {/* Step 4 — Anxiety */}
         {step === 4 && (
-          <div className="flex flex-col items-center gap-6 w-full">
+          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
             <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
               How is your anxiety right now?
             </p>
@@ -712,7 +711,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
             <button
               onClick={() => skipMetricStep("anxiety")}
               aria-label="Skip anxiety"
-              className="text-white/50 text-xs hover:text-white/80 transition-colors min-h-[44px] px-4"
+              className="text-white/80 text-xs hover:text-white/80 transition-colors min-h-[44px] px-4"
             >
               Skip
             </button>
@@ -721,7 +720,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
 
         {/* Step 5 — Appetite */}
         {step === 5 && (
-          <div className="flex flex-col items-center gap-6 w-full">
+          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
             <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
               How is your appetite right now?
             </p>
@@ -733,7 +732,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
             <button
               onClick={() => skipMetricStep("appetite")}
               aria-label="Skip appetite"
-              className="text-white/50 text-xs hover:text-white/80 transition-colors min-h-[44px] px-4"
+              className="text-white/80 text-xs hover:text-white/80 transition-colors min-h-[44px] px-4"
             >
               Skip
             </button>
@@ -742,7 +741,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
 
         {/* Step 6 — Symptoms */}
         {step === 6 && (
-          <div className="flex flex-col items-center gap-6 w-full">
+          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
             <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
               Any symptoms right now?
             </p>
@@ -775,7 +774,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
         {step === 7 && (
           <div className="flex flex-col gap-3 w-full">
             {prefilled && (
-              <p className="text-white/60 text-xs text-center">
+              <p className="text-white/80 text-xs text-center px-4 py-2 rounded-2xl surface-panel">
                 Copied from your last check-in — change anything that's different.
               </p>
             )}
@@ -783,14 +782,13 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
                 as one optional row instead of reopening the whole flow. */}
             {prefilled && askSleep && sleepLevel === null && !sleepSkipped && (
               <div
-                className="w-full p-3 rounded-2xl flex flex-col gap-3"
-                style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+                className="w-full p-3 rounded-2xl flex flex-col gap-3 surface-panel"
               >
-                <p className="text-white/60 text-xs">How did you sleep?</p>
+                <p className="text-white/80 text-xs">How did you sleep?</p>
                 <LevelButtons labels={METRIC_LABELS.sleep} selected={sleepLevel} onSelect={(level) => setSleepLevel(level)} />
                 <button
                   onClick={() => setSleepSkipped(true)}
-                  className="text-white/50 text-xs hover:text-white/80 transition-colors"
+                  className="text-white/80 text-xs hover:text-white/80 transition-colors"
                 >
                   Skip
                 </button>
@@ -808,10 +806,9 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
             <ReviewRow label="Appetite level" value={appetiteLevel} labels={METRIC_LABELS.appetite} onEdit={onEditMetric("appetite")} />
             {symptoms.length > 0 ? (
               <div
-                className="w-full p-3 rounded-2xl relative"
-                style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+                className="w-full p-3 rounded-2xl relative surface-panel"
               >
-                <p className="text-white/60 text-xs mb-2">Symptoms</p>
+                <p className="text-white/80 text-xs mb-2">Symptoms</p>
                 <div className="flex flex-wrap gap-1">
                   {symptoms.map((s) => (
                     <span key={s} className="flex items-center gap-1 text-xs px-2 py-1 rounded-full text-white" style={{ background: "rgba(255,255,255,0.25)" }}>
@@ -827,7 +824,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
                     setReturnToReview(true);
                     setStep(6);
                   }}
-                  className="absolute right-3 top-3 text-white/50 hover:text-white transition-colors"
+                  className="absolute right-3 top-3 text-white/80 hover:text-white transition-colors"
                 >
                   <FiEdit2 size={14} />
                 </button>
@@ -835,7 +832,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
             ) : (
               <button
                 onClick={() => { if (prefilled) setReturnToReview(true); setStep(6); }}
-                className="text-white/50 text-xs hover:text-white/80 transition-colors text-center"
+                className="text-white/80 text-xs hover:text-white/80 transition-colors text-center"
               >
                 + add symptoms
               </button>
@@ -845,10 +842,9 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
                 read as a prompt to explain yourself. */}
             {noteExpanded ? (
               <div
-                className="w-full p-3 rounded-2xl flex flex-col gap-2"
-                style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+                className="w-full p-3 rounded-2xl flex flex-col gap-2 surface-panel"
               >
-                <label htmlFor="checkin-note" className="text-white/60 text-xs">
+                <label htmlFor="checkin-note" className="text-white/80 text-xs">
                   Anything else about today?
                 </label>
                 <textarea
@@ -861,21 +857,21 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
                   // one line: Enter must neither break the line nor submit the check-in
                   onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
                   placeholder="A few words, if you like"
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/40"
+                  className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
                   style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", color: "white", fontFamily: "Lato, sans-serif" }}
                 />
                 <div className="flex items-center justify-between">
                   <button
                     onClick={() => { setNote(""); setNoteOpen(false); }}
                     aria-label="Remove note"
-                    className="text-white/50 text-xs hover:text-white/80 transition-colors min-h-[44px] px-3 -ml-3 text-left"
+                    className="text-white/80 text-xs hover:text-white/80 transition-colors min-h-[44px] px-3 -ml-3 text-left"
                   >
                     Remove
                   </button>
                   {/* only once the limit is near — a counter from the first
                       keystroke would turn a note into a word budget */}
                   {note.length >= NOTE_COUNTER_FROM && (
-                    <span className="text-white/60 text-[11px]" aria-live="polite">
+                    <span className="text-white/80 text-xs" aria-live="polite">
                       {note.length}/{NOTE_MAX}
                     </span>
                   )}
@@ -885,7 +881,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
               <button
                 onClick={() => setNoteOpen(true)}
                 aria-label="Add a note to this check-in"
-                className="text-white/50 text-xs hover:text-white/80 transition-colors text-center min-h-[44px] px-3"
+                className="text-white/80 text-xs hover:text-white/80 transition-colors text-center min-h-[44px] px-3"
               >
                 + add a note
               </button>
@@ -908,7 +904,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
                   />
                   <span className="text-sm text-white/85">This is the start of a flare</span>
                 </label>
-                <p id="checkin-starts-flare-help" className="text-xs text-white/60 -mt-2 pl-[26px]">
+                <p id="checkin-starts-flare-help" className="text-xs text-white/80 -mt-2 pl-[26px]">
                   I'll mark it from today. You can end it whenever it eases.
                 </p>
               </div>
@@ -929,7 +925,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
 
         {/* Step 8 — Celebration */}
         {step === 8 && (
-          <div className="flex flex-col items-center gap-6 text-center">
+          <div className="flex flex-col items-center gap-6 text-center w-full p-5 rounded-3xl surface-panel">
             <p className="text-white text-3xl font-medium" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
               {affirmation.title}
             </p>
@@ -947,14 +943,14 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
         </div>
 
         {step !== 8 && (
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-5 px-5 rounded-full surface-panel">
             {(returnToReview || (!prefilled && step > firstStep)) && (
               <button
                 onClick={() => {
                   if (returnToReview) { setReturnToReview(false); setStep(7); }
                   else setStep(prevStep(step));
                 }}
-                className="text-white/50 text-xs hover:text-white/80 transition-colors"
+                className="text-white/80 text-xs hover:text-white/80 transition-colors min-h-[44px]"
               >
                 back
               </button>
@@ -962,7 +958,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
             <button
               data-tip="checkin.cancel"
               onClick={onClose}
-              className="text-white/50 text-xs hover:text-white/80 transition-colors"
+              className="text-white/80 text-xs hover:text-white/80 transition-colors min-h-[44px]"
             >
               cancel
             </button>

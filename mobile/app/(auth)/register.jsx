@@ -18,6 +18,7 @@ import { useAuth } from "../../context/AuthContext";
 import ResendVerification from "../../components/ResendVerification";
 import { openLink } from "../../lib/openLink";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 export default function RegisterScreen() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -113,7 +114,7 @@ export default function RegisterScreen() {
               value={username}
               onChangeText={setUsername}
               placeholder="Username" accessibilityLabel="Username"
-              placeholderTextColor="rgba(255,255,255,0.45)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="next"
@@ -124,7 +125,7 @@ export default function RegisterScreen() {
               value={email}
               onChangeText={setEmail}
               placeholder="Email" accessibilityLabel="Email"
-              placeholderTextColor="rgba(255,255,255,0.45)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -136,7 +137,7 @@ export default function RegisterScreen() {
               value={password}
               onChangeText={setPassword}
               placeholder="Password" accessibilityLabel="Password"
-              placeholderTextColor="rgba(255,255,255,0.45)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
               secureTextEntry
               autoCapitalize="none"
               returnKeyType="next"
@@ -147,7 +148,7 @@ export default function RegisterScreen() {
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               placeholder="Confirm password" accessibilityLabel="Confirm password"
-              placeholderTextColor="rgba(255,255,255,0.45)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
               secureTextEntry
               autoCapitalize="none"
               returnKeyType="done"
@@ -225,9 +226,17 @@ const styles = StyleSheet.create({
   tagline: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
     marginTop: 6,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    alignSelf: "center",
+    overflow: "hidden",
   },
   cardTitle: {
     fontFamily: "Lato_700Bold",
@@ -236,9 +245,9 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     borderRadius: 20,
     padding: 24,
   },
@@ -315,7 +324,7 @@ const styles = StyleSheet.create({
   agreementText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
     marginTop: 16,
     lineHeight: 17,

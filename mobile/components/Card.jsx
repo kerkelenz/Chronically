@@ -1,5 +1,6 @@
 import { View, StyleSheet } from "react-native";
 
+import { PANEL_BG, PANEL_BORDER } from "../theme/surfaces";
 export default function Card({ children, style }) {
   return (
     <View style={[styles.card, style]}>
@@ -10,9 +11,9 @@ export default function Card({ children, style }) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     borderRadius: 16,
     padding: 16,
   },

@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, Pressable } from "react-native";
 import * as Sentry from "@sentry/react-native";
 import ScreenBackground from "./ScreenBackground";
 
+import { PANEL_BG, PANEL_BORDER } from "../theme/surfaces";
 // App-wide safety net. If a render throws anywhere below it, we show a calm
 // branded screen instead of a crash, and report the error to Sentry (a no-op
 // without a DSN). Class component because only class components can be error
@@ -52,9 +53,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     borderRadius: 20,
     padding: 24,
     alignItems: "center",

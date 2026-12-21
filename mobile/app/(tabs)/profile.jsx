@@ -41,6 +41,7 @@ import { useScreenTips, useTipsState, resetTips } from "../../lib/tipsStore";
 import { useTipScroll } from "../../lib/tipAnchors";
 import { tipsRowLabel } from "../../theme/tips";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 export default function ProfileScreen() {
   const { user, signOut, updateUser } = useAuth();
   const router = useRouter();
@@ -376,7 +377,7 @@ export default function ProfileScreen() {
               }}
               autoCapitalize="none"
               returnKeyType="next"
-              placeholderTextColor="rgba(255,255,255,0.35)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
             />
 
             <Text style={styles.fieldLabel}>Email</Text>
@@ -390,7 +391,7 @@ export default function ProfileScreen() {
               keyboardType="email-address"
               autoCapitalize="none"
               returnKeyType="done"
-              placeholderTextColor="rgba(255,255,255,0.35)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
             />
 
             {!!saveError && <Text style={styles.errorText}>{saveError}</Text>}
@@ -724,7 +725,7 @@ export default function ProfileScreen() {
                 value={reportMessage}
                 onChangeText={setReportMessage}
                 placeholder="Describe what happened…" accessibilityLabel="Describe what happened"
-                placeholderTextColor="rgba(255,255,255,0.4)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 multiline
                 textAlignVertical="top"
               />
@@ -842,25 +843,25 @@ const styles = StyleSheet.create({
 
   // Form card
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
+    borderColor: PANEL_BORDER,
     padding: 16,
     gap: 4,
   },
   sectionLabel: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
     marginBottom: 10,
   },
   fieldLabel: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 0.5,
     textTransform: "uppercase",
     marginTop: 10,
@@ -910,7 +911,7 @@ const styles = StyleSheet.create({
   tipsNote: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     paddingTop: 6,
     paddingBottom: 10,
   },
@@ -932,7 +933,7 @@ const styles = StyleSheet.create({
   rowValue: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     flexShrink: 1,
     marginLeft: 12,
     textAlign: "right",
@@ -957,7 +958,7 @@ const styles = StyleSheet.create({
   toggleHint: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     marginTop: 2,
     lineHeight: 16,
   },
@@ -986,7 +987,7 @@ const styles = StyleSheet.create({
   signOutText: {
     fontFamily: "Lato_400Regular",
     fontSize: 15,
-    color: "rgba(255,255,255,0.75)",
+    color: TEXT_SECONDARY,
     letterSpacing: 0.3,
   },
   deleteBtn: {
@@ -1006,7 +1007,7 @@ const styles = StyleSheet.create({
 
   // Send feedback sheet
   reportTitle: { fontFamily: "PlayfairDisplay_500Medium", fontSize: 21, color: "white", textAlign: "center" },
-  reportSub: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.7)", textAlign: "center", lineHeight: 19 },
+  reportSub: { fontFamily: "Lato_400Regular", fontSize: 13, color: TEXT_SECONDARY, textAlign: "center", lineHeight: 19 },
   reportChipRow: { flexDirection: "row", gap: 8, justifyContent: "center", marginTop: 4 },
   reportChip: {
     paddingVertical: 7, paddingHorizontal: 16, borderRadius: 16,

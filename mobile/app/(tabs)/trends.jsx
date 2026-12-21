@@ -31,6 +31,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useDoctorReport } from "../../lib/useDoctorReport";
 import ReportOptionsSheet from "../../components/ReportOptionsSheet";
 import { useTipScroll } from "../../lib/tipAnchors";
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 // Adherence via the shared computed-missed engine math, so the charts, the
 // cabinet dots, and the doctor report can never disagree. Follows the range.
 function getAdherenceView(medications, medLogs, win) {
@@ -174,11 +175,13 @@ export default function TrendsScreen() {
     return (
       <ScreenBackground edges={["top", "left", "right"]}>
         <View style={styles.loadingCenter}>
-          <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
-          <Text style={styles.loadingText}>Loading your trends…</Text>
-          <Text style={styles.loadingHint}>
-            The server may take a moment to wake up.
-          </Text>
+          <View style={styles.loadingPanel}>
+            <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
+            <Text style={styles.loadingText}>Loading your trends…</Text>
+            <Text style={styles.loadingHint}>
+              The server may take a moment to wake up.
+            </Text>
+          </View>
         </View>
       </ScreenBackground>
     );
@@ -427,6 +430,15 @@ export default function TrendsScreen() {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  loadingPanel: {
+    alignItems: "center",
+    gap: 12,
+    padding: 24,
+    borderRadius: 20,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+  },
   loadingCenter: {
     flex: 1,
     alignItems: "center",
@@ -442,7 +454,7 @@ const styles = StyleSheet.create({
   loadingHint: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   scroll: {
@@ -477,12 +489,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "rgba(255,255,255,0.85)",
     marginBottom: 8,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    overflow: "hidden",
+    alignSelf: "flex-start",
   },
   flareLinkBtn: { minHeight: 44, justifyContent: "center", paddingLeft: 12 },
   flareLinkText: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   timeframePills: {
     flexDirection: "row",
@@ -504,7 +524,7 @@ const styles = StyleSheet.create({
   pillText: {
     fontFamily: "Lato_700Bold",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
   },
   pillTextActive: {
     color: "white",
@@ -512,10 +532,10 @@ const styles = StyleSheet.create({
   insightEmptyRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   insightEmptyText: { flex: 1 },
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
+    borderColor: PANEL_BORDER,
     padding: 16,
     marginBottom: 12,
   },
@@ -547,33 +567,41 @@ const styles = StyleSheet.create({
   emptyText: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.65)",
+    color: TEXT_SECONDARY,
     lineHeight: 21,
     textAlign: "center",
     paddingVertical: 8,
   },
   cardSubtitle: {
     fontFamily: "Lato_400Regular",
-    fontSize: 10,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     marginBottom: 12,
   },
   cardTitle: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
     marginBottom: 14,
   },
   adherenceHeader: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
     marginTop: 4,
     marginBottom: 10,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    alignSelf: "flex-start",
+    overflow: "hidden",
   },
   insightsSection: {
     marginBottom: 4,
@@ -590,17 +618,18 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: 4,
   },
+  // the sample counts are always shown, so they are also readable
   insightEvidence: {
     fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 13,
+    color: "rgba(255,255,255,0.85)",
     marginTop: 6,
   },
   compareTitle: { fontFamily: "Lato_700Bold", fontSize: 14, color: "white" },
   compareCaption: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     marginTop: 4,
     marginBottom: 10,
   },
@@ -611,12 +640,20 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: 6,
   },
-  compareFoot: { fontFamily: "Lato_400Regular", fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 2 },
+  compareFoot: { fontFamily: "Lato_400Regular", fontSize: 12, color: TEXT_SECONDARY, marginTop: 2 },
   insightHint: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
     marginBottom: 12,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    overflow: "hidden",
+    alignSelf: "center",
   },
 });

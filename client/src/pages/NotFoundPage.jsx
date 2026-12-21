@@ -14,6 +14,7 @@ function NotFoundPage() {
       className="min-h-screen flex flex-col items-center justify-center px-6 text-center"
       style={{ background: "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)" }}
     >
+      <div className="flex flex-col items-center px-8 py-10 rounded-3xl surface-panel max-w-sm w-full">
       <h1
         className="text-3xl font-medium text-white mb-3"
         style={{ fontFamily: "Playfair Display, Georgia, serif" }}
@@ -31,6 +32,7 @@ function NotFoundPage() {
       >
         {user ? "Go to your dashboard" : "Go to the home page"}
       </button>
+      </div>
     </div>
   );
 }

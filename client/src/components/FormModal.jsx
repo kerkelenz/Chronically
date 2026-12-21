@@ -40,7 +40,7 @@ const EXIT_MS = 260;
 
 // Uppercase micro-label above an input — matches mobile's field-label contract.
 export const labelClass =
-  "block text-xs uppercase tracking-[0.08em] text-white/60 mb-1.5";
+  "block text-xs uppercase tracking-[0.08em] text-white/80 mb-1.5";
 
 export default function FormModal({
   open,
@@ -126,7 +126,7 @@ export default function FormModal({
           <div className="min-w-0">
             <p className="font-bold text-lg text-white">{title}</p>
             {subtitle ? (
-              <p className="text-sm text-white/65 mt-0.5">{subtitle}</p>
+              <p className="text-sm text-white/80 mt-0.5">{subtitle}</p>
             ) : null}
           </div>
           {right ?? null}
@@ -174,7 +174,7 @@ export function ModalFooter({
             type="button"
             onClick={onCancel}
             disabled={saving}
-            className="px-4 py-2.5 rounded-full text-sm text-white/70 hover:text-white transition-colors"
+            className="px-4 py-2.5 rounded-full text-sm text-white/80 hover:text-white transition-colors"
           >
             {cancelLabel}
           </button>
@@ -276,7 +276,7 @@ export function ConfirmDialog({
       >
         <div className="flex flex-col gap-1">
           <p className="font-bold text-lg text-white">{title}</p>
-          {message ? <p className="text-sm text-white/70">{message}</p> : null}
+          {message ? <p className="text-sm text-white/80">{message}</p> : null}
         </div>
         {error ? <p className="text-sm text-white/85">{error}</p> : null}
         <div className="flex items-center justify-end gap-1">
@@ -284,7 +284,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="px-4 py-2.5 rounded-full text-sm text-white/70 hover:text-white transition-colors"
+            className="px-4 py-2.5 rounded-full text-sm text-white/80 hover:text-white transition-colors"
           >
             {cancelLabel}
           </button>
