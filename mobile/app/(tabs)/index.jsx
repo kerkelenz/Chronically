@@ -29,7 +29,7 @@ import { useAuth } from "../../context/AuthContext";
 import api from "../../lib/api";
 import { openCheckIn } from "../../lib/checkinNav";
 import { METRICS, METRIC_LABELS } from "../../theme/metrics";
-import { COMMON_SYMPTOMS } from "../../theme/symptomCatalog";
+import { COMMON_SYMPTOMS, COMMON_MENTAL_SYMPTOMS } from "../../theme/symptomCatalog";
 import { SymptomIcon } from "../../components/SymptomIcon";
 import MilestoneCelebration from "../../components/MilestoneCelebration";
 import WelcomeModal from "../../components/WelcomeModal";
@@ -341,6 +341,27 @@ export default function DashboardScreen() {
 
   // ── Derived values ────────────────────────────────────────────────────────
 
+  // Edit sheet symptoms: what the check-in already holds comes first (read from
+  // the saved copy, so un-ticking one never makes it vanish), then the quick-picks
+  // for the user's tracking focus, de-duplicated case-insensitively.
+  const editSymptomOptions = (() => {
+    if (!editingCheckIn) return [];
+    const saved = checkIns.find((c) => c.id === editingCheckIn.id)?.symptoms;
+    const mode = user?.trackingMode || "both";
+    const seen = new Set();
+    return [
+      ...(Array.isArray(saved) ? saved : []),
+      ...(editingCheckIn.symptoms || []),
+      ...(mode === "mental" ? [] : COMMON_SYMPTOMS),
+      ...(mode === "physical" ? [] : COMMON_MENTAL_SYMPTOMS),
+    ].filter((s) => {
+      const k = s.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  })();
+
   const fourHoursAgo = Date.now() - 4 * 60 * 60 * 1000;
   const todaysDone = checkIns[0]
     ? new Date(checkIns[0].createdAt).getTime() > fourHoursAgo
@@ -359,11 +380,13 @@ export default function DashboardScreen() {
         ? "Good afternoon,"
         : "Good evening,";
 
-  const nextCheckIn =
+  // when the latest check-in was made — shown as a fact, not a schedule
+  const checkedInAt =
     todaysDone && checkIns[0]
-      ? new Date(
-          new Date(checkIns[0].createdAt).getTime() + 4 * 60 * 60 * 1000,
-        ).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      ? new Date(checkIns[0].createdAt).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
       : null;
 
   const fourteenDaysAgo = new Date();
@@ -373,17 +396,19 @@ export default function DashboardScreen() {
     (c) => new Date(c.date + "T12:00:00") >= fourteenDaysAgo,
   );
 
-  // Per-metric 14-day average; for optional metrics, divide only by non-null count
+  // Per-metric 14-day average; for optional metrics, divide only by non-null
+  // count. null when nothing was answered in the window — never 0, which would
+  // read as the worst possible day.
   const averages = {};
   for (const { key } of METRICS) {
     const vals = recent.map((c) => c[key]).filter((v) => v != null);
     averages[key] =
-      vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+      vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
   }
 
   // All six metrics render as a fixed 3×2 grid — three dials per row, sized for
   // three-across (with two 8px column gaps) and capped so they don't balloon on
-  // large phones/tablets. Sleep is always present; an empty average shows "—".
+  // large phones/tablets. Sleep is always present; a metric with no answers shows "—".
   const DIAL_SIZE = Math.min(100, Math.floor((width - 48 - 8 * 2) / 3));
 
   // sleep is asked only on the first check-in of the day
@@ -495,8 +520,8 @@ export default function DashboardScreen() {
               {timeGreeting} {user?.username || "there"}
             </Text>
             <Text style={styles.greetingSubtext}>
-              {todaysDone && nextCheckIn
-                ? `Next check-in at ${nextCheckIn}`
+              {todaysDone && checkedInAt
+                ? `Checked in at ${checkedInAt}`
                 : "Ready to check in?"}
             </Text>
           </View>
@@ -762,12 +787,18 @@ export default function DashboardScreen() {
                               styles.levelBtn,
                               selected && styles.levelBtnSelected,
                             ]}
+                            // tapping the selected level again clears it — every
+                            // metric but mood, the one required answer
                             onPress={() =>
                               setEditingCheckIn((prev) => ({
                                 ...prev,
-                                [key]: level,
+                                [key]:
+                                  prev[key] === level && key !== "moodLevel"
+                                    ? null
+                                    : level,
                               }))
                             }
+                            accessibilityState={{ selected }}
                             activeOpacity={0.8}
                           >
                             <Text style={styles.levelBtnText}>
@@ -783,7 +814,7 @@ export default function DashboardScreen() {
               <View>
                 <Text style={styles.editLabel}>Symptoms</Text>
                 <View style={styles.symptomChipWrap}>
-                  {COMMON_SYMPTOMS.map((s) => {
+                  {editSymptomOptions.map((s) => {
                     const active = (editingCheckIn?.symptoms || []).includes(s);
                     return (
                       <TouchableOpacity

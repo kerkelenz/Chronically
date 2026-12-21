@@ -4,6 +4,9 @@ import DashboardScreen from "../app/(tabs)/index";
 
 // ── a fake API: just the reads the dashboard makes on load ──────────────────
 const mockApi = { checkIns: [], flares: [], failFlares: false, loaded: false };
+// welcome seen and every milestone celebrated, so nothing covers the screen
+const mockAuth = { user: null };
+const baseUser = () => ({ id: 1, username: "Megan", hasSeenWelcome: true, celebratedMilestones: [7, 30, 90, 180, 365] });
 
 jest.mock("../lib/api", () => ({
   __esModule: true,
@@ -25,15 +28,13 @@ jest.mock("../lib/api", () => ({
   },
 }));
 jest.mock("../context/AuthContext", () => ({
-  // welcome seen and every milestone celebrated, so nothing covers the screen
-  useAuth: () => ({
-    user: { id: 1, username: "Megan", hasSeenWelcome: true, celebratedMilestones: [7, 30, 90, 180, 365] },
-    updateUser: jest.fn(),
-  }),
+  useAuth: () => ({ user: mockAuth.user, updateUser: jest.fn() }),
 }));
 // permission already settled, so the notification primer stays away
 jest.mock("../lib/pushNotifications", () => ({ getPermissionState: jest.fn(async () => "granted") }));
 jest.mock("../lib/analytics", () => ({ track: jest.fn() }));
+// the icon pack draws natively; these tests only care which symptoms are listed
+jest.mock("../components/SymptomIcon", () => ({ SymptomIcon: () => null }));
 
 const NOW = new Date("2026-10-09T12:00:00"); // local time, in the pinned zone
 const HOUR = 60 * 60 * 1000;
@@ -66,6 +67,7 @@ beforeEach(() => {
   });
   jest.setSystemTime(NOW);
   Object.assign(mockApi, { checkIns: [], flares: [], failFlares: false, loaded: false });
+  mockAuth.user = baseUser();
 });
 afterEach(() => jest.useRealTimers());
 
@@ -121,5 +123,64 @@ describe("flares on the dashboard", () => {
     expect(flareLinks()).toHaveLength(0);
     expect(screen.queryByText(/^Flare since/)).toBeNull();
     expect(screen.getByRole("button", { name: "Same as last time" })).toBeTruthy();
+  });
+});
+
+describe("check-in header, dials and edit (phone)", () => {
+  const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const recent = (over = {}) => ({ ...checkInAgo(1 * HOUR), date: "2026-10-09", ...over });
+  const openEdit = async (c) => {
+    mockApi.checkIns = [c];
+    await open();
+    fireEvent.press(await screen.findByLabelText(`Edit the ${timeOf(c.createdAt)} check-in`));
+    await screen.findByText("Edit Check-in");
+  };
+
+  test("after a check-in the header says when, not when to do the next", async () => {
+    const c = recent();
+    mockApi.checkIns = [c];
+    await open();
+    expect(await screen.findByText(`Checked in at ${timeOf(c.createdAt)}`)).toBeTruthy();
+    expect(screen.queryByText(/Next check-in/)).toBeNull();
+  });
+
+  test("a metric nobody answered shows a dash and no ring — never 0", async () => {
+    mockApi.checkIns = [recent({ energyLevel: null, anxietyLevel: null, appetiteLevel: null })];
+    await open();
+    for (const name of ["Energy", "Anxiety", "Appetite"]) {
+      expect(await screen.findByLabelText(`${name}: no data`)).toBeTruthy();
+    }
+    expect(screen.queryByText("0.0")).toBeNull();
+  });
+
+  test("tapping the selected level again clears it — except mood", async () => {
+    await openEdit(recent());
+    const api = require("../lib/api").default;
+    // pain and anxiety both read "Moderate" at 3; pain's row comes first
+    fireEvent.press(screen.getAllByText("Moderate")[0]);
+    fireEvent.press(screen.getAllByText("Okay")[0]); // mood, selected: stays
+    fireEvent.press(screen.getByText("Save"));
+    await waitFor(() => expect(api.put).toHaveBeenCalled());
+    expect(api.put.mock.calls.at(-1)[1]).toMatchObject({ painLevel: null, moodLevel: 3, anxietyLevel: 3 });
+  });
+
+  test("tracking mind: the check-in's own symptoms lead, then Mood & Mind ones, no physical quick-picks", async () => {
+    mockAuth.user = { ...baseUser(), trackingMode: "mental" };
+    // dated outside the 14-day window, so the dashboard's own symptom card
+    // doesn't list the same names a second time
+    await openEdit(recent({ date: "2026-09-01", symptoms: ["Fatigue", "My own thing"] }));
+    expect(screen.getByText("My own thing")).toBeTruthy();
+    expect(screen.getByText("Emotional numbness")).toBeTruthy();
+    expect(screen.queryByText("Nausea")).toBeNull();
+    // the check-in's own come before the quick-picks
+    const names = screen.getAllByText(/^(Fatigue|My own thing|Emotional numbness)$/).map((n) => n.props.children);
+    expect(names).toEqual(["Fatigue", "My own thing", "Emotional numbness"]);
+  });
+
+  test("tracking body: physical quick-picks, no Mood & Mind ones", async () => {
+    mockAuth.user = { ...baseUser(), trackingMode: "physical" };
+    await openEdit(recent());
+    expect(screen.getByText("Nausea")).toBeTruthy();
+    expect(screen.queryByText("Emotional numbness")).toBeNull();
   });
 });

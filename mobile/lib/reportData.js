@@ -18,6 +18,9 @@ export const LAVENDER_FILL = [240, 235, 248];
 export const METRIC_KEYS  = ["painLevel", "moodLevel", "energyLevel", "anxietyLevel", "appetiteLevel", "sleepLevel"];
 export const METRIC_NAMES = { painLevel: "Pain", moodLevel: "Mood", energyLevel: "Energy", anxietyLevel: "Anxiety", appetiteLevel: "Appetite", sleepLevel: "Sleep" };
 
+// what an average prints when the metric was never answered in the period
+const NO_AVG = "—";
+
 export const CHART_METRICS = [
   { key: "pain",     color: "#7C6BAE", label: "Pain"     },
   { key: "mood",     color: "#C4A8C0", label: "Mood"     },
@@ -188,7 +191,8 @@ export function computeReportData(checkIns, medications = [], medicationLogs = [
   // Metric averages — exclude null/0
   const avg = (arr, key) => {
     const vals = arr.filter((c) => c[key] != null && c[key] !== 0);
-    if (vals.length === 0) return "-";
+    // nothing answered: an em dash, never 0.0 or NaN
+    if (vals.length === 0) return NO_AVG;
     return (vals.reduce((s, c) => s + c[key], 0) / vals.length).toFixed(1);
   };
   const avgPain     = avg(periodCheckIns, "painLevel");
@@ -201,8 +205,8 @@ export function computeReportData(checkIns, medications = [], medicationLogs = [
   // Sleep is asked once a day and skippable; pain is not asked at all of
   // someone tracking their mind. A metric nobody answered is left out of the
   // report entirely rather than printed as a dash for a clinician to interpret.
-  const hasPain  = avgPain !== "-";
-  const hasSleep = avgSleep !== "-";
+  const hasPain  = avgPain !== NO_AVG;
+  const hasSleep = avgSleep !== NO_AVG;
 
   // Symptom frequency — counted over what the patient actually logged, not a
   // fixed list of names. The fixed list predated the catalog and silently

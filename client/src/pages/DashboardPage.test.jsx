@@ -9,6 +9,10 @@ import { SECTION_KEYS } from "../utils/reportOptions";
 
 // ── a fake API: just the reads the dashboard makes on load ──────────────────
 const api = vi.hoisted(() => ({ checkIns: [], flares: [], failFlares: false, appointments: [] }));
+const auth = vi.hoisted(() => ({
+  // welcome seen and every milestone celebrated, so no modal covers the page
+  user: { id: 1, username: "Megan", hasSeenWelcome: true, celebratedMilestones: [7, 30, 90, 180, 365] },
+}));
 
 vi.mock("axios", () => ({
   default: {
@@ -33,8 +37,7 @@ vi.mock("axios", () => ({
 vi.mock("../hooks/useAuth", () => ({
   useAuth: () => ({
     token: "t",
-    // welcome seen and every milestone celebrated, so no modal covers the page
-    user: { id: 1, username: "Megan", hasSeenWelcome: true, celebratedMilestones: [7, 30, 90, 180, 365] },
+    user: auth.user,
     updateUser: vi.fn(),
     logout: vi.fn(),
   }),
@@ -66,6 +69,7 @@ beforeEach(() => {
   Object.assign(api, { checkIns: [], flares: [], failFlares: false, loadedCheckIns: false, appointments: [] });
   localStorage.clear();
   exportDoctorReport.mockClear();
+  auth.user = { id: 1, username: "Megan", hasSeenWelcome: true, celebratedMilestones: [7, 30, 90, 180, 365] };
 });
 afterEach(() => vi.useRealTimers());
 
@@ -172,5 +176,89 @@ describe("doctor report", () => {
       from: "2026-07-11", to: "2026-10-09", sections: SECTION_KEYS.filter((k) => k !== "patterns"),
     });
     expect(await screen.findByText("Last 90 days · 1 section off")).toBeTruthy();
+  });
+});
+
+describe("check-in header, dials and edit", () => {
+  const TODAY = "2026-10-09";
+  const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const withDate = (c) => ({ ...c, date: TODAY });
+  const openEdit = async (c) => {
+    await open();
+    await userEvent.click(await screen.findByRole("button", { name: `Edit the ${timeOf(c.createdAt)} check-in` }));
+    return (await screen.findByText("Edit Check-in")).parentElement;
+  };
+
+  it("after a check-in the header says when, not when to do the next", async () => {
+    const c = withDate(checkInAgo(1 * HOUR));
+    api.checkIns = [c];
+    await open();
+    expect(await screen.findByText(`Checked in at ${timeOf(c.createdAt)}`)).toBeTruthy();
+    expect(screen.queryByText(/Next check-in/)).toBeNull();
+  });
+
+  it("a metric nobody answered shows a dash and no ring — never 0", async () => {
+    api.checkIns = [withDate({ ...checkInAgo(1 * HOUR), energyLevel: null, anxietyLevel: null, appetiteLevel: null })];
+    await open();
+    for (const name of ["Energy", "Anxiety", "Appetite"]) {
+      expect(await screen.findByRole("img", { name: `${name}: no data` })).toBeTruthy();
+    }
+    // the answered ones still draw as dials, and nothing reads 0
+    expect(screen.getAllByText("3.0").length).toBeGreaterThan(0);
+    expect(screen.queryByText("0.0")).toBeNull();
+    expect(screen.queryByText("0")).toBeNull();
+  });
+
+  it("the edit modal words pain with METRIC_LABELS", async () => {
+    const c = withDate(checkInAgo(1 * HOUR));
+    api.checkIns = [c];
+    const dialog = await openEdit(c);
+    expect(within(dialog).getAllByText("Very Severe")).toHaveLength(1);
+    expect(within(dialog).getByText("Very Light")).toBeTruthy();
+  });
+
+  it("tapping the selected level again clears it — except mood", async () => {
+    const c = withDate(checkInAgo(1 * HOUR));
+    api.checkIns = [c];
+    const dialog = await openEdit(c);
+    const row = (title) => within(screen.getByText(title).parentElement);
+    const pain = row("Pain level").getByRole("button", { name: "Moderate" });
+    expect(pain.getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(pain);
+    expect(row("Pain level").getByRole("button", { name: "Moderate" }).getAttribute("aria-pressed")).toBe("false");
+
+    const mood = row("Mood level").getByRole("button", { name: "Okay" });
+    await userEvent.click(mood);
+    expect(row("Mood level").getByRole("button", { name: "Okay" }).getAttribute("aria-pressed")).toBe("true");
+
+    // and the cleared answer is what gets saved
+    axios.put.mockImplementationOnce(async (_url, body) => ({ data: { checkIn: { ...c, ...body } } }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(axios.put).toHaveBeenCalled());
+    expect(axios.put.mock.calls.at(-1)[1]).toMatchObject({ painLevel: null, moodLevel: 3 });
+  });
+
+  it("tracking mind: the check-in's own symptoms lead, then Mood & Mind ones, no physical quick-picks", async () => {
+    auth.user = { ...auth.user, trackingMode: "mental" };
+    const c = withDate({ ...checkInAgo(1 * HOUR), symptoms: ["Fatigue", "My own thing"] });
+    api.checkIns = [c];
+    const dialog = await openEdit(c);
+    // after the 6 metric rows × 5 levels come the symptom chips
+    const chips = within(dialog).getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed")).slice(30);
+    expect(chips.slice(0, 2).map((b) => b.textContent)).toEqual(["Fatigue", "My own thing"]);
+    expect(within(dialog).getByRole("button", { name: "Emotional numbness" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Nausea" })).toBeNull();
+    // un-ticking one of them leaves it listed
+    await userEvent.click(within(dialog).getByRole("button", { name: "My own thing" }));
+    expect(within(dialog).getByRole("button", { name: "My own thing" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("tracking body: physical quick-picks, no Mood & Mind ones", async () => {
+    auth.user = { ...auth.user, trackingMode: "physical" };
+    const c = withDate(checkInAgo(1 * HOUR));
+    api.checkIns = [c];
+    const dialog = await openEdit(c);
+    expect(within(dialog).getByRole("button", { name: "Nausea" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Emotional numbness" })).toBeNull();
   });
 });

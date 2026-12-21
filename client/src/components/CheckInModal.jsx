@@ -521,6 +521,13 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
   // walking forwards, step 1 is passed over when pain isn't asked
   const nextStep = (n) => (n === 1 && !askPain ? 2 : n);
   const firstStep = askSleep ? 0 : nextStep(1);
+  // walking backwards, the mirror of nextStep: pain is passed over when it
+  // wasn't asked, and we never go earlier than the first step actually shown
+  const prevStep = (n) => {
+    let p = n - 1;
+    if (p === 1 && !askPain) p = 0;
+    return p < firstStep ? firstStep : p;
+  };
   // "Same as last time": open straight on the review with the previous answers
   // copied in. Sleep is deliberately NOT copied — last night isn't yesterday.
   const prefilled = !!prefill;
@@ -549,6 +556,10 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
   const [recentSymptoms, setRecentSymptoms] = useState([]);
   const [symptomSearch, setSymptomSearch] = useState("");
   const [error, setError] = useState("");
+  // one submit at a time: the ref closes the gap between two clicks landing
+  // before React has re-rendered the disabled button
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [affirmation] = useState(() => AFFIRMATIONS[Math.floor(Math.random() * AFFIRMATIONS.length)]);
   const [toastMessage, setToastMessage] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
@@ -556,6 +567,9 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
   // This responds to an explicit choice — the app never infers a state.
   const [toastSupport, setToastSupport] = useState(false);
   const toastTimerRef = useRef(null);
+  // the short fade-out before a toast is removed; tracked so both timers can be
+  // cleared when the modal unmounts
+  const toastFadeRef = useRef(null);
   // first-visit tips: a fresh check-in only, on its first question, never
   // under a toast or the confetti — and never over "Same as last time"
   const tips = useScreenTips("checkin", {
@@ -596,8 +610,33 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
     };
   }, [token]);
 
-  const showToast = (message, withSupport = false) => {
+  // Someone who asked for reduced motion gets no fade: the toast is removed
+  // at once rather than easing out over half a second.
+  const prefersReducedMotion = () =>
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const clearToastTimers = () => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    if (toastFadeRef.current) clearTimeout(toastFadeRef.current);
+  };
+
+  // fade the toast out, then remove it (instantly with reduced motion)
+  const hideToast = () => {
+    setToastVisible(false);
+    const remove = () => {
+      setToastMessage("");
+      setToastSupport(false);
+    };
+    if (prefersReducedMotion()) remove();
+    else toastFadeRef.current = setTimeout(remove, 500);
+  };
+
+  useEffect(() => clearToastTimers, []);
+
+  const showToast = (message, withSupport = false) => {
+    clearToastTimers();
     setToastMessage(message);
     setToastSupport(withSupport);
     setToastVisible(true);
@@ -605,24 +644,15 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
     // Someone who just reported their lowest mood should not have a lifeline
     // flash past them in two seconds. Every other toast is untouched below.
     if (withSupport) return;
-    toastTimerRef.current = setTimeout(() => {
-      setToastVisible(false);
-      setTimeout(() => {
-        setToastMessage("");
-        setToastSupport(false);
-      }, 500);
-    }, 1500);
+    toastTimerRef.current = setTimeout(hideToast, 1500);
   };
 
-  // Dismissing a persistent toast. The step underneath has already advanced —
-  // the toast is only a curtain — so this just draws it back.
+  // Dismissing a toast: the Continue button on a support toast, or a tap on any
+  // other. The step underneath has already advanced — the toast is only a
+  // curtain — so this just draws it back.
   const dismissToast = () => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToastVisible(false);
-    setTimeout(() => {
-      setToastMessage("");
-      setToastSupport(false);
-    }, 500);
+    clearToastTimers();
+    hideToast();
   };
 
   const getIndividualToast = (tier, metric) => {
@@ -658,9 +688,9 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
     energy: setEnergyLevel, anxiety: setAnxietyLevel, appetite: setAppetiteLevel,
   };
 
-  // Picking a value. In the normal flow this invalidates the answers that come
-  // after it and advances; when editing from a pre-filled review it updates just
-  // that one answer and returns to the review.
+  // Picking a value sets that one answer, shows its toast and moves on — to the
+  // review when this was an edit from there, otherwise to the next question.
+  // Answers given later in the flow are never touched.
   const chooseMetric = (key, level) => {
     SETTERS[key](level);
     // the user picked the lowest value for mood or anxiety — offer the door,
@@ -668,41 +698,39 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
     const offerSupport = level === 1 && (key === "mood" || key === "anxiety");
     showToast(getIndividualToast(getTier(level), key), offerSupport);
     if (returnToReview) { setReturnToReview(false); setStep(7); return; }
-    const i = ORDER.indexOf(key);
-    ORDER.slice(i + 1).forEach((k) => SETTERS[k](null));
-    setSymptoms([]);
-    setStep(nextStep(i + 1));
+    setStep(nextStep(ORDER.indexOf(key) + 1));
   };
 
   // Skip on the pain step behaves like sleep's: an answer, minus a value.
+  // Nothing else is cleared.
   const skipPainStep = () => {
     setPainLevel(null);
     if (returnToReview) { setReturnToReview(false); setStep(7); return; }
-    ORDER.slice(2).forEach((k) => SETTERS[k](null));
-    setSymptoms([]);
     setStep(2);
   };
 
   // Skip on the sleep step behaves like any other answer, minus a value.
+  // Nothing else is cleared.
   const skipSleepStep = () => {
     setSleepLevel(null);
     setSleepSkipped(true);
     if (returnToReview) { setReturnToReview(false); setStep(7); return; }
-    ORDER.slice(1).forEach((k) => SETTERS[k](null));
-    setSymptoms([]);
     setStep(nextStep(1));
   };
 
-  // Review-row edit: destructive chain-restart in the normal flow, single-answer
-  // edit when the review was pre-filled.
-  const onEditMetric = (key) => {
-    const i = ORDER.indexOf(key);
-    if (prefilled) return () => { setReturnToReview(true); setStep(i); };
-    return () => {
-      ORDER.slice(i).forEach((k) => SETTERS[k](null));
-      setSymptoms([]);
-      setStep(i);
-    };
+  // Skip on energy, anxiety or appetite: the answer is null (not asked), with no
+  // toast. Mood has no skip — it is the one required answer.
+  const skipMetricStep = (key) => {
+    SETTERS[key](null);
+    if (returnToReview) { setReturnToReview(false); setStep(7); return; }
+    setStep(nextStep(ORDER.indexOf(key) + 1));
+  };
+
+  // Review-row edit: open that one question, keep every other answer, and come
+  // back to the review once it's answered or skipped.
+  const onEditMetric = (key) => () => {
+    setReturnToReview(true);
+    setStep(ORDER.indexOf(key));
   };
 
   const toggleSymptom = (s) =>
@@ -735,6 +763,10 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
   };
 
   const handleSubmit = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setError("");
     try {
       const today = new Date().toLocaleDateString("en-CA");
       await axios.post(
@@ -770,6 +802,9 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
       setStep(8);
     } catch (err) {
       setError(err.response?.data?.error || "Something went wrong. Please try again.");
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
@@ -793,12 +828,34 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
       >
 
         {toastMessage && (
+          // A tap anywhere dismisses an ordinary toast at once; the automatic
+          // timing is untouched for anyone who does nothing. The tap target is a
+          // real button filling the toast, so the keyboard reaches it too. A
+          // toast carrying the support link has no such button: it ignores taps
+          // on the background and waits for Continue.
           <div
+            role="status"
             className="flex items-center justify-center w-full text-center"
-            style={{ opacity: toastVisible ? 1 : 0, transition: "opacity 0.5s", minHeight: "260px" }}
+            style={{
+              opacity: toastVisible ? 1 : 0,
+              transition: prefersReducedMotion() ? "none" : "opacity 0.5s",
+              minHeight: "260px",
+            }}
           >
-            <div className="flex flex-col items-center gap-4 px-2">
-              <p className="text-white text-base leading-relaxed">{toastMessage}</p>
+            <div
+              className={toastSupport ? "flex flex-col items-center gap-4 px-2" : "contents"}
+            >
+              {toastSupport ? (
+                <p className="text-white text-base leading-relaxed">{toastMessage}</p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={dismissToast}
+                  className="flex items-center justify-center w-full self-stretch px-2 cursor-pointer"
+                >
+                  <span className="text-white text-base leading-relaxed">{toastMessage}</span>
+                </button>
+              )}
               {toastSupport && (
                 /* a new tab, so an in-progress check-in is never lost */
                 <a
@@ -900,6 +957,13 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
               selected={energyLevel}
               onSelect={(level) => chooseMetric("energy", level)}
             />
+            <button
+              onClick={() => skipMetricStep("energy")}
+              aria-label="Skip energy"
+              className="text-white/50 text-xs hover:text-white/80 transition-colors min-h-[44px] px-4"
+            >
+              Skip
+            </button>
           </div>
         )}
 
@@ -914,6 +978,13 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
               selected={anxietyLevel}
               onSelect={(level) => chooseMetric("anxiety", level)}
             />
+            <button
+              onClick={() => skipMetricStep("anxiety")}
+              aria-label="Skip anxiety"
+              className="text-white/50 text-xs hover:text-white/80 transition-colors min-h-[44px] px-4"
+            >
+              Skip
+            </button>
           </div>
         )}
 
@@ -928,6 +999,13 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
               selected={appetiteLevel}
               onSelect={(level) => chooseMetric("appetite", level)}
             />
+            <button
+              onClick={() => skipMetricStep("appetite")}
+              aria-label="Skip appetite"
+              className="text-white/50 text-xs hover:text-white/80 transition-colors min-h-[44px] px-4"
+            >
+              Skip
+            </button>
           </div>
         )}
 
@@ -1013,10 +1091,9 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
                 </div>
                 <button aria-label="Edit symptoms"
                   onClick={() => {
-                    // pre-filled review edits the list; the normal flow restarts
-                    // the symptom step from empty
-                    if (prefilled) setReturnToReview(true);
-                    else setSymptoms([]);
+                    // the chosen symptoms stay; the picker opens on them and
+                    // returns to the review
+                    setReturnToReview(true);
                     setStep(6);
                   }}
                   className="absolute right-3 top-3 text-white/50 hover:text-white transition-colors"
@@ -1108,10 +1185,12 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
 
             <button
               onClick={handleSubmit}
-              className="w-full py-3 rounded-full bg-white font-medium hover:scale-105 transition-all duration-200 shockwave-btn"
+              disabled={submitting}
+              aria-busy={submitting}
+              className="w-full py-3 rounded-full bg-white font-medium hover:scale-105 transition-all duration-200 shockwave-btn disabled:opacity-60 disabled:hover:scale-100"
               style={{ color: "#7C6BAE" }}
             >
-              Submit Check-in
+              {submitting ? "Saving…" : "Submit Check-in"}
             </button>
             {error && <p className="text-white/85 text-xs text-center">{error}</p>}
           </div>
@@ -1142,7 +1221,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
               <button
                 onClick={() => {
                   if (returnToReview) { setReturnToReview(false); setStep(7); }
-                  else setStep(step - 1);
+                  else setStep(prevStep(step));
                 }}
                 className="text-white/50 text-xs hover:text-white/80 transition-colors"
               >
