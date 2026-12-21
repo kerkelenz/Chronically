@@ -18,6 +18,7 @@ import DeleteAccountPage from "./pages/DeleteAccountPage";
 import AdminAnnouncementsPage from "./pages/AdminAnnouncementsPage";
 import ChroniclePage from "./pages/ChroniclePage";
 import SupportPage from "./pages/SupportPage";
+import NotFoundPage from "./pages/NotFoundPage";
 
 function App() {
   return (
@@ -98,6 +99,8 @@ function App() {
             </ProtectedRoute>
           }
         />
+        {/* last, so it only catches what nothing above matched */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   );

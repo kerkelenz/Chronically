@@ -27,6 +27,9 @@ import ChronicleMark from "../../components/ChronicleMark";
 import TipAnchor from "../../components/TipAnchor";
 import TipsOverlay from "../../components/TipsOverlay";
 import { useScreenTips } from "../../lib/tipsStore";
+import { useAuth } from "../../context/AuthContext";
+import { useDoctorReport } from "../../lib/useDoctorReport";
+import ReportOptionsSheet from "../../components/ReportOptionsSheet";
 import { useTipScroll } from "../../lib/tipAnchors";
 // Adherence via the shared computed-missed engine math, so the charts, the
 // cabinet dots, and the doctor report can never disagree. Follows the range.
@@ -51,6 +54,11 @@ function getAdherenceView(medications, medLogs, win) {
 
 export default function TrendsScreen() {
   const { width } = useWindowDimensions();
+  const { user } = useAuth();
+  // the doctor report, the same export as Appointments
+  const {
+    exporting, exportError, customizeOpen, openCustomize, closeCustomize, customizeKey, reportPrefs, exportWith,
+  } = useDoctorReport({ username: user?.username });
   // "Your flares" lists every flare, whatever the range; the chart's bands come
   // from the ranged fetch in load().
   const [flares, setFlares] = useState([]);
@@ -70,7 +78,7 @@ export default function TrendsScreen() {
   const rangeRef = useRef(DEFAULT_RANGE_DAYS);
   const hasViewRef = useRef(false);
   const tipScroll = useTipScroll();
-  const tips = useScreenTips("trends", { blocked: loading || showFlares });
+  const tips = useScreenTips("trends", { blocked: loading || showFlares || customizeOpen });
 
   async function fetchFlares() {
     try {
@@ -199,19 +207,37 @@ export default function TrendsScreen() {
         <View style={styles.pageHeader}>
           <View style={styles.pageTitleRow}>
             <Text style={styles.pageTitle}>Trends</Text>
-            <TipAnchor id="trends.flares">
+            <View style={styles.titleLinks}>
+              <TipAnchor id="trends.flares">
+                <TouchableOpacity
+                  onPress={() => { fetchFlares(); setShowFlares(true); }}
+                  style={styles.flareLinkBtn}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel="Your flares"
+                >
+                  <Text style={styles.flareLinkText}>Your flares</Text>
+                </TouchableOpacity>
+              </TipAnchor>
               <TouchableOpacity
-                onPress={() => { fetchFlares(); setShowFlares(true); }}
-                style={styles.flareLinkBtn}
+                onPress={openCustomize}
+                disabled={exporting}
+                style={[styles.flareLinkBtn, exporting && styles.linkDisabled]}
                 activeOpacity={0.7}
                 accessibilityRole="button"
-                accessibilityLabel="Your flares"
+                accessibilityLabel="Doctor report"
+                accessibilityState={{ disabled: exporting, busy: exporting }}
               >
-                <Text style={styles.flareLinkText}>Your flares</Text>
+                <Text style={styles.flareLinkText}>{exporting ? "Preparing…" : "Doctor report"}</Text>
               </TouchableOpacity>
-            </TipAnchor>
+            </View>
           </View>
         </View>
+        {exportError ? (
+          <Text style={styles.exportErrorText} accessibilityLiveRegion="polite">
+            Failed to prepare report. Please try again.
+          </Text>
+        ) : null}
         <TipAnchor id="trends.range">
         <View style={styles.timeframePills}>
           {TREND_RANGES.map((r) => {
@@ -374,6 +400,17 @@ export default function TrendsScreen() {
         <TipsOverlay screen="trends" tipsSeen={tips.tipsSeen} onDone={tips.done} scroll={tipScroll} />
       )}
 
+      <ReportOptionsSheet
+        key={customizeKey}
+        visible={customizeOpen}
+        prefs={reportPrefs}
+        onClose={closeCustomize}
+        onExport={(options) => {
+          closeCustomize();
+          exportWith(options);
+        }}
+      />
+
       {showFlares ? (
         <FlaresSheet
           visible
@@ -424,10 +461,22 @@ const styles = StyleSheet.create({
     fontSize: 28,
     color: "white",
   },
+  // wraps rather than shrinking: at 320pt with text scaled to 130% the links
+  // drop onto a second line under the title
   pageTitleRow: {
+    flex: 1,
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  titleLinks: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", marginLeft: "auto" },
+  linkDisabled: { opacity: 0.6 },
+  exportErrorText: {
+    fontFamily: "Lato_400Regular",
+    fontSize: 12,
+    color: "rgba(255,255,255,0.85)",
+    marginBottom: 8,
   },
   flareLinkBtn: { minHeight: 44, justifyContent: "center", paddingLeft: 12 },
   flareLinkText: {

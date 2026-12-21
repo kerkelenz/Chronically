@@ -3,6 +3,7 @@ import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import TrendsPage from "./TrendsPage";
+import { exportDoctorReport } from "../utils/exportReport";
 
 // ── a fake API that answers per window, and can hold a response back ────────
 const api = vi.hoisted(() => ({ calls: [], hold: null, release: null, insights: { cards: [], meta: { message: "Nothing yet", sleepHint: false } } }));
@@ -56,6 +57,7 @@ vi.mock("axios", () => ({
     }),
   },
 }));
+vi.mock("../utils/exportReport", () => ({ exportDoctorReport: vi.fn(async () => {}) }));
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ token: "t", user: { id: 1, username: "Megan" }, logout: vi.fn() }) }));
 
 const NOW = new Date("2026-10-09T12:00:00"); // local, in the pinned zone (America/Los_Angeles)
@@ -70,6 +72,8 @@ async function open() {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
+  exportDoctorReport.mockClear();
+  localStorage.clear();
   Object.assign(api, { calls: [], hold: null, release: null, insights: { cards: [], meta: { message: "Nothing yet", sleepHint: false } } });
 });
 afterEach(() => vi.useRealTimers());
@@ -188,5 +192,37 @@ describe("insights", () => {
     await open();
     expect(await screen.findByText("Nothing yet")).toBeTruthy();
     expect(screen.queryByText(NOTE)).toBeNull();
+  });
+});
+
+describe("doctor report", () => {
+  it("sits after Your flares, and opens the report options", async () => {
+    await open();
+    const names = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(names.indexOf("Doctor report")).toBeGreaterThan(names.indexOf("Your flares"));
+    await userEvent.click(screen.getByRole("button", { name: "Doctor report" }));
+    expect(await screen.findByRole("button", { name: "Export" })).toBeTruthy();
+    expect(exportDoctorReport).not.toHaveBeenCalled();
+  });
+
+  it("exporting from the dialog calls the export once, for this user", async () => {
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Doctor report" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Export" }));
+    await waitFor(() => expect(exportDoctorReport).toHaveBeenCalledTimes(1));
+    expect(exportDoctorReport.mock.calls[0][0]).toMatchObject({ token: "t", username: "Megan" });
+  });
+
+  it("says Preparing… and is disabled while it works, and a failure is a quiet line", async () => {
+    let fail;
+    exportDoctorReport.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Doctor report" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Export" }));
+    const busy = await screen.findByRole("button", { name: "Preparing…" });
+    expect(busy.disabled).toBe(true);
+    fail(new Error("boom"));
+    expect(await screen.findByText("Failed to prepare report. Please try again.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Doctor report" }).disabled).toBe(false);
   });
 });

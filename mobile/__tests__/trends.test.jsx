@@ -48,6 +48,10 @@ jest.mock("../lib/api", () => ({
   },
 }));
 jest.mock("../lib/analytics", () => ({ track: jest.fn() }));
+jest.mock("../context/AuthContext", () => ({ useAuth: () => ({ user: { id: 1, username: "Megan" } }) }));
+const mockExport = jest.fn(async () => ({ shareUri: "file:///report.pdf" }));
+jest.mock("../lib/exportReport", () => ({ prepareDoctorReport: (...a) => mockExport(...a) }));
+jest.mock("expo-sharing", () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn(async () => {}) }));
 
 const NOW = new Date("2026-10-09T12:00:00"); // local, in the pinned zone (America/Los_Angeles)
 const ranged = (path) => mockApi.calls.filter((u) => u.includes(path) && u.includes("startDate="));
@@ -168,5 +172,26 @@ describe("insights", () => {
     await open();
     expect(await screen.findByText("Nothing yet")).toBeTruthy();
     expect(screen.queryByText(NOTE)).toBeNull();
+  });
+});
+
+describe("doctor report", () => {
+  it("is a button beside Your flares, found by its label", async () => {
+    await open();
+    expect(screen.getByLabelText("Your flares")).toBeTruthy();
+    const link = screen.getByRole("button", { name: "Doctor report" });
+    expect(link.props.accessibilityLabel).toBe("Doctor report");
+    expect(link.props.style.minHeight ?? link.props.style[0]?.minHeight).toBe(44);
+  });
+
+  it("opens the options sheet; exporting from it counts the export once", async () => {
+    const { track } = require("../lib/analytics");
+    track.mockClear();
+    await open();
+    fireEvent.press(screen.getByRole("button", { name: "Doctor report" }));
+    fireEvent.press(await screen.findByText("Export"));
+    await waitFor(() => expect(mockExport).toHaveBeenCalledTimes(1));
+    expect(mockExport.mock.calls[0][0]).toMatchObject({ username: "Megan" });
+    await waitFor(() => expect(track.mock.calls.filter(([n]) => n === "report_exported")).toHaveLength(1));
   });
 });

@@ -428,7 +428,7 @@ export default function ProfileScreen() {
                 onPress={() => openLink("https://buymeacoffee.com/chronicallyapp")}
                 activeOpacity={0.85}
               >
-                <Text style={styles.supportBtnText}>Support Chronically</Text>
+                <Text style={styles.supportBtnText}>Donate to Chronically</Text>
               </TouchableOpacity>
             </View>
           )}

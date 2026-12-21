@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import BrandWordmark from "../components/BrandWordmark";
+import { SUPPORT_ROW_LABEL } from "../utils/supportResources";
 
 function LandingPage() {
   const navigate = useNavigate();
@@ -148,7 +149,9 @@ function LandingPage() {
         <span className="mx-2">·</span>
         <a href="/delete-account" className="hover:underline">Delete Account</a>
         <span className="mx-2">·</span>
-        <a href="https://buymeacoffee.com/chronicallyapp" target="_blank" rel="noopener noreferrer" className="hover:underline">Support</a>
+        <a href="/support" className="hover:underline">{SUPPORT_ROW_LABEL}</a>
+        <span className="mx-2">·</span>
+        <a href="https://buymeacoffee.com/chronicallyapp" target="_blank" rel="noopener noreferrer" className="hover:underline">Donate</a>
       </div>
     </div>
   );

@@ -10,7 +10,6 @@ import {
   RefreshControl,
   TextInput,
   Platform,
-  Alert,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,12 +20,9 @@ import DoctorPicker from "../../components/DoctorPicker";
 import DoctorsSheet from "../../components/DoctorsSheet";
 import { isAlreadySaved, visitSummaryRange } from "../../theme/doctorHelpers";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
-import * as Sharing from "expo-sharing";
 import ScreenBackground from "../../components/ScreenBackground";
 import api from "../../lib/api";
-import { track } from "../../lib/analytics";
-import { prepareDoctorReport } from "../../lib/exportReport";
-import { loadReportPrefs, prefsToOptions } from "../../lib/reportPrefs";
+import { useDoctorReport } from "../../lib/useDoctorReport";
 import { prefsSummary } from "../../theme/reportOptions";
 import { localToday } from "../../theme/flareHelpers";
 import ReportOptionsSheet from "../../components/ReportOptionsSheet";
@@ -61,8 +57,9 @@ export default function AppointmentsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState(null);
+  const {
+    exporting, exportError, customizeOpen, openCustomize, closeCustomize, customizeKey, reportPrefs, exportWith,
+  } = useDoctorReport({ username: user?.username });
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(null);
   const [popoverAppointment, setPopoverAppointment] = useState(null);
@@ -83,10 +80,6 @@ export default function AppointmentsScreen() {
   const [saving, setSaving] = useState(false);
   const [cancelConfirmId, setCancelConfirmId] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
-  // the remembered report choice, and the Customize sheet (remounted per open)
-  const [reportPrefs, setReportPrefs] = useState(null);
-  const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [customizeKey, setCustomizeKey] = useState(0);
   // which card's "Summary for this visit" is being prepared, so only it says so
   const [summaryApptId, setSummaryApptId] = useState(null);
 
@@ -117,8 +110,6 @@ export default function AppointmentsScreen() {
     useCallback(() => {
       let active = true;
       if (isFirstLoadRef.current) setLoading(true);
-
-      loadReportPrefs().then((p) => { if (active) setReportPrefs(p); });
 
       (async () => {
         try {
@@ -153,53 +144,11 @@ export default function AppointmentsScreen() {
 
   // ── Export report ─────────────────────────────────────────────────────────
 
-  // No options means the remembered choice: one tap exports what the card says
-  const handleExport = async (options, fileName) => {
-    setExporting(true);
-    setExportError(null);
-    try {
-      const opts = options ?? prefsToOptions(await loadReportPrefs(), localToday());
-      // fetch → compute → build → print, in lib/exportReport.js
-      const { shareUri } = await prepareDoctorReport({ username: user?.username, options: opts, fileName });
-
-      // The PDF now exists — generation is done. Stop the spinner and count the
-      // export here, BEFORE presenting the sheet: on iOS `shareAsync` never
-      // resolves when the sheet is dismissed without picking an activity, so
-      // anything awaited after it can hang forever. The spinner means
-      // "generating", not "sharing", so it must not depend on the sheet.
-      setExporting(false);
-      track("report_exported");
-
-      if (await Sharing.isAvailableAsync()) {
-        try {
-          await Sharing.shareAsync(shareUri, {
-            mimeType: "application/pdf",
-            dialogTitle: "Doctor report",
-            UTI: "com.adobe.pdf",
-          });
-        } catch (shareErr) {
-          // a genuine share failure (not a user cancel) — surface it quietly
-          console.error("Share failed:", shareErr);
-          setExportError("Could not open the share sheet. Please try again.");
-        }
-      } else {
-        Alert.alert("Report ready", "Sharing isn't available on this device.");
-      }
-    } catch (err) {
-      console.error("Export failed:", err);
-      setExportError("Could not generate report. Please try again.");
-    } finally {
-      // harmless backstop — already cleared after generation on the happy path
-      setExporting(false);
-      setSummaryApptId(null);
-    }
-  };
-
   // A report covering exactly the stretch since this doctor last saw them
   const exportVisitSummary = (appt) => {
     const { from, to, heading } = visitSummaryRange(appt, appointments, localToday());
     setSummaryApptId(appt.id);
-    handleExport({ from, to, heading }, `Chronically-Visit-Summary-${to}`);
+    exportWith({ from, to, heading }, `Chronically-Visit-Summary-${to}`).finally(() => setSummaryApptId(null));
   };
 
   const summaryButton = (appt) => (
@@ -730,7 +679,7 @@ export default function AppointmentsScreen() {
           <View style={styles.reportActions}>
           <TouchableOpacity
             style={[styles.reportBtn, exporting && styles.reportBtnDisabled]}
-            onPress={() => handleExport()}
+            onPress={() => exportWith()}
             disabled={exporting}
             activeOpacity={0.8}
             accessibilityRole="button"
@@ -750,7 +699,7 @@ export default function AppointmentsScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.customizeBtn}
-            onPress={() => { setCustomizeKey((k) => k + 1); setCustomizeOpen(true); }}
+            onPress={openCustomize}
             disabled={exporting}
             activeOpacity={0.7}
             accessibilityRole="button"
@@ -932,7 +881,7 @@ export default function AppointmentsScreen() {
                       {appt.id === soonestUpcomingId && (
                         <TouchableOpacity
                           style={styles.reportShortcut}
-                          onPress={() => handleExport()}
+                          onPress={() => exportWith()}
                           disabled={exporting}
                           activeOpacity={0.8}
                           accessibilityRole="button"
@@ -1488,11 +1437,10 @@ export default function AppointmentsScreen() {
         key={customizeKey}
         visible={customizeOpen}
         prefs={reportPrefs}
-        onClose={() => setCustomizeOpen(false)}
+        onClose={closeCustomize}
         onExport={(options) => {
-          setCustomizeOpen(false);
-          loadReportPrefs().then(setReportPrefs);
-          handleExport(options);
+          closeCustomize();
+          exportWith(options);
         }}
       />
 

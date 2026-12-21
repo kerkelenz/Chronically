@@ -460,7 +460,7 @@ function ProfilePage() {
             className="text-center py-2.5 rounded-full font-medium transition-all hover:scale-[1.02]"
             style={{ background: "white", color: "#5A3A60" }}
           >
-            Support Chronically
+            Donate to Chronically
           </a>
         </div>
 

@@ -15,6 +15,9 @@ import TrendsMetricsChart from "../components/TrendsMetricsChart";
 import { formatFlareRange, localToday } from "../utils/flareHelpers";
 import TipsOverlay from "../components/TipsOverlay";
 import { useScreenTips } from "../lib/tipsStore";
+import { useDoctorReport } from "../lib/useDoctorReport";
+import ReportOptionsModal from "../components/ReportOptionsModal";
+import { SOFT_ERROR } from "../components/FormModal";
 import {
   TREND_RANGES, DEFAULT_RANGE_DAYS, COMPARE_METRICS, rangeWindow, dayIndex, buildAnnotations, formatComparison,
   comparisonTitle, comparisonFootnote, emptyRangeText, COMPARISON_CAPTION, COMPARISON_NONE,
@@ -24,7 +27,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const monDay = (ymd) => `${MONTHS[Number(ymd.slice(5, 7)) - 1]} ${Number(ymd.slice(8, 10))}`;
 
 function TrendsPage() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const hdrs = { Authorization: `Bearer ${token}` };
   const api = (path) => axios.get(`${import.meta.env.VITE_API_URL}${path}`, { headers: hdrs });
 
@@ -43,7 +46,10 @@ function TrendsPage() {
   const [reload, setReload] = useState(0);
   const [insights, setInsights] = useState(null);
   const requestId = useRef(0);
-  const tips = useScreenTips("trends", { blocked: loading || showFlares });
+  // the doctor report, the same export as Dashboard and Appointments
+  const { exporting, exportError, customizeOpen, openCustomize, closeCustomize, customizeKey, exportWith } =
+    useDoctorReport({ token, username: user?.username });
+  const tips = useScreenTips("trends", { blocked: loading || showFlares || customizeOpen });
 
   const fetchFlares = async () => {
     try {
@@ -177,6 +183,14 @@ function TrendsPage() {
               >
                 Your flares
               </button>
+              <button
+                onClick={openCustomize}
+                disabled={exporting}
+                className="text-sm text-white/70 hover:text-white transition-colors px-1"
+                style={{ minHeight: 44, opacity: exporting ? 0.6 : 1 }}
+              >
+                {exporting ? "Preparing…" : "Doctor report"}
+              </button>
             </>
           }
         />
@@ -187,6 +201,11 @@ function TrendsPage() {
         className="relative z-10 p-6 pb-20 flex flex-col gap-4"
         style={{ maxWidth: "1024px", margin: "0 auto" }}
       >
+        {exportError && (
+          <p role="status" className="text-[11px]" style={{ color: SOFT_ERROR }}>
+            Failed to prepare report. Please try again.
+          </p>
+        )}
         {loading ? (
           <div className="flex flex-col items-center justify-center py-24 gap-3">
             <div
@@ -414,6 +433,16 @@ function TrendsPage() {
       <Navigation />
 
       {tips.show && <TipsOverlay screen="trends" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
+
+      <ReportOptionsModal
+        key={customizeKey}
+        open={customizeOpen}
+        onClose={closeCustomize}
+        onExport={(options) => {
+          closeCustomize();
+          exportWith(options);
+        }}
+      />
 
       {showFlares && (
         <FlaresModal

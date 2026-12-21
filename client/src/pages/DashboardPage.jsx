@@ -3,8 +3,7 @@ import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
 import CheckInModal from "../components/CheckInModal";
 import { FiEdit2, FiTrash2, FiCalendar, FiFileText } from "react-icons/fi";
-import { exportDoctorReport } from "../utils/exportReport";
-import { loadReportPrefs, prefsToOptions } from "../utils/reportPrefs";
+import { useDoctorReport } from "../lib/useDoctorReport";
 import { prefsSummary } from "../utils/reportOptions";
 import ReportOptionsModal from "../components/ReportOptionsModal";
 import Navigation from "../components/Navigation";
@@ -79,12 +78,9 @@ function DashboardPage() {
   const [appointments, setAppointments] = useState([]);
   const [announcement, setAnnouncement] = useState(null);
   const [weather, setWeather] = useState([]);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState(false);
-  // the remembered report choice, and the Customize dialog (remounted per open)
-  const [reportPrefs, setReportPrefs] = useState(loadReportPrefs);
-  const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [customizeKey, setCustomizeKey] = useState(0);
+  const {
+    exporting, exportError, customizeOpen, openCustomize, closeCustomize, customizeKey, reportPrefs, exportWith,
+  } = useDoctorReport({ token, username: user?.username });
 
   const [celebrationMilestone, setCelebrationMilestone] = useState(null);
   const seededRef = useRef(false);
@@ -240,21 +236,6 @@ function DashboardPage() {
       .then(() => updateUser({ ...user, celebratedMilestones: merged }))
       .catch(() => {});
   }, [user, token, loading]);
-
-  // No options means the remembered choice: one tap exports what the card says
-  const handleExport = async (options = prefsToOptions(loadReportPrefs(), localToday())) => {
-    setExporting(true);
-    setExportError(false);
-    try {
-      await exportDoctorReport({ token, username: user?.username, options });
-    } catch (err) {
-      console.error("Export failed:", err);
-      setExportError(true);
-      setTimeout(() => setExportError(false), 5000);
-    } finally {
-      setExporting(false);
-    }
-  };
 
   // "Same as last time" — only offered when there's a check-in recent enough to
   // still mean something. Sleep is deliberately left out of the copy.
@@ -618,7 +599,7 @@ function DashboardPage() {
                   ))}
                   <div className="mt-2 flex items-center gap-1 flex-wrap">
                   <button
-                    onClick={() => handleExport()}
+                    onClick={() => exportWith()}
                     disabled={exporting}
                     className="px-4 py-2 rounded-full text-xs font-medium flex items-center gap-2 transition-all duration-200 hover:opacity-90"
                     style={{ background: "rgba(255,255,255,0.25)", border: "1px solid rgba(255,255,255,0.4)", color: "white" }}
@@ -638,7 +619,7 @@ function DashboardPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setCustomizeKey((k) => k + 1); setCustomizeOpen(true); }}
+                    onClick={openCustomize}
                     disabled={exporting}
                     aria-label="Customize doctor report"
                     className="px-3 text-xs text-white/70 hover:text-white hover:underline transition-colors"
@@ -955,11 +936,10 @@ function DashboardPage() {
       <ReportOptionsModal
         key={customizeKey}
         open={customizeOpen}
-        onClose={() => setCustomizeOpen(false)}
+        onClose={closeCustomize}
         onExport={(options) => {
-          setCustomizeOpen(false);
-          setReportPrefs(loadReportPrefs());
-          handleExport(options);
+          closeCustomize();
+          exportWith(options);
         }}
       />
 

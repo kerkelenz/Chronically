@@ -5,8 +5,7 @@ import {
   FiChevronLeft, FiChevronRight, FiDownload, FiFileText,
 } from "react-icons/fi";
 import { useAuth } from "../hooks/useAuth";
-import { exportDoctorReport } from "../utils/exportReport";
-import { loadReportPrefs, prefsToOptions } from "../utils/reportPrefs";
+import { useDoctorReport } from "../lib/useDoctorReport";
 import { prefsSummary } from "../utils/reportOptions";
 import { localToday } from "../utils/flareHelpers";
 import ReportOptionsModal from "../components/ReportOptionsModal";
@@ -81,12 +80,9 @@ function AppointmentsPage() {
   const [saving, setSaving] = useState(false);
   const [cancelConfirmId, setCancelConfirmId] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState(false);
-  // the remembered report choice, and the Customize dialog (remounted per open)
-  const [reportPrefs, setReportPrefs] = useState(loadReportPrefs);
-  const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [customizeKey, setCustomizeKey] = useState(0);
+  const {
+    exporting, exportError, customizeOpen, openCustomize, closeCustomize, customizeKey, reportPrefs, exportWith,
+  } = useDoctorReport({ token, username: user?.username });
   // which card's "Summary for this visit" is being prepared, so only it says so
   const [summaryApptId, setSummaryApptId] = useState(null);
 
@@ -296,27 +292,12 @@ function AppointmentsPage() {
     }
   };
 
-  // No options means the remembered choice: one tap exports what the card says
-  const handleExport = async (options = prefsToOptions(loadReportPrefs(), localToday())) => {
-    setExporting(true);
-    setExportError(false);
-    try {
-      await exportDoctorReport({ token, username: user?.username, options });
-    } catch (err) {
-      console.error("Export failed:", err);
-      setExportError(true);
-      setTimeout(() => setExportError(false), 5000);
-    } finally {
-      setExporting(false);
-      setSummaryApptId(null);
-    }
-  };
-
   // A report covering exactly the stretch since this doctor last saw them
   const exportVisitSummary = (appt) => {
     const { from, to, heading } = visitSummaryRange(appt, appointments, localToday());
     setSummaryApptId(appt.id);
-    handleExport({ from, to, heading });
+    // the visit summary has its own range and heading; clear its label after
+    exportWith({ from, to, heading }).finally(() => setSummaryApptId(null));
   };
 
   const summaryButton = (appt) => (
@@ -583,7 +564,7 @@ function AppointmentsPage() {
               </p>
               <div className="mt-1 flex items-center gap-1 flex-wrap">
                 <button
-                  onClick={() => handleExport()}
+                  onClick={() => exportWith()}
                   disabled={exporting}
                   className="px-4 py-2 rounded-full bg-white text-sm font-medium flex items-center gap-2 hover:scale-105 transition-all duration-200"
                   style={{ color: "#7C6BAE" }}
@@ -592,7 +573,7 @@ function AppointmentsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setCustomizeKey((k) => k + 1); setCustomizeOpen(true); }}
+                  onClick={openCustomize}
                   disabled={exporting}
                   aria-label="Customize doctor report"
                   className="px-3 text-sm text-white/70 hover:text-white hover:underline transition-colors"
@@ -794,7 +775,7 @@ function AppointmentsPage() {
                           </button>
                           {appt.id === soonestUpcomingId && (
                             <button
-                              onClick={() => handleExport()}
+                              onClick={() => exportWith()}
                               disabled={exporting}
                               className="flex items-center gap-1.5 px-3 py-1.5 text-xs transition-all duration-200 hover:opacity-80 underline"
                               style={{ color: "rgba(255,255,255,0.7)" }}
@@ -1272,11 +1253,10 @@ function AppointmentsPage() {
       <ReportOptionsModal
         key={customizeKey}
         open={customizeOpen}
-        onClose={() => setCustomizeOpen(false)}
+        onClose={closeCustomize}
         onExport={(options) => {
-          setCustomizeOpen(false);
-          setReportPrefs(loadReportPrefs());
-          handleExport(options);
+          closeCustomize();
+          exportWith(options);
         }}
       />
 
