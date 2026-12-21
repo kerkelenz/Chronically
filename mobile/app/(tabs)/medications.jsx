@@ -1388,7 +1388,7 @@ export default function MedicationsScreen() {
 
           {activeMeds.length === 0 ? (
             <Text style={styles.emptyText}>
-              No active medications yet. Tap Add to create one.
+              No medications here yet. Add one whenever you like.
             </Text>
           ) : doses.length === 0 ? (
             <Text style={styles.emptyText}>
@@ -1412,7 +1412,7 @@ export default function MedicationsScreen() {
               </View>
 
               {allLogged && (
-                <Text style={styles.allDoneText}>All logged for today 💜</Text>
+                <Text style={styles.allDoneText}>All logged for today</Text>
               )}
               {groups.map((g) => (
                 <View key={g.key}>

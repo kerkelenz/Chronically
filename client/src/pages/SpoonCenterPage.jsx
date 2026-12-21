@@ -1283,7 +1283,7 @@ export default function SpoonCenterPage() {
                 style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.18)" }}
               >
                 <p className="text-sm" style={{ color: "#DEC8DA" }}>
-                  That's a fuller day than usual — anything that can wait until tomorrow? 💜
+                  That's a fuller day than usual — anything that can wait until tomorrow?
                 </p>
               </div>
             )}

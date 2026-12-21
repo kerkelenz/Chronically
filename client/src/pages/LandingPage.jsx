@@ -137,7 +137,7 @@ function LandingPage() {
             }}
             onClick={() => navigate("/login")}
           >
-            Log In
+            Log in
           </button>
         </div>
       </div>

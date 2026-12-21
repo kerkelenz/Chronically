@@ -37,7 +37,7 @@ export default function LoginScreen() {
     } catch (err) {
       let msg = err.message;
       if (msg.toLowerCase().includes("verify")) {
-        msg = "Please verify your email, then sign in.";
+        msg = "Please verify your email, then log in.";
       }
       setError(msg);
     } finally {
@@ -105,7 +105,7 @@ export default function LoginScreen() {
               {isSubmitting ? (
                 <ActivityIndicator color="#7C6BAE" />
               ) : (
-                <Text style={styles.buttonText}>Sign In</Text>
+                <Text style={styles.buttonText}>Log in</Text>
               )}
             </TouchableOpacity>
           </View>

@@ -268,6 +268,11 @@ export default function TrendsScreen() {
                 </Text>
               </View>
             )}
+            {insights.cards.length > 0 && (
+              <Text style={styles.insightHint}>
+                Patterns from your own check-ins, not medical advice.
+              </Text>
+            )}
             {insights.meta.sleepHint && (
               <Text style={styles.insightHint}>
                 Answering the sleep question unlocks sleep insights.
@@ -281,7 +286,7 @@ export default function TrendsScreen() {
         {summary && !summary.everLogged ? (
           <View style={styles.card}>
             <Text style={styles.emptyText}>
-              No data yet. Complete a check-in to see your trends.
+              Nothing to chart yet. Your trends appear here after your first check-in.
             </Text>
           </View>
         ) : summary ? (

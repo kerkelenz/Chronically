@@ -37,7 +37,7 @@ export default function MilestoneCelebration({ milestone, onDismiss }) {
             <Text style={styles.copy}>{MILESTONE_COPY[milestone]}</Text>
           </View>
           <TouchableOpacity style={styles.btn} onPress={onDismiss} activeOpacity={0.85}>
-            <Text style={styles.btnText}>Keep it up</Text>
+            <Text style={styles.btnText}>Thank you</Text>
           </TouchableOpacity>
         </View>
       </View>

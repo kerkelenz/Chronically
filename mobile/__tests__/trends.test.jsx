@@ -2,7 +2,8 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import TrendsScreen from "../app/(tabs)/trends";
 
 // ── a fake API that answers per window ──────────────────────────────────────
-const mockApi = { calls: [] };
+const mockApi = { calls: [], insights: null };
+const NO_INSIGHTS = { cards: [], meta: { message: "Nothing yet", sleepHint: false } };
 
 const mockSummary = (startDate, endDate) => {
   const row = (cur, prev, cd, pd) => ({ current: { mean: cur, days: cd }, previous: { mean: prev, days: pd }, comparable: cd >= 5 && pd >= 5 });
@@ -41,7 +42,7 @@ jest.mock("../lib/api", () => ({
           { id: 2, doctorName: "Dr. Reyes", status: "cancelled", date: "2026-10-06T17:00:00Z" },
         ] } };
       }
-      if (url === "/api/insights") return { data: { cards: [], meta: { message: "Keep going", sleepHint: false } } };
+      if (url === "/api/insights") return { data: mockApi.insights || NO_INSIGHTS };
       return { data: {} };
     }),
   },
@@ -61,6 +62,7 @@ beforeEach(() => {
   });
   jest.setSystemTime(NOW);
   mockApi.calls = [];
+  mockApi.insights = null;
 });
 afterEach(() => jest.useRealTimers());
 
@@ -149,5 +151,22 @@ describe("Your flares", () => {
     expect(await screen.findByText("When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.")).toBeTruthy();
     fireEvent.press(screen.getByRole("button", { name: "Add a past flare" }));
     expect(await screen.findByText("Add a past flare")).toBeTruthy();
+  });
+});
+
+describe("insights", () => {
+  const NOTE = "Patterns from your own check-ins, not medical advice.";
+
+  test("a card is followed by one line saying where the patterns come from", async () => {
+    mockApi.insights = { cards: [{ id: "f1-fatigue-energy", headline: "Lower energy on Fatigue days", body: "Energy averaged 2.1 on Fatigue days vs 3.4 on other days.", evidence: "Based on 8 and 22 days" }], meta: { message: null, sleepHint: false } };
+    await open();
+    expect(await screen.findByText("Lower energy on Fatigue days")).toBeTruthy();
+    expect(screen.getAllByText(NOTE)).toHaveLength(1);
+  });
+
+  test("with no cards there is nothing to caveat", async () => {
+    await open();
+    expect(await screen.findByText("Nothing yet")).toBeTruthy();
+    expect(screen.queryByText(NOTE)).toBeNull();
   });
 });

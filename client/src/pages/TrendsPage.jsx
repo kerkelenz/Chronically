@@ -219,6 +219,11 @@ function TrendsPage() {
                     <p style={{ fontSize: "14px", color: "rgba(255,255,255,0.8)" }}>{insights.meta.message}</p>
                   </div>
                 )}
+                {insights.cards.length > 0 && (
+                  <p className="text-center" style={{ fontSize: "12px", color: "rgba(255,255,255,0.5)" }}>
+                    Patterns from your own check-ins, not medical advice.
+                  </p>
+                )}
                 {insights.meta.sleepHint && (
                   <p className="text-center" style={{ fontSize: "12px", color: "rgba(255,255,255,0.5)" }}>
                     Answering the sleep question unlocks sleep insights.
@@ -231,7 +236,7 @@ function TrendsPage() {
             {!summary || !summary.everLogged ? (
               <div className="flex flex-col items-center justify-center py-16 gap-3">
                 <p className="text-base" style={{ color: "rgba(255,255,255,0.7)" }}>
-                  No data yet. Complete a check-in to see your trends.
+                  Nothing to chart yet. Your trends appear here after your first check-in.
                 </p>
               </div>
             ) : (

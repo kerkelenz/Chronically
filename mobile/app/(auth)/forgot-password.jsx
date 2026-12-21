@@ -64,7 +64,7 @@ export default function ForgotPasswordScreen() {
               onPress={() => router.replace("/(auth)/login")}
               activeOpacity={0.85}
             >
-              <Text style={styles.buttonText}>Back to Sign In</Text>
+              <Text style={styles.buttonText}>Back to log in</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -135,7 +135,7 @@ export default function ForgotPasswordScreen() {
               accessibilityRole="link"
               hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
             >
-              <Text style={styles.link}>Back to Sign In</Text>
+              <Text style={styles.link}>Back to log in</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

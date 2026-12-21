@@ -53,7 +53,7 @@ export default function MilestoneCelebration({ milestone, onDismiss }) {
           className="mt-2 px-8 py-3 rounded-full text-sm font-medium bg-white hover:scale-105 transition-all duration-200"
           style={{ color: "#7C6BAE" }}
         >
-          Keep it up
+          Thank you
         </button>
       </div>
     </div>

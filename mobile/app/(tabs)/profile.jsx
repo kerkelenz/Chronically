@@ -420,7 +420,7 @@ export default function ProfileScreen() {
                 <MaterialCommunityIcons name="coffee" size={24} color="white" />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.supportTitle}>Built by one person</Text>
-                  <Text style={styles.supportSub}>Chronically is free and ad-free — your support keeps it running and growing. 💜</Text>
+                  <Text style={styles.supportSub}>Chronically is free and ad-free — your support keeps it running and growing.</Text>
                 </View>
               </View>
               <TouchableOpacity
@@ -717,7 +717,7 @@ export default function ProfileScreen() {
         <View style={{ gap: 12 }}>
           {reportSent ? (
             <View style={{ alignItems: "center", gap: 10 }}>
-              <Text style={styles.reportTitle}>Thank you — we've got it 💜</Text>
+              <Text style={styles.reportTitle}>Thank you — we've got it</Text>
               <Text style={styles.reportSub}>We read every message. It helps us make Chronically better.</Text>
               <TouchableOpacity style={styles.reportSendBtn} onPress={() => setShowReport(false)} activeOpacity={0.85}>
                 <Text style={styles.reportSendText}>Close</Text>

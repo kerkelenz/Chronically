@@ -1281,7 +1281,7 @@ export default function SpoonCenterScreen() {
             {over && (
               <Card>
                 <Text style={styles.nudgeText}>
-                  That's a fuller day than usual — anything that can wait until tomorrow? 💜
+                  That's a fuller day than usual — anything that can wait until tomorrow?
                 </Text>
               </Card>
             )}

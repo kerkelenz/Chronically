@@ -31,8 +31,8 @@ describe("text links are announced as links, are big enough to hit, and go somew
   it.each([
     ["login", "Forgot password?", "push", "/(auth)/forgot-password", LoginScreen],
     ["login", "Create account", "push", "/(auth)/register", LoginScreen],
-    ["register", "Already have an account? Sign in", "replace", "/(auth)/login", RegisterScreen],
-    ["forgot password", "Back to Sign In", "back", undefined, ForgotPasswordScreen],
+    ["register", "Already have an account? Log in", "replace", "/(auth)/login", RegisterScreen],
+    ["forgot password", "Back to log in", "back", undefined, ForgotPasswordScreen],
   ])("%s: “%s”", (_, text, method, target, Screen) => {
     render(<Screen />);
     // the role makes TalkBack/VoiceOver say "link"; without it, just the words

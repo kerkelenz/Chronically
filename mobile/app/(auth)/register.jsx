@@ -46,7 +46,7 @@ export default function RegisterScreen() {
     try {
       const msg = await signUp(username.trim(), email.trim().toLowerCase(), password);
       setSuccessMessage(
-        msg || "Account created — check your email to verify, then sign in."
+        msg || "Account created — check your email to verify, then log in."
       );
     } catch (err) {
       setError(err.message);
@@ -74,7 +74,7 @@ export default function RegisterScreen() {
               onPress={() => router.replace("/(auth)/login")}
               activeOpacity={0.85}
             >
-              <Text style={styles.buttonText}>Go to Sign In</Text>
+              <Text style={styles.buttonText}>Go to log in</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -192,7 +192,7 @@ export default function RegisterScreen() {
               accessibilityRole="link"
               hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
             >
-              <Text style={styles.link}>Already have an account? Sign in</Text>
+              <Text style={styles.link}>Already have an account? Log in</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

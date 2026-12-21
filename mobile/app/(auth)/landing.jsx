@@ -39,7 +39,7 @@ export default function LandingScreen() {
             onPress={() => router.push("/(auth)/login")}
             activeOpacity={0.85}
           >
-            <Text style={styles.logInText}>Log In</Text>
+            <Text style={styles.logInText}>Log in</Text>
           </TouchableOpacity>
         </View>
       </View>

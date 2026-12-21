@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import TrendsPage from "./TrendsPage";
 
 // ── a fake API that answers per window, and can hold a response back ────────
-const api = vi.hoisted(() => ({ calls: [], hold: null, release: null }));
+const api = vi.hoisted(() => ({ calls: [], hold: null, release: null, insights: { cards: [], meta: { message: "Nothing yet", sleepHint: false } } }));
 
 const summaryFor = (startDate, endDate) => {
   const days = startDate === "2026-10-03"
@@ -51,7 +51,7 @@ vi.mock("axios", () => ({
           { id: 2, doctorName: "Dr. Reyes", status: "cancelled", date: "2026-10-06T17:00:00Z" },
         ] } };
       }
-      if (url.endsWith("/api/insights")) return { data: { cards: [], meta: { message: "Keep going", sleepHint: false } } };
+      if (url.endsWith("/api/insights")) return { data: api.insights };
       return { data: {} };
     }),
   },
@@ -70,7 +70,7 @@ async function open() {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  Object.assign(api, { calls: [], hold: null, release: null });
+  Object.assign(api, { calls: [], hold: null, release: null, insights: { cards: [], meta: { message: "Nothing yet", sleepHint: false } } });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -171,5 +171,22 @@ describe("Your flares", () => {
     expect(await screen.findByText("When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Add a past flare" }));
     expect(await screen.findByLabelText("Started")).toBeTruthy();
+  });
+});
+
+describe("insights", () => {
+  const NOTE = "Patterns from your own check-ins, not medical advice.";
+
+  it("a card is followed by one line saying where the patterns come from", async () => {
+    api.insights = { cards: [{ id: "f1-fatigue-energy", headline: "Lower energy on Fatigue days", body: "Energy averaged 2.1 on Fatigue days vs 3.4 on other days.", evidence: "Based on 8 and 22 days" }], meta: { message: null, sleepHint: false } };
+    await open();
+    expect(await screen.findByText("Lower energy on Fatigue days")).toBeTruthy();
+    expect(screen.getAllByText(NOTE)).toHaveLength(1);
+  });
+
+  it("with no cards there is nothing to caveat", async () => {
+    await open();
+    expect(await screen.findByText("Nothing yet")).toBeTruthy();
+    expect(screen.queryByText(NOTE)).toBeNull();
   });
 });

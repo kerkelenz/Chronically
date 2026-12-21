@@ -46,7 +46,7 @@ export default function DeleteAccountPage() {
           Request deletion here
         </h2>
         <p style={{ color: "rgba(255,255,255,0.9)", lineHeight: 1.6, marginBottom: 16 }}>
-          If you no longer have the app or can't sign in, enter the email address on your account and we'll delete your
+          If you no longer have the app or can't log in, enter the email address on your account and we'll delete your
           account and all associated data within 30 days, then confirm by email.
         </p>
 

@@ -1210,7 +1210,7 @@ function MedicationsPage() {
               <div className="p-4 rounded-2xl" data-tip="meds.today" style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}>
                 {activeMeds.length === 0 ? (
                   <p className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>
-                    No active medications yet. Tap Add to create one.
+                    No medications here yet. Add one whenever you like.
                   </p>
                 ) : doses.length === 0 ? (
                   <p className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>
@@ -1242,7 +1242,7 @@ function MedicationsPage() {
                         className="text-sm text-center pt-2"
                         style={{ color: "rgba(255,255,255,0.75)" }}
                       >
-                        All logged for today 💜
+                        All logged for today
                       </p>
                     )}
                     {groups.map((g) => (

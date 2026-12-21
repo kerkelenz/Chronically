@@ -450,7 +450,7 @@ function ProfilePage() {
             <div>
               <p className="font-semibold" style={{ color: "white" }}>Built by one person</p>
               <p className="text-sm" style={{ color: "rgba(255,255,255,0.75)" }}>
-                Chronically is free and ad-free — your support keeps it running and growing. 💜
+                Chronically is free and ad-free — your support keeps it running and growing.
               </p>
             </div>
           </div>
@@ -748,7 +748,7 @@ function ProfilePage() {
             {reportSent ? (
               <>
                 <p className="font-medium text-center" style={{ color: "#2D2540", fontFamily: "Playfair Display, Georgia, serif" }}>
-                  Thank you — we've got it 💜
+                  Thank you — we've got it
                 </p>
                 <p className="text-sm text-center" style={{ color: "#6B5F7A" }}>
                   We read every message. It helps us make Chronically better.
