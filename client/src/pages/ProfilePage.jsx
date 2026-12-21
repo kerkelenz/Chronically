@@ -1,7 +1,6 @@
 import { useState, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { FiCoffee } from "react-icons/fi";
 import Cropper from "react-easy-crop";
 import { useAuth } from "../hooks/useAuth";
 import { track } from "../lib/analytics";
@@ -443,26 +442,6 @@ function ProfilePage() {
             </button>
           )}
         </form>
-
-        <div className="rounded-2xl p-4 flex flex-col gap-3 mb-4" style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}>
-          <div className="flex items-center gap-3">
-            <FiCoffee size={24} style={{ color: "white", flexShrink: 0 }} />
-            <div>
-              <p className="font-semibold" style={{ color: "white" }}>Built by one person</p>
-              <p className="text-sm" style={{ color: "rgba(255,255,255,0.75)" }}>
-                Chronically is free and ad-free — your support keeps it running and growing.
-              </p>
-            </div>
-          </div>
-          <a
-            href="https://buymeacoffee.com/chronicallyapp"
-            target="_blank" rel="noopener noreferrer"
-            className="text-center py-2.5 rounded-full font-medium transition-all hover:scale-[1.02]"
-            style={{ background: "white", color: "#5A3A60" }}
-          >
-            Donate to Chronically
-          </a>
-        </div>
 
         {/* Notifications — the toggles are account-wide, so they take effect on
             the phone even though the browser itself never receives a push */}

@@ -150,8 +150,6 @@ function LandingPage() {
         <a href="/delete-account" className="hover:underline">Delete Account</a>
         <span className="mx-2">·</span>
         <a href="/support" className="hover:underline">{SUPPORT_ROW_LABEL}</a>
-        <span className="mx-2">·</span>
-        <a href="https://buymeacoffee.com/chronicallyapp" target="_blank" rel="noopener noreferrer" className="hover:underline">Donate</a>
       </div>
     </div>
   );

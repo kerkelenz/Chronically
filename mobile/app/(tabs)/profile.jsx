@@ -27,7 +27,6 @@ import ConfirmDialog from "../../components/ConfirmDialog";
 import WeatherLocationSheet from "../../components/WeatherLocationSheet";
 import { SUPPORT_ROW_LABEL } from "../../theme/supportResources";
 import TrackingFocusSheet, { trackingLabel } from "../../components/TrackingFocusSheet";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { openLink } from "../../lib/openLink";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -413,25 +412,6 @@ export default function ProfileScreen() {
               )}
             </TouchableOpacity>
           </View>
-
-          {Platform.OS !== "ios" && (
-            <View style={styles.supportCard}>
-              <View style={styles.supportRow}>
-                <MaterialCommunityIcons name="coffee" size={24} color="white" />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.supportTitle}>Built by one person</Text>
-                  <Text style={styles.supportSub}>Chronically is free and ad-free — your support keeps it running and growing.</Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                style={styles.supportBtn}
-                onPress={() => openLink("https://buymeacoffee.com/chronicallyapp")}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.supportBtnText}>Donate to Chronically</Text>
-              </TouchableOpacity>
-            </View>
-          )}
 
           {/* ── Notifications ─────────────────────────────────────────────── */}
           <TipAnchor id="profile.notifications">
@@ -926,21 +906,6 @@ const styles = StyleSheet.create({
     color: "white",
     letterSpacing: 0.3,
   },
-
-  supportCard: {
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
-    borderRadius: 18,
-    padding: 16,
-    gap: 12,
-    marginBottom: 16,
-  },
-  supportRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  supportTitle: { fontFamily: "Lato_700Bold", fontSize: 15, color: "white" },
-  supportSub: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.75)", marginTop: 2 },
-  supportBtn: { backgroundColor: "white", borderRadius: 22, paddingVertical: 12, alignItems: "center" },
-  supportBtnText: { fontFamily: "Lato_700Bold", fontSize: 15, color: "#5A3A60" },
 
   tipsNote: {
     fontFamily: "Lato_400Regular",
