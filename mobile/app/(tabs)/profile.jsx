@@ -27,7 +27,6 @@ import ConfirmDialog from "../../components/ConfirmDialog";
 import WeatherLocationSheet from "../../components/WeatherLocationSheet";
 import { SUPPORT_ROW_LABEL } from "../../theme/supportResources";
 import TrackingFocusSheet, { trackingLabel } from "../../components/TrackingFocusSheet";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { openLink } from "../../lib/openLink";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -42,6 +41,7 @@ import { useScreenTips, useTipsState, resetTips } from "../../lib/tipsStore";
 import { useTipScroll } from "../../lib/tipAnchors";
 import { tipsRowLabel } from "../../theme/tips";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 export default function ProfileScreen() {
   const { user, signOut, updateUser } = useAuth();
   const router = useRouter();
@@ -377,7 +377,7 @@ export default function ProfileScreen() {
               }}
               autoCapitalize="none"
               returnKeyType="next"
-              placeholderTextColor="rgba(255,255,255,0.35)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
             />
 
             <Text style={styles.fieldLabel}>Email</Text>
@@ -391,7 +391,7 @@ export default function ProfileScreen() {
               keyboardType="email-address"
               autoCapitalize="none"
               returnKeyType="done"
-              placeholderTextColor="rgba(255,255,255,0.35)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
             />
 
             {!!saveError && <Text style={styles.errorText}>{saveError}</Text>}
@@ -413,25 +413,6 @@ export default function ProfileScreen() {
               )}
             </TouchableOpacity>
           </View>
-
-          {Platform.OS !== "ios" && (
-            <View style={styles.supportCard}>
-              <View style={styles.supportRow}>
-                <MaterialCommunityIcons name="coffee" size={24} color="white" />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.supportTitle}>Built by one person</Text>
-                  <Text style={styles.supportSub}>Chronically is free and ad-free — your support keeps it running and growing. 💜</Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                style={styles.supportBtn}
-                onPress={() => openLink("https://buymeacoffee.com/chronicallyapp")}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.supportBtnText}>Support Chronically</Text>
-              </TouchableOpacity>
-            </View>
-          )}
 
           {/* ── Notifications ─────────────────────────────────────────────── */}
           <TipAnchor id="profile.notifications">
@@ -717,7 +698,7 @@ export default function ProfileScreen() {
         <View style={{ gap: 12 }}>
           {reportSent ? (
             <View style={{ alignItems: "center", gap: 10 }}>
-              <Text style={styles.reportTitle}>Thank you — we've got it 💜</Text>
+              <Text style={styles.reportTitle}>Thank you — we've got it</Text>
               <Text style={styles.reportSub}>We read every message. It helps us make Chronically better.</Text>
               <TouchableOpacity style={styles.reportSendBtn} onPress={() => setShowReport(false)} activeOpacity={0.85}>
                 <Text style={styles.reportSendText}>Close</Text>
@@ -744,7 +725,7 @@ export default function ProfileScreen() {
                 value={reportMessage}
                 onChangeText={setReportMessage}
                 placeholder="Describe what happened…" accessibilityLabel="Describe what happened"
-                placeholderTextColor="rgba(255,255,255,0.4)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 multiline
                 textAlignVertical="top"
               />
@@ -862,25 +843,25 @@ const styles = StyleSheet.create({
 
   // Form card
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
+    borderColor: PANEL_BORDER,
     padding: 16,
     gap: 4,
   },
   sectionLabel: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
     marginBottom: 10,
   },
   fieldLabel: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 0.5,
     textTransform: "uppercase",
     marginTop: 10,
@@ -927,25 +908,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
 
-  supportCard: {
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
-    borderRadius: 18,
-    padding: 16,
-    gap: 12,
-    marginBottom: 16,
-  },
-  supportRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  supportTitle: { fontFamily: "Lato_700Bold", fontSize: 15, color: "white" },
-  supportSub: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.75)", marginTop: 2 },
-  supportBtn: { backgroundColor: "white", borderRadius: 22, paddingVertical: 12, alignItems: "center" },
-  supportBtnText: { fontFamily: "Lato_700Bold", fontSize: 15, color: "#5A3A60" },
-
   tipsNote: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     paddingTop: 6,
     paddingBottom: 10,
   },
@@ -967,7 +933,7 @@ const styles = StyleSheet.create({
   rowValue: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     flexShrink: 1,
     marginLeft: 12,
     textAlign: "right",
@@ -992,7 +958,7 @@ const styles = StyleSheet.create({
   toggleHint: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     marginTop: 2,
     lineHeight: 16,
   },
@@ -1021,7 +987,7 @@ const styles = StyleSheet.create({
   signOutText: {
     fontFamily: "Lato_400Regular",
     fontSize: 15,
-    color: "rgba(255,255,255,0.75)",
+    color: TEXT_SECONDARY,
     letterSpacing: 0.3,
   },
   deleteBtn: {
@@ -1041,7 +1007,7 @@ const styles = StyleSheet.create({
 
   // Send feedback sheet
   reportTitle: { fontFamily: "PlayfairDisplay_500Medium", fontSize: 21, color: "white", textAlign: "center" },
-  reportSub: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.7)", textAlign: "center", lineHeight: 19 },
+  reportSub: { fontFamily: "Lato_400Regular", fontSize: 13, color: TEXT_SECONDARY, textAlign: "center", lineHeight: 19 },
   reportChipRow: { flexDirection: "row", gap: 8, justifyContent: "center", marginTop: 4 },
   reportChip: {
     paddingVertical: 7, paddingHorizontal: 16, borderRadius: 16,

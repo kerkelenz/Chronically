@@ -1,3 +1,4 @@
+import { Text } from "react-native";
 import { Tabs } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
@@ -11,7 +12,16 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: "#7C6BAE",
-        tabBarInactiveTintColor: "rgba(124,107,174,0.45)",
+        // The bar is white, not gradient, so the inactive tint is the brand plum
+        // (about 5.6:1 on white) rather than a faded lavender (about 1.9:1). The
+        // active tab is told apart by more than colour: a bold label, and the
+        // filled icon each screen already swaps in.
+        tabBarInactiveTintColor: "rgba(90,58,96,0.8)",
+        tabBarLabel: ({ focused, color, children }) => (
+          <Text style={{ color, fontSize: 11, fontFamily: focused ? "Lato_700Bold" : "Lato_400Regular" }}>
+            {children}
+          </Text>
+        ),
         tabBarStyle: {
           backgroundColor: "rgba(255,255,255,0.92)",
           borderTopWidth: 1,
@@ -27,7 +37,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Dashboard",
+          title: "Home",
           tabBarIcon: ({ color, size, focused }) => (
             <TabIcon
               name={focused ? "home" : "home-outline"}

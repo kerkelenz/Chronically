@@ -44,10 +44,10 @@ const METRICS = [
 ];
 
 // Symptoms the catalog marks kind: "mental". Correlating one of these against
-// mood or anxiety restates the input as a finding — "Low mood weighs on your
-// mood" is a tautology, not an insight — so F1 skips those two metrics for
+// mood or anxiety restates the input as a finding — "Lower mood on Low mood
+// days" is a tautology, not an insight — so F1 skips those two metrics for
 // them. Energy, pain, appetite and sleep are still fair game, and those are
-// where the informative claims live ("Overwhelm costs you energy").
+// where the informative claims live ("Lower energy on Overwhelm days").
 //
 // This duplicates client/src/utils/symptomCatalog.js because the server can't
 // import a client ES module. A parity test in insights.test.js reads that file
@@ -83,11 +83,11 @@ const prevDateStr = (dateStr) => {
 
 function f1Headline(symptom, metricKey) {
   switch (metricKey) {
-    case "energy":   return `${symptom} costs you energy`;
+    case "energy":   return `Lower energy on ${symptom} days`;
     case "pain":     return `Pain runs harder on ${symptom} days`;
-    case "mood":     return `${symptom} weighs on your mood`;
-    case "anxiety":  return `Anxiety climbs with ${symptom}`;
-    case "appetite": return `${symptom} dulls your appetite`;
+    case "mood":     return `Lower mood on ${symptom} days`;
+    case "anxiety":  return `More anxiety on ${symptom} days`;
+    case "appetite": return `Lower appetite on ${symptom} days`;
     default:         return "";
   }
 }
@@ -231,7 +231,7 @@ function familyF2(days) {
       best = {
         id: `f2-${key}`,
         family: "sleep",
-        headline: "Sleep sets the day",
+        headline: "Rough nights and the day after",
         body: `After nights you rated 2 or below, ${label} averages ${X} ${worseWord(key)} than after well-slept nights.`,
         evidence: `Comparing ${low.length} rough nights with ${high.length} well-slept ones`,
         effect,
@@ -269,7 +269,7 @@ function familyF5(days) {
       best = {
         id: `f5-${name.toLowerCase()}`,
         family: "weekday",
-        headline: `${name}s hit hardest`,
+        headline: `${name}s tend to be harder`,
         body: `Your overall averages dip ${X} below your norm on ${name}s.`,
         evidence: `Across ${arr.length} ${name}s`,
         effect: dip,
@@ -351,7 +351,7 @@ function familyF4(days, spoonDays) {
     return [{
       id: `f4-${key}`,
       family: "spoons",
-      headline: "Overspending spoons echoes into tomorrow",
+      headline: "The day after a fuller spoon day",
       body: `The day after you go over your spoon budget, your ${key} averages ${X} ${worseWord(key)}.`,
       evidence: `Across ${a.length} days after going over budget`,
       effect,
@@ -382,9 +382,9 @@ function computeInsights({ checkIns, medLogs = [], spoonDays = [], weatherDays =
 
   const meta = { days: dayCount };
   if (dayCount < 14) {
-    meta.message = `Insights unlock as patterns emerge — about ${14 - dayCount} more check-in ${14 - dayCount === 1 ? "day" : "days"} to go.`;
+    meta.message = `Patterns take about two weeks of check-ins to show up. ${dayCount} ${dayCount === 1 ? "day" : "days"} so far.`;
   } else if (cards.length === 0) {
-    meta.message = "No strong patterns yet — that can be good news. Keep logging; subtler patterns need more days.";
+    meta.message = "No strong patterns yet — that can be good news. Subtler patterns take more days to show.";
   } else {
     meta.message = null;
   }

@@ -1,5 +1,6 @@
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 /**
  * Shared anatomy for the app's add/edit sheets. `BottomSheet` (or a centered
  * dialog) stays the shell — these pieces standardize the header, field
@@ -105,7 +106,7 @@ export const formStyles = StyleSheet.create({
   subtitle: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.65)",
+    color: TEXT_SECONDARY,
     marginTop: 3,
   },
 
@@ -113,7 +114,7 @@ export const formStyles = StyleSheet.create({
   label: {
     fontFamily: "Lato_700Bold",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     letterSpacing: 0.8,
     textTransform: "uppercase",
     // marginTop carries the between-group rhythm: every field group starts with
@@ -168,7 +169,7 @@ export const formStyles = StyleSheet.create({
   cancelText: {
     fontFamily: "Lato_400Regular",
     fontSize: 15,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   saveBtn: {
     backgroundColor: "white",

@@ -181,10 +181,10 @@ function BudgetRing({ spent, budget }) {
         }}>
           {Math.abs(remaining)}
         </span>
-        <span style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", marginTop: 3 }}>
+        <span style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 3 }}>
           {over ? "over" : Math.abs(remaining) === 1 ? "spoon left" : "spoons left"}
         </span>
-        <span style={{ fontSize: 11, color: "rgba(255,255,255,0.5)", marginTop: 5 }}>
+        <span style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 5 }}>
           {spent} / {budget}
         </span>
       </div>
@@ -249,7 +249,7 @@ function CalendarDay({ date, summary, isSelected, isToday, isFuture, onSelect })
             ? "#7C6BAE"
             : planned
               ? "white"
-              : "rgba(255,255,255,0.62)",
+              : "var(--text-secondary)",
           fontWeight: isToday || isSelected ? 600 : 400,
         }}
       >
@@ -342,7 +342,7 @@ function MonthCalendar({
           <span
             key={i}
             className="text-center"
-            style={{ fontSize: 10, color: "rgba(255,255,255,0.45)" }}
+            style={{ fontSize: 12, color: "var(--text-secondary)" }}
           >
             {w}
           </span>
@@ -494,14 +494,14 @@ function WeekCell({ date, initial, summary, isSelected, isToday, isFuture, onSel
         border: isToday && !isSelected ? "1.5px solid #B7A6D9" : "1.5px solid transparent",
       }}
     >
-      <span style={{ fontSize: 10, lineHeight: 1, color: isSelected ? "rgba(124,107,174,0.75)" : "rgba(255,255,255,0.45)" }}>
+      <span style={{ fontSize: 12, lineHeight: 1, color: isSelected ? "rgba(124,107,174,0.75)" : "var(--text-secondary)" }}>
         {initial}
       </span>
       <span
         style={{
           fontSize: 13,
           lineHeight: 1.3,
-          color: isSelected ? "#7C6BAE" : planned ? "white" : "rgba(255,255,255,0.62)",
+          color: isSelected ? "#7C6BAE" : planned ? "white" : "var(--text-secondary)",
           fontWeight: isToday || isSelected ? 600 : 400,
         }}
       >
@@ -509,7 +509,7 @@ function WeekCell({ date, initial, summary, isSelected, isToday, isFuture, onSel
       </span>
       {planned && (
         <>
-          <span style={{ fontSize: 11, lineHeight: 1.2, color: isSelected ? "#7C6BAE" : "rgba(255,255,255,0.85)" }}>
+          <span style={{ fontSize: 12, lineHeight: 1.2, color: isSelected ? "#7C6BAE" : "rgba(255,255,255,0.85)" }}>
             {summary.spent}/{summary.budget}
           </span>
           <span
@@ -541,7 +541,7 @@ function LegendItem({ color, label, dot }) {
       <span style={dot
         ? { width: 6, height: 6, borderRadius: 3, background: color }
         : { width: 12, height: 3, borderRadius: 2, background: color }} />
-      <span style={{ fontSize: 10, color: "rgba(255,255,255,0.55)" }}>{label}</span>
+      <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{label}</span>
     </span>
   );
 }
@@ -1143,39 +1143,38 @@ export default function SpoonCenterPage() {
         </div>
 
         {loading || !day ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3">
+          <div className="flex flex-col items-center justify-center py-10 gap-3 rounded-2xl surface-panel">
             <div
               className="w-8 h-8 rounded-full border-2 animate-spin"
               style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }}
             />
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>Loading…</p>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>Loading…</p>
           </div>
         ) : (
           <>
             {/* Budget ring card */}
             <div
               data-tip="spoons.ring"
-              className="rounded-2xl p-6 flex flex-col items-center gap-3"
-              style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+              className="rounded-2xl p-6 flex flex-col items-center gap-3 surface-panel"
             >
               <BudgetRing spent={spent} budget={day.budget} />
               {isToday &&
                 day.budgetEdited === false &&
                 baseline != null &&
                 day.budget !== baseline && (
-                  <p className="text-xs text-center" style={{ color: "rgba(255,255,255,0.65)" }}>
+                  <p className="text-xs text-center" style={{ color: "var(--text-secondary)" }}>
                     Adjusted from your baseline ({baseline}) after today's check-in
                   </p>
                 )}
               {isFuture && day.budgetEdited === false && (
-                <p className="text-xs text-center" style={{ color: "rgba(255,255,255,0.65)" }}>
+                <p className="text-xs text-center" style={{ color: "var(--text-secondary)" }}>
                   Planning ahead — this budget will adjust once you check in that day.
                 </p>
               )}
               <button
                 onClick={() => { setBudgetInput(String(day.budget)); setShowBudgetEdit(true); }}
                 className="text-xs hover:opacity-80 transition-opacity"
-                style={{ color: "rgba(255,255,255,0.55)", textDecoration: "underline" }}
+                style={{ color: "var(--text-secondary)", textDecoration: "underline" }}
               >
                 {isToday ? "Adjust today's budget" : "Adjust this day's budget"}
               </button>
@@ -1187,8 +1186,7 @@ export default function SpoonCenterPage() {
             takes the grid away mid-navigation */}
         <div
           data-tip="spoons.calendar"
-          className="rounded-2xl px-5 py-4"
-          style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+          className="rounded-2xl px-5 py-4 surface-panel"
         >
           <div className="flex items-center justify-between gap-2">
             <button
@@ -1198,7 +1196,7 @@ export default function SpoonCenterPage() {
             >
               <span className="text-sm text-white">Calendar</span>
               {!calOpen && (
-                <span className="text-xs" style={{ color: "rgba(255,255,255,0.55)" }}>
+                <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
                   {calMode === "week" ? formatWeekLabel(calWeekStart) : formatMonthLabel(calMonth)}
                 </span>
               )}
@@ -1222,7 +1220,7 @@ export default function SpoonCenterPage() {
                     style={{
                       minHeight: 44,
                       background: calMode === mode ? "white" : "transparent",
-                      color: calMode === mode ? "#7C6BAE" : "rgba(255,255,255,0.75)",
+                      color: calMode === mode ? "#7C6BAE" : "var(--text-secondary)",
                       fontWeight: calMode === mode ? 700 : 400,
                     }}
                   >
@@ -1279,11 +1277,10 @@ export default function SpoonCenterPage() {
             {/* Over-budget nudge */}
             {over && (
               <div
-                className="rounded-2xl px-5 py-4"
-                style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.18)" }}
+                className="rounded-2xl px-5 py-4 surface-panel"
               >
                 <p className="text-sm" style={{ color: "#DEC8DA" }}>
-                  That's a fuller day than usual — anything that can wait until tomorrow? 💜
+                  That's a fuller day than usual — anything that can wait until tomorrow?
                 </p>
               </div>
             )}
@@ -1291,12 +1288,11 @@ export default function SpoonCenterPage() {
             {/* Activity list */}
             <div
               data-tip="spoons.activities"
-              className="rounded-2xl overflow-hidden"
-              style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+              className="rounded-2xl overflow-hidden surface-panel"
             >
               {entries.length === 0 ? (
                 <div className="px-5 py-8 flex flex-col items-center gap-4 text-center">
-                  <p className="text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>
+                  <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
                     {isPast
                       ? "Nothing was planned for this day — you can still fill it in."
                       : isFuture
@@ -1376,7 +1372,7 @@ export default function SpoonCenterPage() {
                         >
                           {entry.name}
                         </span>
-                        <span className="text-xs ml-2" style={{ color: "rgba(255,255,255,0.55)" }}>
+                        <span className="text-xs ml-2" style={{ color: "var(--text-secondary)" }}>
                           · {entry.cost}
                         </span>
                       </div>
@@ -1409,15 +1405,14 @@ export default function SpoonCenterPage() {
             {/* ── End-of-day reflection ────────────────────────────────────── */}
             {showReflection && (
               <div
-                className="rounded-2xl px-5 py-4 flex flex-col gap-3"
-                style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+                className="rounded-2xl px-5 py-4 flex flex-col gap-3 surface-panel"
                 data-tip="spoons.reflection"
               >
                 <div>
                   <p className="text-white" style={{ fontSize: 15 }}>
                     {selectedDate === today ? "How did today actually go?" : "How did this day actually go?"}
                   </p>
-                  <p style={{ fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 2 }}>
+                  <p style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
                     One tap is enough. Only you see this.
                   </p>
                 </div>
@@ -1453,7 +1448,7 @@ export default function SpoonCenterPage() {
                 {day.reflection && (
                   <>
                     {day.reflectionNote && (
-                      <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", whiteSpace: "pre-line" }}>
+                      <p style={{ fontSize: 13, color: "var(--text-secondary)", whiteSpace: "pre-line" }}>
                         {day.reflectionNote}
                       </p>
                     )}
@@ -1461,14 +1456,14 @@ export default function SpoonCenterPage() {
                       <button
                         onClick={() => { setNoteDraft(day.reflectionNote || ""); setShowNoteEditor(true); }}
                         className="text-xs underline hover:opacity-80 transition-opacity"
-                        style={{ color: "rgba(255,255,255,0.7)", minHeight: 44 }}
+                        style={{ color: "var(--text-secondary)", minHeight: 44 }}
                       >
                         {day.reflectionNote ? "Edit note" : "Add a note"}
                       </button>
                       <button
                         onClick={() => (day.reflectionNote ? setClearConfirm(true) : clearReflection())}
                         className="text-xs underline hover:opacity-80 transition-opacity"
-                        style={{ color: "rgba(255,255,255,0.7)", minHeight: 44 }}
+                        style={{ color: "var(--text-secondary)", minHeight: 44 }}
                       >
                         Clear
                       </button>
@@ -1510,11 +1505,11 @@ export default function SpoonCenterPage() {
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
               placeholder="What made it lighter or heavier?"
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/40"
+              className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
               style={frostedInput}
             />
             {noteDraft.length >= REFLECTION_COUNTER_FROM && (
-              <p className="text-[11px] text-right mt-1 text-white/60" aria-live="polite">
+              <p className="text-xs text-right mt-1 text-white/80" aria-live="polite">
                 {noteDraft.length}/{REFLECTION_NOTE_MAX}
               </p>
             )}
@@ -1559,13 +1554,13 @@ export default function SpoonCenterPage() {
               {hasPinned && (
                 <p
                   className="px-5 pt-3 pb-1 uppercase"
-                  style={{ fontSize: 11, letterSpacing: "0.08em", color: "rgba(255,255,255,0.5)" }}
+                  style={{ fontSize: 12, letterSpacing: "0.08em", color: "var(--text-secondary)" }}
                 >
                   Routine
                 </p>
               )}
               {sortedActivities.length === 0 ? (
-                <p className="px-5 py-4 text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>
+                <p className="px-5 py-4 text-sm" style={{ color: "var(--text-secondary)" }}>
                   No activities yet — add one below.
                 </p>
               ) : (
@@ -1582,7 +1577,7 @@ export default function SpoonCenterPage() {
                           onClick={() => addFromLibrary(act)}
                         >
                           <span className="text-sm text-white">{act.name}</span>
-                          <span className="text-xs flex-shrink-0" style={{ color: "rgba(255,255,255,0.55)" }}>
+                          <span className="text-xs flex-shrink-0" style={{ color: "var(--text-secondary)" }}>
                             {act.cost} {act.cost === 1 ? "spoon" : "spoons"}
                           </span>
                         </button>
@@ -1633,7 +1628,7 @@ export default function SpoonCenterPage() {
                 className="px-5 py-4"
                 style={{ borderTop: "1px solid rgba(255,255,255,0.15)" }}
               >
-                <p className="text-xs mb-3" style={{ color: "rgba(255,255,255,0.65)" }}>
+                <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>
                   Add a custom activity
                 </p>
                 <div className="flex gap-2 mb-2">
@@ -1642,7 +1637,7 @@ export default function SpoonCenterPage() {
                     placeholder="Activity name" aria-label="Activity name"
                     value={customName}
                     onChange={(e) => setCustomName(e.target.value)}
-                    className="flex-1 px-3 py-2 rounded-lg text-sm outline-none placeholder-white/30"
+                    className="flex-1 px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
                     style={frostedInput}
                   />
                   <input
@@ -1651,7 +1646,7 @@ export default function SpoonCenterPage() {
                     min={1}
                     value={customCost}
                     onChange={(e) => setCustomCost(e.target.value)}
-                    className="w-20 px-3 py-2 rounded-lg text-sm text-center outline-none placeholder-white/30"
+                    className="w-20 px-3 py-2 rounded-lg text-sm text-center outline-none placeholder-white/60"
                     style={frostedInput}
                   />
                 </div>
@@ -1687,10 +1682,10 @@ export default function SpoonCenterPage() {
               <p className="text-sm leading-relaxed" style={{ color: "rgba(255,255,255,0.8)" }}>
                 🥄 Spoon theory is the community's shorthand for limited daily energy — each activity spends some of today's spoons.
               </p>
-              <p className="text-xs leading-relaxed" style={{ color: "rgba(255,255,255,0.6)" }}>
+              <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                 Examples (yours may differ): Shower 2 · Cooking a meal 2 · Errand 3 · Work meeting 2 · Social visit 3–4
               </p>
-              <p className="text-xs leading-relaxed" style={{ color: "rgba(255,255,255,0.6)" }}>
+              <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                 Most people start somewhere around 10–14. Yours is yours — change it anytime.
               </p>
             </div>
@@ -1705,11 +1700,11 @@ export default function SpoonCenterPage() {
               value={baselineInput}
               onChange={(e) => setBaselineInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && saveBaseline()}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/30"
+              className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
               style={frostedInput}
               autoFocus
             />
-            <p className="text-xs" style={{ color: "rgba(255,255,255,0.5)" }}>
+            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
               Spoon Center will gently adjust your daily budget up or down based on how you feel each day.
             </p>
           </div>
@@ -1731,7 +1726,7 @@ export default function SpoonCenterPage() {
           }
         >
           <div className="flex flex-col gap-4 pb-1">
-            <p className="text-xs" style={{ color: "rgba(255,255,255,0.55)" }}>
+            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
               Overrides the auto-computed budget for this day only. Future check-ins won't update it.
             </p>
             <input
@@ -1751,7 +1746,7 @@ export default function SpoonCenterPage() {
                 setShowBaseline(true);
               }}
               className="text-xs text-center self-center hover:opacity-80 transition-opacity"
-              style={{ color: "rgba(255,255,255,0.5)", textDecoration: "underline" }}
+              style={{ color: "var(--text-secondary)", textDecoration: "underline" }}
             >
               Adjust my baseline instead
             </button>

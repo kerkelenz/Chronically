@@ -13,6 +13,8 @@ export default function MilestoneCelebration({ milestone, onDismiss }) {
         spread: 80,
         origin: { y: 0.55 },
         colors: CONFETTI_COLORS,
+        // someone who asked for reduced motion gets the card, not the burst
+        disableForReducedMotion: true,
       });
     });
   }, []);
@@ -24,11 +26,9 @@ export default function MilestoneCelebration({ milestone, onDismiss }) {
       onClick={onDismiss}
     >
       <div
-        className="mx-4 p-8 rounded-3xl flex flex-col items-center gap-4 text-center"
+        className="mx-4 p-8 rounded-3xl flex flex-col items-center gap-4 text-center surface-panel"
         style={{
-          background: "rgba(255,255,255,0.18)",
           backdropFilter: "blur(24px)",
-          border: "1px solid rgba(255,255,255,0.35)",
           maxWidth: "360px",
         }}
         onClick={(e) => e.stopPropagation()}
@@ -53,7 +53,7 @@ export default function MilestoneCelebration({ milestone, onDismiss }) {
           className="mt-2 px-8 py-3 rounded-full text-sm font-medium bg-white hover:scale-105 transition-all duration-200"
           style={{ color: "#7C6BAE" }}
         >
-          Keep it up
+          Thank you
         </button>
       </div>
     </div>

@@ -124,7 +124,8 @@ export function AuthProvider({ children }) {
         email,
         password,
       });
-      return res.data.message;
+      // the whole body: register can say the account exists but the email failed
+      return res.data;
     } catch (err) {
       const msg =
         err.response?.data?.error || "Something went wrong. Please try again.";

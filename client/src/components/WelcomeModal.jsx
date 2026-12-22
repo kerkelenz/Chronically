@@ -140,7 +140,7 @@ export default function WelcomeModal({ onClose, onTrackingChange, replay = false
               type="button"
               onClick={() => dismiss(true)}
               className="px-2 text-sm"
-              style={{ color: "rgba(255,255,255,0.75)", minHeight: 44, minWidth: 44 }}
+              style={{ color: "var(--text-secondary)", minHeight: 44, minWidth: 44 }}
             >
               {replay ? "Close" : "Skip"}
             </button>
@@ -179,7 +179,7 @@ export default function WelcomeModal({ onClose, onTrackingChange, replay = false
                     <Icon size={20} aria-hidden="true" style={{ color: "white", flexShrink: 0, marginTop: 2 }} />
                     <div>
                       <p className="text-sm font-bold text-white">{f.name}</p>
-                      <p style={{ fontSize: 13, lineHeight: 1.4, color: "rgba(255,255,255,0.72)" }}>{f.desc}</p>
+                      <p style={{ fontSize: 13, lineHeight: 1.4, color: "var(--text-secondary)" }}>{f.desc}</p>
                     </div>
                   </li>
                 );
@@ -212,7 +212,7 @@ export default function WelcomeModal({ onClose, onTrackingChange, replay = false
                   );
                 })}
               </div>
-              <p aria-live="polite" className="text-center mt-3" style={{ fontSize: 13, color: "rgba(255,255,255,0.7)", minHeight: 20 }}>
+              <p aria-live="polite" className="text-center mt-3" style={{ fontSize: 13, color: "var(--text-secondary)", minHeight: 20 }}>
                 {hint}
               </p>
             </div>
@@ -220,8 +220,8 @@ export default function WelcomeModal({ onClose, onTrackingChange, replay = false
 
           {current.id === "pace" && (
             <div className="text-center flex flex-col gap-3">
-              <p style={{ fontSize: 13, lineHeight: 1.5, color: "rgba(255,255,255,0.7)" }}>{current.note}</p>
-              <p style={{ fontSize: 12, color: "rgba(255,255,255,0.55)" }}>{WELCOME_PRIVACY}</p>
+              <p style={{ fontSize: 13, lineHeight: 1.5, color: "var(--text-secondary)" }}>{current.note}</p>
+              <p style={{ fontSize: 12, color: "var(--text-secondary)" }}>{WELCOME_PRIVACY}</p>
             </div>
           )}
         </div>
@@ -232,7 +232,7 @@ export default function WelcomeModal({ onClose, onTrackingChange, replay = false
               type="button"
               onClick={() => setStep((s) => s - 1)}
               className="px-3 text-sm"
-              style={{ color: "rgba(255,255,255,0.75)", minHeight: 44, minWidth: 44 }}
+              style={{ color: "var(--text-secondary)", minHeight: 44, minWidth: 44 }}
             >
               Back
             </button>

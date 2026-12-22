@@ -29,7 +29,7 @@ import { useAuth } from "../../context/AuthContext";
 import api from "../../lib/api";
 import { openCheckIn } from "../../lib/checkinNav";
 import { METRICS, METRIC_LABELS } from "../../theme/metrics";
-import { COMMON_SYMPTOMS } from "../../theme/symptomCatalog";
+import { COMMON_SYMPTOMS, COMMON_MENTAL_SYMPTOMS } from "../../theme/symptomCatalog";
 import { SymptomIcon } from "../../components/SymptomIcon";
 import MilestoneCelebration from "../../components/MilestoneCelebration";
 import WelcomeModal from "../../components/WelcomeModal";
@@ -45,6 +45,7 @@ import { useScreenTips } from "../../lib/tipsStore";
 import { useTipScroll } from "../../lib/tipAnchors";
 import { MILESTONES, totalCheckInDays } from "../../lib/milestones";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 const BAR_HEIGHTS = [12, 16, 20, 24, 28];
 const BAR_COLORS = {
   painLevel: "rgba(255,255,255,0.95)",
@@ -215,12 +216,14 @@ export default function DashboardScreen() {
     if (user && user.hasSeenWelcome === false) setShowWelcome(true);
   }, [user]);
 
-  // Ask about notifications once, and only after Welcome is out of the way —
-  // two modals stacked on a first launch is not a welcome. Asked once ever:
-  // "Not now" is remembered, and Profile is where it can be turned on later.
+  // Ask about notifications once, only after Welcome is out of the way — two
+  // modals stacked on a first launch is not a welcome — and only once there is
+  // a check-in to remind someone about: a first run should not meet a
+  // permission request before it has done anything. Asked once ever: "Not now"
+  // is remembered, and Profile is where it can be turned on later.
   useEffect(() => {
     let active = true;
-    if (!user || showWelcome) return;
+    if (!user || showWelcome || loading || checkIns.length === 0) return;
     (async () => {
       if (await getPushDeclined()) return;
       const state = await getPermissionState();
@@ -229,7 +232,7 @@ export default function DashboardScreen() {
     return () => {
       active = false;
     };
-  }, [user, showWelcome]);
+  }, [user, showWelcome, loading, checkIns.length]);
 
   useEffect(() => {
     if (!user || loading) return;
@@ -341,6 +344,27 @@ export default function DashboardScreen() {
 
   // ── Derived values ────────────────────────────────────────────────────────
 
+  // Edit sheet symptoms: what the check-in already holds comes first (read from
+  // the saved copy, so un-ticking one never makes it vanish), then the quick-picks
+  // for the user's tracking focus, de-duplicated case-insensitively.
+  const editSymptomOptions = (() => {
+    if (!editingCheckIn) return [];
+    const saved = checkIns.find((c) => c.id === editingCheckIn.id)?.symptoms;
+    const mode = user?.trackingMode || "both";
+    const seen = new Set();
+    return [
+      ...(Array.isArray(saved) ? saved : []),
+      ...(editingCheckIn.symptoms || []),
+      ...(mode === "mental" ? [] : COMMON_SYMPTOMS),
+      ...(mode === "physical" ? [] : COMMON_MENTAL_SYMPTOMS),
+    ].filter((s) => {
+      const k = s.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  })();
+
   const fourHoursAgo = Date.now() - 4 * 60 * 60 * 1000;
   const todaysDone = checkIns[0]
     ? new Date(checkIns[0].createdAt).getTime() > fourHoursAgo
@@ -359,11 +383,13 @@ export default function DashboardScreen() {
         ? "Good afternoon,"
         : "Good evening,";
 
-  const nextCheckIn =
+  // when the latest check-in was made — shown as a fact, not a schedule
+  const checkedInAt =
     todaysDone && checkIns[0]
-      ? new Date(
-          new Date(checkIns[0].createdAt).getTime() + 4 * 60 * 60 * 1000,
-        ).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      ? new Date(checkIns[0].createdAt).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
       : null;
 
   const fourteenDaysAgo = new Date();
@@ -373,17 +399,19 @@ export default function DashboardScreen() {
     (c) => new Date(c.date + "T12:00:00") >= fourteenDaysAgo,
   );
 
-  // Per-metric 14-day average; for optional metrics, divide only by non-null count
+  // Per-metric 14-day average; for optional metrics, divide only by non-null
+  // count. null when nothing was answered in the window — never 0, which would
+  // read as the worst possible day.
   const averages = {};
   for (const { key } of METRICS) {
     const vals = recent.map((c) => c[key]).filter((v) => v != null);
     averages[key] =
-      vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+      vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
   }
 
   // All six metrics render as a fixed 3×2 grid — three dials per row, sized for
   // three-across (with two 8px column gaps) and capped so they don't balloon on
-  // large phones/tablets. Sleep is always present; an empty average shows "—".
+  // large phones/tablets. Sleep is always present; a metric with no answers shows "—".
   const DIAL_SIZE = Math.min(100, Math.floor((width - 48 - 8 * 2) / 3));
 
   // sleep is asked only on the first check-in of the day
@@ -454,11 +482,13 @@ export default function DashboardScreen() {
     return (
       <ScreenBackground edges={["top", "left", "right"]}>
         <View style={styles.loadingCenter}>
-          <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
-          <Text style={styles.loadingText}>Loading your data…</Text>
-          <Text style={styles.loadingHint}>
-            The server may take a moment to wake up.
-          </Text>
+          <View style={styles.loadingPanel}>
+            <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
+            <Text style={styles.loadingText}>Loading your data…</Text>
+            <Text style={styles.loadingHint}>
+              The server may take a moment to wake up.
+            </Text>
+          </View>
         </View>
       </ScreenBackground>
     );
@@ -495,8 +525,8 @@ export default function DashboardScreen() {
               {timeGreeting} {user?.username || "there"}
             </Text>
             <Text style={styles.greetingSubtext}>
-              {todaysDone && nextCheckIn
-                ? `Next check-in at ${nextCheckIn}`
+              {todaysDone && checkedInAt
+                ? `Checked in at ${checkedInAt}`
                 : "Ready to check in?"}
             </Text>
           </View>
@@ -762,12 +792,18 @@ export default function DashboardScreen() {
                               styles.levelBtn,
                               selected && styles.levelBtnSelected,
                             ]}
+                            // tapping the selected level again clears it — every
+                            // metric but mood, the one required answer
                             onPress={() =>
                               setEditingCheckIn((prev) => ({
                                 ...prev,
-                                [key]: level,
+                                [key]:
+                                  prev[key] === level && key !== "moodLevel"
+                                    ? null
+                                    : level,
                               }))
                             }
+                            accessibilityState={{ selected }}
                             activeOpacity={0.8}
                           >
                             <Text style={styles.levelBtnText}>
@@ -783,7 +819,7 @@ export default function DashboardScreen() {
               <View>
                 <Text style={styles.editLabel}>Symptoms</Text>
                 <View style={styles.symptomChipWrap}>
-                  {COMMON_SYMPTOMS.map((s) => {
+                  {editSymptomOptions.map((s) => {
                     const active = (editingCheckIn?.symptoms || []).includes(s);
                     return (
                       <TouchableOpacity
@@ -826,7 +862,7 @@ export default function DashboardScreen() {
                   blurOnSubmit
                   returnKeyType="done"
                   placeholder="A few words, if you like"
-                  placeholderTextColor="rgba(255,255,255,0.4)"
+                  placeholderTextColor="rgba(255,255,255,0.6)"
                   accessibilityLabel="Note"
                 />
                 {(editingCheckIn?.note ?? "").length >= NOTE_COUNTER_FROM ? (
@@ -899,6 +935,15 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
+  loadingPanel: {
+    alignItems: "center",
+    gap: 12,
+    padding: 24,
+    borderRadius: 20,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+  },
   loadingCenter: {
     flex: 1,
     alignItems: "center",
@@ -914,7 +959,7 @@ const styles = StyleSheet.create({
   loadingHint: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   scroll: {
@@ -941,13 +986,13 @@ const styles = StyleSheet.create({
   greetingSubtext: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
+    borderColor: PANEL_BORDER,
     padding: 16,
     marginBottom: 12,
   },
@@ -978,8 +1023,13 @@ const styles = StyleSheet.create({
   },
   checkInPrompt: {
     alignItems: "center",
-    paddingVertical: 16,
+    paddingVertical: 20,
+    paddingHorizontal: 20,
     gap: 12,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 24,
   },
   checkInPromptTitle: {
     fontFamily: "PlayfairDisplay_500Medium",
@@ -990,7 +1040,7 @@ const styles = StyleSheet.create({
   checkInPromptSub: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   checkInPromptBtn: {
@@ -1011,18 +1061,23 @@ const styles = StyleSheet.create({
   promptLinkText: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   cardTitle: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
     marginBottom: 14,
   },
   dialsSection: {
     marginBottom: 12,
+    padding: 16,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 16,
   },
   dialsRow: {
     flexDirection: "row",
@@ -1071,7 +1126,7 @@ const styles = StyleSheet.create({
   apptTimeText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
   },
 
   sectionHeading: {
@@ -1085,14 +1140,14 @@ const styles = StyleSheet.create({
   weatherLine: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.55)",
+    color: TEXT_SECONDARY,
     marginTop: 2,
     marginBottom: 4,
   },
   emptyRecentText: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     marginTop: 4,
   },
   row: {
@@ -1112,7 +1167,7 @@ const styles = StyleSheet.create({
   rowTime: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   rowActions: { flexDirection: "row", gap: 8 },
   rowBtn: {
@@ -1139,7 +1194,7 @@ const styles = StyleSheet.create({
   },
   metricLabel: {
     width: 52,
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: "Lato_400Regular",
     color: "rgba(255,255,255,0.82)",
   },
@@ -1155,35 +1210,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     marginBottom: 20,
   },
   commonHeader: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     marginBottom: 12,
   },
   commonGrid: { flexDirection: "row", justifyContent: "space-around" },
   commonItem: { flex: 1, alignItems: "center", gap: 2 },
   commonName: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
+    fontSize: 12,
     color: "rgba(255,255,255,0.8)",
     textAlign: "center",
     lineHeight: 14,
   },
   commonCount: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
   commonEmpty: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
   },
 
   modalOverlay: {
@@ -1230,8 +1285,8 @@ const styles = StyleSheet.create({
   },
   editNoteCounter: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     textAlign: "right",
     marginTop: 4,
   },
@@ -1261,7 +1316,7 @@ const styles = StyleSheet.create({
   levelBtnSelected: { backgroundColor: "#7C6BAE" },
   levelBtnText: {
     fontFamily: "Lato_400Regular",
-    fontSize: 10,
+    fontSize: 12,
     lineHeight: 12,
     color: "white",
     textAlign: "center",
@@ -1303,7 +1358,12 @@ const styles = StyleSheet.create({
   recheckPrompt: {
     alignItems: "center",
     paddingVertical: 16,
+    paddingHorizontal: 20,
     gap: 8,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 24,
   },
   flareCard: {
     backgroundColor: "rgba(52,38,86,0.98)",
@@ -1321,7 +1381,7 @@ const styles = StyleSheet.create({
   flareCardNote: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   flareCardActions: { flexDirection: "row", alignItems: "center", gap: 6 },
   flareEasedBtn: {
@@ -1334,11 +1394,11 @@ const styles = StyleSheet.create({
   },
   flareEasedText: { fontFamily: "Lato_700Bold", fontSize: 14, color: "#7C6BAE" },
   flareEditBtn: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12 },
-  flareEditText: { fontFamily: "Lato_400Regular", fontSize: 14, color: "rgba(255,255,255,0.7)" },
+  flareEditText: { fontFamily: "Lato_400Regular", fontSize: 14, color: TEXT_SECONDARY },
   recheckText: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.75)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   recheckBtn: {

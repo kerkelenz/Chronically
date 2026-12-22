@@ -37,10 +37,10 @@ const NUDGE_AT = "20:00";
 // Gentle by design: the nudge must never read as a scolding. No streak talk,
 // no "you forgot", nothing red. See the toast tone rules in checkinCopy.js.
 const NUDGE_LINES = [
-  "No pressure — just checking in if you have a moment today 💜",
-  "Here whenever you're ready to log today 💜",
-  "A quiet nudge, in case today's a good day to check in 💜",
-  "Only if you're up to it — today's check-in is waiting 💜",
+  "No pressure — just checking in if you have a moment today",
+  "Here whenever you're ready to log today",
+  "A quiet nudge, in case today's a good day to check in",
+  "Only if you're up to it — today's check-in is waiting",
 ];
 
 // ── Helpers ─────────────────────────────────────────────────────────────────

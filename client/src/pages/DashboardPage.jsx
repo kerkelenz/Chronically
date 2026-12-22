@@ -3,8 +3,7 @@ import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
 import CheckInModal from "../components/CheckInModal";
 import { FiEdit2, FiTrash2, FiCalendar, FiFileText } from "react-icons/fi";
-import { exportDoctorReport } from "../utils/exportReport";
-import { loadReportPrefs, prefsToOptions } from "../utils/reportPrefs";
+import { useDoctorReport } from "../lib/useDoctorReport";
 import { prefsSummary } from "../utils/reportOptions";
 import ReportOptionsModal from "../components/ReportOptionsModal";
 import Navigation from "../components/Navigation";
@@ -18,6 +17,8 @@ import WelcomeModal from "../components/WelcomeModal";
 import { ConfirmDialog, PLUM_TINT, SOFT_ERROR } from "../components/FormModal";
 import FlaresModal from "../components/FlaresModal";
 import { flareSinceLabel, flareCardLabel, localToday } from "../utils/flareHelpers";
+import { METRIC_LABELS } from "../utils/metricLabels";
+import { COMMON_SYMPTOMS, COMMON_MENTAL_SYMPTOMS } from "../utils/symptomCatalog";
 
 // Mirrors NOTE_MAX in server/lib/checkInNote.js, which is the authority.
 const NOTE_MAX = 280;
@@ -77,12 +78,9 @@ function DashboardPage() {
   const [appointments, setAppointments] = useState([]);
   const [announcement, setAnnouncement] = useState(null);
   const [weather, setWeather] = useState([]);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState(false);
-  // the remembered report choice, and the Customize dialog (remounted per open)
-  const [reportPrefs, setReportPrefs] = useState(loadReportPrefs);
-  const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [customizeKey, setCustomizeKey] = useState(0);
+  const {
+    exporting, exportError, customizeOpen, openCustomize, closeCustomize, customizeKey, reportPrefs, exportWith,
+  } = useDoctorReport({ token, username: user?.username });
 
   const [celebrationMilestone, setCelebrationMilestone] = useState(null);
   const seededRef = useRef(false);
@@ -239,21 +237,6 @@ function DashboardPage() {
       .catch(() => {});
   }, [user, token, loading]);
 
-  // No options means the remembered choice: one tap exports what the card says
-  const handleExport = async (options = prefsToOptions(loadReportPrefs(), localToday())) => {
-    setExporting(true);
-    setExportError(false);
-    try {
-      await exportDoctorReport({ token, username: user?.username, options });
-    } catch (err) {
-      console.error("Export failed:", err);
-      setExportError(true);
-      setTimeout(() => setExportError(false), 5000);
-    } finally {
-      setExporting(false);
-    }
-  };
-
   // "Same as last time" — only offered when there's a check-in recent enough to
   // still mean something. Sleep is deliberately left out of the copy.
   const lastCheckIn = checkIns[0];
@@ -319,9 +302,10 @@ function DashboardPage() {
           }
           subtitle={
             todaysDone
-              ? `Next check-in at ${new Date(
-                  new Date(checkIns[0].createdAt).getTime() + 4 * 60 * 60 * 1000,
-                ).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+              ? `Checked in at ${new Date(checkIns[0].createdAt).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}`
               : "Ready to check in?"
           }
         />
@@ -333,26 +317,26 @@ function DashboardPage() {
         style={{ maxWidth: "1024px", margin: "0 auto" }}
       >
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-24 gap-3">
+          <div className="flex flex-col items-center justify-center py-10 gap-3 rounded-2xl surface-panel">
             <div
               className="w-8 h-8 rounded-full border-2 animate-spin"
               style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }}
             />
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>Loading...</p>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>Loading...</p>
           </div>
         ) : (
           <>
         <AnnouncementCard announcement={announcement} onDismiss={dismissAnnouncement} />
 
         {showCheckInPrompt && (
-          <div className="flex flex-col items-center justify-center py-4 gap-3">
+          <div className="flex flex-col items-center justify-center py-5 px-5 gap-3 rounded-2xl surface-panel">
             <p
               className="text-2xl font-medium"
               style={{ color: "white", fontFamily: "Playfair Display, Georgia, serif" }}
             >
               How are you feeling right now?
             </p>
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
               It only takes a moment.
             </p>
             <button
@@ -367,7 +351,7 @@ function DashboardPage() {
               // a quieter secondary action, with a full 44px touch target
               <button
                 onClick={() => { setCheckInPrefill(repeatPrefill); setShowCheckIn(true); }}
-                className="text-sm text-white/70 hover:text-white transition-colors min-h-[44px] px-3"
+                className="text-sm text-white/80 hover:text-white transition-colors min-h-[44px] px-3"
               >
                 Same as last time
               </button>
@@ -376,8 +360,8 @@ function DashboardPage() {
         )}
 
         {todaysDone && overAnHourSinceCheckIn && (
-          <div className="flex flex-col items-center justify-center py-5 gap-2">
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.75)" }}>
+          <div className="flex flex-col items-center justify-center py-5 px-5 gap-2 rounded-2xl surface-panel">
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
               Feeling different than earlier?
             </p>
             <button
@@ -411,7 +395,7 @@ function DashboardPage() {
                 {flareSinceLabel(ongoing.startDate, today)}
               </p>
               {ongoing.note ? (
-                <p className="text-xs text-white/70 truncate">{ongoing.note}</p>
+                <p className="text-xs text-white/80 truncate">{ongoing.note}</p>
               ) : null}
               <div className="flex items-center gap-2">
                 <button
@@ -424,7 +408,7 @@ function DashboardPage() {
                 </button>
                 <button
                   onClick={() => setFlareView("edit")}
-                  className="text-sm text-white/70 hover:text-white transition-colors min-h-[44px] px-3"
+                  className="text-sm text-white/80 hover:text-white transition-colors min-h-[44px] px-3"
                 >
                   Edit
                 </button>
@@ -471,15 +455,17 @@ function DashboardPage() {
                 .filter(({ n }) => n >= uniqueSymptomDays * 0.3)
                 .sort((a, b) => b.n - a.n)
                 .slice(0, 3);
-              const avgPain     = recentPain.length > 0     ? recentPain.reduce((s, c) => s + c.painLevel, 0) / recentPain.length : 0;
-              const avgMood     = recent.length > 0         ? recent.reduce((s, c) => s + c.moodLevel, 0) / recent.length : 0;
-              const avgEnergy   = recentEnergy.length > 0   ? recentEnergy.reduce((s, c) => s + c.energyLevel, 0) / recentEnergy.length : 0;
-              const avgAnxiety  = recentAnxiety.length > 0  ? recentAnxiety.reduce((s, c) => s + c.anxietyLevel, 0) / recentAnxiety.length : 0;
-              const avgAppetite = recentAppetite.length > 0 ? recentAppetite.reduce((s, c) => s + c.appetiteLevel, 0) / recentAppetite.length : 0;
-              const avgSleep    = recentSleep.length > 0    ? recentSleep.reduce((s, c) => s + c.sleepLevel, 0) / recentSleep.length : 0;
+              // null when nothing was answered in the window — never 0, which
+              // would read as the worst possible day
+              const avgPain     = recentPain.length > 0     ? recentPain.reduce((s, c) => s + c.painLevel, 0) / recentPain.length : null;
+              const avgMood     = recent.length > 0         ? recent.reduce((s, c) => s + c.moodLevel, 0) / recent.length : null;
+              const avgEnergy   = recentEnergy.length > 0   ? recentEnergy.reduce((s, c) => s + c.energyLevel, 0) / recentEnergy.length : null;
+              const avgAnxiety  = recentAnxiety.length > 0  ? recentAnxiety.reduce((s, c) => s + c.anxietyLevel, 0) / recentAnxiety.length : null;
+              const avgAppetite = recentAppetite.length > 0 ? recentAppetite.reduce((s, c) => s + c.appetiteLevel, 0) / recentAppetite.length : null;
+              const avgSleep    = recentSleep.length > 0    ? recentSleep.reduce((s, c) => s + c.sleepLevel, 0) / recentSleep.length : null;
 
-              // Six dials in a fixed 3×2 grid — Sleep is always present; an empty
-              // average renders the "—" state like any other metric with no data
+              // Six dials in a fixed 3×2 grid — Sleep is always present; a metric
+              // with no answers in the window shows "—" and no ring at all
               const dials = [
                 { label: "Pain",     value: avgPain,     color: "rgba(255,255,255,0.9)"   },
                 { label: "Mood",     value: avgMood,     color: "rgba(222,200,218,0.95)"  },
@@ -491,30 +477,42 @@ function DashboardPage() {
 
               return (
                 <>
-                  <p className="text-xs uppercase tracking-wide" style={{ color: "rgba(255,255,255,0.7)" }}>
-                    Last 14 days
-                  </p>
                   <div className="flex flex-col gap-3" data-tip="dashboard.dials">
-                    {/* Circular progress dials */}
-                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-4 items-start py-3">
+                    {/* Circular progress dials, under their label, on one panel */}
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-4 items-start p-4 rounded-2xl surface-panel">
+                      <p className="col-span-full text-xs uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                        Last 14 days
+                      </p>
                       {dials.map(({ label, value, color }) => {
-                        const percentage = value > 0 ? (value / 5) * 100 : 0;
+                        const hasValue = value != null;
                         return (
                           <div key={label} className="flex flex-col items-center gap-1">
                             <div className="w-full max-w-[128px] aspect-square mx-auto">
-                              <CircularProgressbar
-                                value={percentage}
-                                text={value > 0 ? value.toFixed(1) : "—"}
-                                styles={buildStyles({
-                                  textSize: "28px",
-                                  textColor: "white",
-                                  pathColor: color,
-                                  trailColor: "rgba(255,255,255,0.2)",
-                                  strokeLinecap: "round",
-                                })}
-                              />
+                              {hasValue ? (
+                                <CircularProgressbar
+                                  value={(value / 5) * 100}
+                                  text={value.toFixed(1)}
+                                  styles={buildStyles({
+                                    textSize: "28px",
+                                    textColor: "white",
+                                    pathColor: color,
+                                    trailColor: "rgba(255,255,255,0.2)",
+                                    strokeLinecap: "round",
+                                  })}
+                                />
+                              ) : (
+                                // nothing answered: no ring, so it can't read as "worst"
+                                <div
+                                  role="img"
+                                  className="w-full h-full flex items-center justify-center text-white"
+                                  style={{ fontSize: "1.5rem" }}
+                                  aria-label={`${label}: no data`}
+                                >
+                                  —
+                                </div>
+                              )}
                             </div>
-                            <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.8)" }}>{label}</p>
+                            <p className="text-xs" style={{ color: "rgba(255,255,255,0.8)" }}>{label}</p>
                           </div>
                         );
                       })}
@@ -522,27 +520,26 @@ function DashboardPage() {
 
                     {/* Common symptoms */}
                     <div
-                      className="px-4 py-3 rounded-2xl"
-                      style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+                      className="px-4 py-3 rounded-2xl surface-panel"
                     >
-                      <p className="text-xs mb-3" style={{ color: "rgba(255,255,255,0.7)" }}>Common symptoms</p>
+                      <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>Common symptoms</p>
                       {topSymptoms.length > 0 ? (
                         <div className="grid grid-cols-3 gap-1">
                           {topSymptoms.slice(0, 3).map(({ s, n }) => (
                             <div key={s} className="flex flex-col items-center gap-0.5">
                               <SymptomIcon name={s} size={36} />
                               <span
-                                className="text-[11px] text-center leading-tight"
+                                className="text-xs text-center leading-tight"
                                 style={{ color: "rgba(255,255,255,0.8)" }}
                               >
                                 {s}
                               </span>
-                              <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>{n}d</span>
+                              <span className="text-xs" style={{ color: "var(--text-secondary)" }}>{n}d</span>
                             </div>
                           ))}
                         </div>
                       ) : (
-                        <p className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>
+                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                           No symptoms logged recently
                         </p>
                       )}
@@ -571,8 +568,7 @@ function DashboardPage() {
               };
               return (
                 <div
-                  className="p-4 rounded-2xl flex flex-col gap-2"
-                  style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+                  className="p-4 rounded-2xl flex flex-col gap-2 surface-panel"
                 >
                   <p className="text-sm font-medium" style={{ color: "white" }}>Upcoming appointments</p>
                   {upcomingAppts.map((appt) => (
@@ -593,7 +589,7 @@ function DashboardPage() {
                           {appt.doctorName}
                           {appt.specialty ? ` — ${appt.specialty}` : ""}
                         </p>
-                        <p className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.6)" }}>
+                        <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
                           {formatApptLabel(appt.date)} at {new Date(appt.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                         </p>
                       </div>
@@ -601,7 +597,7 @@ function DashboardPage() {
                   ))}
                   <div className="mt-2 flex items-center gap-1 flex-wrap">
                   <button
-                    onClick={() => handleExport()}
+                    onClick={() => exportWith()}
                     disabled={exporting}
                     className="px-4 py-2 rounded-full text-xs font-medium flex items-center gap-2 transition-all duration-200 hover:opacity-90"
                     style={{ background: "rgba(255,255,255,0.25)", border: "1px solid rgba(255,255,255,0.4)", color: "white" }}
@@ -621,20 +617,20 @@ function DashboardPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setCustomizeKey((k) => k + 1); setCustomizeOpen(true); }}
+                    onClick={openCustomize}
                     disabled={exporting}
                     aria-label="Customize doctor report"
-                    className="px-3 text-xs text-white/70 hover:text-white hover:underline transition-colors"
+                    className="px-3 text-xs text-white/80 hover:text-white hover:underline transition-colors"
                     style={{ minHeight: 44 }}
                   >
                     Customize
                   </button>
                   </div>
                   {prefsSummary(reportPrefs) && (
-                    <p className="text-[11px] text-white/60">{prefsSummary(reportPrefs)}</p>
+                    <p className="text-xs text-white/80">{prefsSummary(reportPrefs)}</p>
                   )}
                   {exportError && (
-                    <p className="text-[11px]" style={{ color: SOFT_ERROR }}>
+                    <p className="text-xs" style={{ color: SOFT_ERROR }}>
                       Failed to prepare report. Please try again.
                     </p>
                   )}
@@ -644,8 +640,7 @@ function DashboardPage() {
 
             {/* check-in history */}
             <div
-              className="p-4 rounded-2xl"
-              style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+              className="p-4 rounded-2xl surface-panel"
             >
               <p className="text-sm font-medium mb-3" style={{ color: "white" }}>
                 Last 24 hours
@@ -657,7 +652,7 @@ function DashboardPage() {
                 const weatherByDate = Object.fromEntries((weather || []).map((w) => [w.date, w]));
                 if (recentCheckIns.length === 0) {
                   return (
-                    <p className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>
+                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                       No check-ins in the last 24 hours
                     </p>
                   );
@@ -675,7 +670,7 @@ function DashboardPage() {
                     return (
                       <div key={c.id}>
                       {weatherLine ? (
-                        <p className="text-xs mb-1" style={{ color: "rgba(255,255,255,0.55)" }}>
+                        <p className="text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
                           {weatherLine}
                         </p>
                       ) : null}
@@ -685,7 +680,7 @@ function DashboardPage() {
                         data-tip={i === 0 ? "dashboard.history" : undefined}
                       >
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs" style={{ color: "rgba(255,255,255,0.7)" }}>
+                          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                             {new Date(c.createdAt).toLocaleTimeString([], {
                               hour: "2-digit",
                               minute: "2-digit",
@@ -701,7 +696,7 @@ function DashboardPage() {
                                 { label: "Anxiety",  value: c.anxietyLevel  ?? null,  colors: COLORS_BETTER },
                                 { label: "Sleep",    value: c.sleepLevel    ?? null,  colors: COLORS_BETTER },
                               ]
-                                .filter(({ value }) => value !== null)
+                                .filter(({ value }) => value != null)
                                 .map(({ label, value, colors }) => (
                                   <div
                                     key={label}
@@ -709,8 +704,8 @@ function DashboardPage() {
                                     style={{ width: "80px" }}
                                   >
                                     <span
-                                      className="text-[10px] shrink-0"
-                                      style={{ color: "rgba(255,255,255,0.7)", width: "46px" }}
+                                      className="text-xs shrink-0"
+                                      style={{ color: "var(--text-secondary)", width: "46px" }}
                                     >
                                       {label}
                                     </span>
@@ -786,127 +781,74 @@ function DashboardPage() {
             >
               Edit Check-in
             </p>
-            <div>
-              <p className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>Pain level</p>
-              <div className="flex gap-2">
-                {[[5,"Very Light"],[4,"Light"],[3,"Moderate"],[2,"Severe"],[1,"Very Severe"]].map(([level, label]) => (
-                  <button
-                    key={level}
-                    onClick={() => setEditingCheckIn({ ...editingCheckIn, painLevel: level })}
-                    className="flex-1 py-2 rounded-xl text-[10px] font-medium leading-tight transition-all duration-200"
-                    style={{
-                      background: editingCheckIn.painLevel === level ? "#7C6BAE" : "rgba(255,255,255,0.15)",
-                      color: "white",
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
+            {/* One row per metric, worded by METRIC_LABELS (5 = best on all six).
+                Tapping the selected level again clears it — every metric but mood,
+                the one required answer. */}
+            {[
+              ["Pain level", "painLevel", "pain"],
+              ["Mood level", "moodLevel", "mood"],
+              ["Energy level", "energyLevel", "energy"],
+              ["Anxiety level", "anxietyLevel", "anxiety"],
+              ["Appetite level", "appetiteLevel", "appetite"],
+              ["Sleep", "sleepLevel", "sleep"],
+            ].map(([title, field, labelKey]) => (
+              <div key={field}>
+                <p className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>{title}</p>
+                {/* labels are 12px now, so the five levels wrap onto a second row instead of shrinking */}
+                <div className="flex flex-wrap gap-2">
+                  {[5, 4, 3, 2, 1].map((level) => {
+                    const selected = editingCheckIn[field] === level;
+                    return (
+                      <button
+                        key={level}
+                        aria-pressed={selected}
+                        onClick={() =>
+                          setEditingCheckIn({
+                            ...editingCheckIn,
+                            [field]: selected && field !== "moodLevel" ? null : level,
+                          })
+                        }
+                        className="flex-1 basis-[28%] min-w-[5.5rem] min-h-[44px] px-1 py-2 rounded-xl text-xs font-medium leading-tight break-words transition-all duration-200"
+                        style={{
+                          background: selected ? "#7C6BAE" : "rgba(255,255,255,0.15)",
+                          color: "white",
+                        }}
+                      >
+                        {METRIC_LABELS[labelKey][level]}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-            <div>
-              <p className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>Mood level</p>
-              <div className="flex gap-2">
-                {[[5,"Great"],[4,"Good"],[3,"Okay"],[2,"Low"],[1,"Very Low"]].map(([level, label]) => (
-                  <button
-                    key={level}
-                    onClick={() => setEditingCheckIn({ ...editingCheckIn, moodLevel: level })}
-                    className="flex-1 py-2 rounded-xl text-[10px] font-medium leading-tight transition-all duration-200"
-                    style={{
-                      background: editingCheckIn.moodLevel === level ? "#7C6BAE" : "rgba(255,255,255,0.15)",
-                      color: "white",
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>Energy level</p>
-              <div className="flex gap-2">
-                {[[5,"Full"],[4,"Good"],[3,"Low"],[2,"Drained"],[1,"Exhausted"]].map(([level, label]) => (
-                  <button
-                    key={level}
-                    onClick={() => setEditingCheckIn({ ...editingCheckIn, energyLevel: level })}
-                    className="flex-1 py-2 rounded-xl text-[10px] font-medium leading-tight transition-all duration-200"
-                    style={{
-                      background: editingCheckIn.energyLevel === level ? "#7C6BAE" : "rgba(255,255,255,0.15)",
-                      color: "white",
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>Anxiety level</p>
-              <div className="flex gap-2">
-                {[[5,"Calm"],[4,"Mild"],[3,"Moderate"],[2,"High"],[1,"Severe"]].map(([level, label]) => (
-                  <button
-                    key={level}
-                    onClick={() => setEditingCheckIn({ ...editingCheckIn, anxietyLevel: level })}
-                    className="flex-1 py-2 rounded-xl text-[10px] font-medium leading-tight transition-all duration-200"
-                    style={{
-                      background: editingCheckIn.anxietyLevel === level ? "#7C6BAE" : "rgba(255,255,255,0.15)",
-                      color: "white",
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>Appetite level</p>
-              <div className="flex gap-2">
-                {[[5,"Great"],[4,"Good"],[3,"Fair"],[2,"Poor"],[1,"None"]].map(([level, label]) => (
-                  <button
-                    key={level}
-                    onClick={() => setEditingCheckIn({ ...editingCheckIn, appetiteLevel: level })}
-                    className="flex-1 py-2 rounded-xl text-[10px] font-medium leading-tight transition-all duration-200"
-                    style={{
-                      background: editingCheckIn.appetiteLevel === level ? "#7C6BAE" : "rgba(255,255,255,0.15)",
-                      color: "white",
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>Sleep</p>
-              <div className="flex gap-2">
-                {[[5,"Wonderfully"],[4,"Well"],[3,"Okay"],[2,"Poorly"],[1,"Barely slept"]].map(([level, label]) => (
-                  <button
-                    key={level}
-                    onClick={() => setEditingCheckIn({ ...editingCheckIn, sleepLevel: level })}
-                    className="flex-1 py-2 rounded-xl text-[10px] font-medium leading-tight transition-all duration-200"
-                    style={{
-                      background: editingCheckIn.sleepLevel === level ? "#7C6BAE" : "rgba(255,255,255,0.15)",
-                      color: "white",
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            ))}
             <div>
               <p className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>Symptoms</p>
               <div className="flex flex-wrap gap-2">
-                {[
-                  "Fatigue","Brain fog","Pain flare","Numbness",
-                  "Spasticity","Vision issues","Heat sensitivity","Balance issues",
-                  "Dizziness","Headache","Muscle weakness","Joint pain",
-                  "Shortness of breath","Nausea","Sleep disturbance","Bladder urgency",
-                ].map((s) => {
+                {(() => {
+                  // What this check-in already holds comes first (read from the
+                  // saved copy, so un-ticking one never makes it vanish), then
+                  // the quick-picks for the user's tracking focus.
+                  const saved = checkIns.find((c) => c.id === editingCheckIn.id)?.symptoms;
+                  const mode = user?.trackingMode || "both";
+                  const options = [
+                    ...(Array.isArray(saved) ? saved : []),
+                    ...(editingCheckIn.symptoms || []),
+                    ...(mode === "mental" ? [] : COMMON_SYMPTOMS),
+                    ...(mode === "physical" ? [] : COMMON_MENTAL_SYMPTOMS),
+                  ];
+                  const seen = new Set();
+                  return options.filter((s) => {
+                    const k = s.toLowerCase();
+                    if (seen.has(k)) return false;
+                    seen.add(k);
+                    return true;
+                  });
+                })().map((s) => {
                   const active = (editingCheckIn.symptoms || []).includes(s);
                   return (
                     <button
                       key={s}
+                      aria-pressed={active}
                       onClick={() => {
                         const current = editingCheckIn.symptoms || [];
                         setEditingCheckIn({
@@ -942,11 +884,11 @@ function DashboardPage() {
                 onChange={(e) => setEditingCheckIn({ ...editingCheckIn, note: e.target.value })}
                 onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
                 placeholder="A few words, if you like"
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/40"
+                className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
                 style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)", color: "white" }}
               />
               {(editingCheckIn.note ?? "").length >= NOTE_COUNTER_FROM && (
-                <p className="text-[11px] text-right mt-1" style={{ color: "rgba(255,255,255,0.6)" }} aria-live="polite">
+                <p className="text-xs text-right mt-1" style={{ color: "var(--text-secondary)" }} aria-live="polite">
                   {(editingCheckIn.note ?? "").length}/{NOTE_MAX}
                 </p>
               )}
@@ -992,11 +934,10 @@ function DashboardPage() {
       <ReportOptionsModal
         key={customizeKey}
         open={customizeOpen}
-        onClose={() => setCustomizeOpen(false)}
+        onClose={closeCustomize}
         onExport={(options) => {
-          setCustomizeOpen(false);
-          setReportPrefs(loadReportPrefs());
-          handleExport(options);
+          closeCustomize();
+          exportWith(options);
         }}
       />
 

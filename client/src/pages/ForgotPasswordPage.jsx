@@ -44,11 +44,10 @@ function ForgotPasswordPage() {
         <h1 className="text-3xl font-medium text-white" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
           Chronically
         </h1>
-        <p className="text-xs text-white opacity-70">your daily companion for the chronic life.</p>
+        <p className="text-xs text-white/80 surface-panel rounded-full px-3 py-1">your daily companion for the chronic life.</p>
 
         <div
-          className="w-full flex flex-col gap-3 p-5 rounded-2xl"
-          style={{ background: "rgba(255,255,255,0.22)", border: "1px solid rgba(255,255,255,0.4)" }}
+          className="w-full flex flex-col gap-3 p-5 rounded-2xl surface-panel"
         >
           {submitted ? (
             <>
@@ -67,7 +66,7 @@ function ForgotPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-3">
               <p className="text-white font-medium text-sm">Reset your password</p>
-              <p className="text-white/70 text-xs">Enter your email and we'll send you a reset link.</p>
+              <p className="text-white/80 text-xs">Enter your email and we'll send you a reset link.</p>
               <input
                 type="email"
                 placeholder="Email" aria-label="Email"
@@ -96,7 +95,7 @@ function ForgotPasswordPage() {
           )}
         </div>
 
-        <p className="text-white/70 text-xs">
+        <p className="text-white/80 text-xs surface-panel rounded-2xl px-4 py-2 text-center">
           Remember your password?{" "}
           <Link to="/login" className="text-white underline">
             Log in

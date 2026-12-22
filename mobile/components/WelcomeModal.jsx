@@ -11,6 +11,7 @@ import api from "../lib/api";
 import { track } from "../lib/analytics";
 import { WELCOME_STEPS, WELCOME_FEATURES, WELCOME_PRIVACY, welcomeStepLabel } from "../theme/tips";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 const ICONS = {
   checkin: <Ionicons name="checkmark-circle-outline" size={22} color="white" />,
   spoons: <MaterialCommunityIcons name="silverware-spoon" size={22} color="white" />,
@@ -193,16 +194,16 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.3)" },
   dotActive: { width: 20, backgroundColor: "white" },
   skip: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "flex-end" },
-  skipText: { fontFamily: "Lato_400Regular", fontSize: 14, color: "rgba(255,255,255,0.75)" },
+  skipText: { fontFamily: "Lato_400Regular", fontSize: 14, color: TEXT_SECONDARY },
   chronicleWrap: { alignItems: "center", marginTop: 4 },
   title: { fontFamily: "PlayfairDisplay_500Medium", fontSize: 24, lineHeight: 30, color: "white", textAlign: "center" },
   subtitle: { fontFamily: "Lato_400Regular", fontSize: 14, color: "rgba(255,255,255,0.8)", textAlign: "center", marginTop: 8, lineHeight: 21 },
   row: { flexDirection: "row", alignItems: "center", gap: 14 },
   iconWrap: { width: 30, alignItems: "center" },
   rowName: { fontFamily: "Lato_700Bold", fontSize: 15, color: "white" },
-  rowDesc: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.72)", marginTop: 1 },
-  paceNote: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.7)", textAlign: "center", lineHeight: 19 },
-  note: { fontFamily: "Lato_400Regular", fontSize: 12, color: "rgba(255,255,255,0.55)", textAlign: "center" },
+  rowDesc: { fontFamily: "Lato_400Regular", fontSize: 13, color: TEXT_SECONDARY, marginTop: 1 },
+  paceNote: { fontFamily: "Lato_400Regular", fontSize: 13, color: TEXT_SECONDARY, textAlign: "center", lineHeight: 19 },
+  note: { fontFamily: "Lato_400Regular", fontSize: 12, color: TEXT_SECONDARY, textAlign: "center" },
   trackingRow: { flexDirection: "row", gap: 8 },
   trackingOpt: {
     flex: 1, minHeight: 52, borderRadius: 16, alignItems: "center", justifyContent: "center", paddingHorizontal: 6,
@@ -212,7 +213,7 @@ const styles = StyleSheet.create({
   trackingOptActive: { backgroundColor: "white", borderColor: "white" },
   trackingOptText: { fontFamily: "Lato_700Bold", fontSize: 14, color: "white" },
   trackingOptTextActive: { color: "#7C6BAE" },
-  trackingSub: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.7)", textAlign: "center", marginTop: 12, lineHeight: 19, minHeight: 19 },
+  trackingSub: { fontFamily: "Lato_400Regular", fontSize: 13, color: TEXT_SECONDARY, textAlign: "center", marginTop: 12, lineHeight: 19, minHeight: 19 },
   footer: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16 },
   back: { minHeight: 44, minWidth: 44, justifyContent: "center", paddingHorizontal: 8 },
   btn: { flex: 1, minHeight: 48, backgroundColor: "white", borderRadius: 999, alignItems: "center", justifyContent: "center" },

@@ -31,18 +31,14 @@ export default function AnnouncementCard({ announcement, onDismiss, preview = fa
       }}
     >
       <div
-        className="p-4 rounded-2xl flex gap-3 items-start"
-        style={{
-          background: "rgba(255,255,255,0.15)",
-          border: "1px solid rgba(255,255,255,0.3)",
-        }}
+        className="p-4 rounded-2xl flex gap-3 items-start surface-panel"
       >
         <ChronicleMark size={44} className="text-white shrink-0" />
 
         <div className="min-w-0 flex-1">
           <p
             className="text-xs uppercase tracking-[0.08em]"
-            style={{ color: "rgba(255,255,255,0.6)" }}
+            style={{ color: "var(--text-secondary)" }}
           >
             Chronicle
           </p>

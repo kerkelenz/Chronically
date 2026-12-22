@@ -15,11 +15,14 @@ import ScreenBackground from "../../components/ScreenBackground";
 import FloatingPetals from "../../components/FloatingPetals";
 import BrandWordmark from "../../components/BrandWordmark";
 import { useAuth } from "../../context/AuthContext";
+import ResendVerification from "../../components/ResendVerification";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [needsVerify, setNeedsVerify] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { signIn } = useAuth();
   const router = useRouter();
@@ -30,6 +33,7 @@ export default function LoginScreen() {
       return;
     }
     setError("");
+    setNeedsVerify(false);
     setIsSubmitting(true);
     try {
       await signIn(email.trim().toLowerCase(), password);
@@ -37,7 +41,8 @@ export default function LoginScreen() {
     } catch (err) {
       let msg = err.message;
       if (msg.toLowerCase().includes("verify")) {
-        msg = "Please verify your email, then sign in.";
+        msg = "Please verify your email, then log in.";
+        setNeedsVerify(true);
       }
       setError(msg);
     } finally {
@@ -71,7 +76,7 @@ export default function LoginScreen() {
               value={email}
               onChangeText={setEmail}
               placeholder="Email" accessibilityLabel="Email"
-              placeholderTextColor="rgba(255,255,255,0.45)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -83,7 +88,7 @@ export default function LoginScreen() {
               value={password}
               onChangeText={setPassword}
               placeholder="Password" accessibilityLabel="Password"
-              placeholderTextColor="rgba(255,255,255,0.45)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
               secureTextEntry
               autoCapitalize="none"
               returnKeyType="done"
@@ -95,6 +100,7 @@ export default function LoginScreen() {
                 <Text style={styles.errorText}>{error}</Text>
               </View>
             )}
+            {needsVerify && <ResendVerification email={email} />}
 
             <TouchableOpacity
               style={[styles.button, isSubmitting && styles.buttonDisabled]}
@@ -105,7 +111,7 @@ export default function LoginScreen() {
               {isSubmitting ? (
                 <ActivityIndicator color="#7C6BAE" />
               ) : (
-                <Text style={styles.buttonText}>Sign In</Text>
+                <Text style={styles.buttonText}>Log in</Text>
               )}
             </TouchableOpacity>
           </View>
@@ -146,9 +152,17 @@ const styles = StyleSheet.create({
   tagline: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
     marginTop: 6,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    alignSelf: "center",
+    overflow: "hidden",
   },
   cardTitle: {
     fontFamily: "Lato_700Bold",
@@ -157,9 +171,9 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     borderRadius: 20,
     padding: 24,
   },

@@ -14,6 +14,7 @@ import ScreenBackground from "../components/ScreenBackground";
 import ChronicleMark from "../components/ChronicleMark";
 import api from "../lib/api";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../theme/surfaces";
 // "12 September 2026" — matches the web copy exactly
 const formatDate = (iso) => {
   if (!iso) return "";
@@ -138,10 +139,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     padding: 16,
     marginBottom: 12,
   },
@@ -150,7 +151,7 @@ const styles = StyleSheet.create({
   date: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     marginTop: 2,
   },
   body: {
@@ -160,11 +161,21 @@ const styles = StyleSheet.create({
     marginTop: 6,
     lineHeight: 20,
   },
-  empty: { alignItems: "center", gap: 12, paddingTop: 48 },
+  empty: {
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    overflow: "hidden",
+  },
   emptyText: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
 });

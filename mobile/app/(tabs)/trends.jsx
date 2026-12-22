@@ -27,7 +27,11 @@ import ChronicleMark from "../../components/ChronicleMark";
 import TipAnchor from "../../components/TipAnchor";
 import TipsOverlay from "../../components/TipsOverlay";
 import { useScreenTips } from "../../lib/tipsStore";
+import { useAuth } from "../../context/AuthContext";
+import { useDoctorReport } from "../../lib/useDoctorReport";
+import ReportOptionsSheet from "../../components/ReportOptionsSheet";
 import { useTipScroll } from "../../lib/tipAnchors";
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 // Adherence via the shared computed-missed engine math, so the charts, the
 // cabinet dots, and the doctor report can never disagree. Follows the range.
 function getAdherenceView(medications, medLogs, win) {
@@ -51,6 +55,11 @@ function getAdherenceView(medications, medLogs, win) {
 
 export default function TrendsScreen() {
   const { width } = useWindowDimensions();
+  const { user } = useAuth();
+  // the doctor report, the same export as Appointments
+  const {
+    exporting, exportError, customizeOpen, openCustomize, closeCustomize, customizeKey, reportPrefs, exportWith,
+  } = useDoctorReport({ username: user?.username });
   // "Your flares" lists every flare, whatever the range; the chart's bands come
   // from the ranged fetch in load().
   const [flares, setFlares] = useState([]);
@@ -70,7 +79,7 @@ export default function TrendsScreen() {
   const rangeRef = useRef(DEFAULT_RANGE_DAYS);
   const hasViewRef = useRef(false);
   const tipScroll = useTipScroll();
-  const tips = useScreenTips("trends", { blocked: loading || showFlares });
+  const tips = useScreenTips("trends", { blocked: loading || showFlares || customizeOpen });
 
   async function fetchFlares() {
     try {
@@ -166,11 +175,13 @@ export default function TrendsScreen() {
     return (
       <ScreenBackground edges={["top", "left", "right"]}>
         <View style={styles.loadingCenter}>
-          <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
-          <Text style={styles.loadingText}>Loading your trends…</Text>
-          <Text style={styles.loadingHint}>
-            The server may take a moment to wake up.
-          </Text>
+          <View style={styles.loadingPanel}>
+            <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
+            <Text style={styles.loadingText}>Loading your trends…</Text>
+            <Text style={styles.loadingHint}>
+              The server may take a moment to wake up.
+            </Text>
+          </View>
         </View>
       </ScreenBackground>
     );
@@ -199,19 +210,37 @@ export default function TrendsScreen() {
         <View style={styles.pageHeader}>
           <View style={styles.pageTitleRow}>
             <Text style={styles.pageTitle}>Trends</Text>
-            <TipAnchor id="trends.flares">
+            <View style={styles.titleLinks}>
+              <TipAnchor id="trends.flares">
+                <TouchableOpacity
+                  onPress={() => { fetchFlares(); setShowFlares(true); }}
+                  style={styles.flareLinkBtn}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel="Your flares"
+                >
+                  <Text style={styles.flareLinkText}>Your flares</Text>
+                </TouchableOpacity>
+              </TipAnchor>
               <TouchableOpacity
-                onPress={() => { fetchFlares(); setShowFlares(true); }}
-                style={styles.flareLinkBtn}
+                onPress={openCustomize}
+                disabled={exporting}
+                style={[styles.flareLinkBtn, exporting && styles.linkDisabled]}
                 activeOpacity={0.7}
                 accessibilityRole="button"
-                accessibilityLabel="Your flares"
+                accessibilityLabel="Doctor report"
+                accessibilityState={{ disabled: exporting, busy: exporting }}
               >
-                <Text style={styles.flareLinkText}>Your flares</Text>
+                <Text style={styles.flareLinkText}>{exporting ? "Preparing…" : "Doctor report"}</Text>
               </TouchableOpacity>
-            </TipAnchor>
+            </View>
           </View>
         </View>
+        {exportError ? (
+          <Text style={styles.exportErrorText} accessibilityLiveRegion="polite">
+            Failed to prepare report. Please try again.
+          </Text>
+        ) : null}
         <TipAnchor id="trends.range">
         <View style={styles.timeframePills}>
           {TREND_RANGES.map((r) => {
@@ -268,6 +297,11 @@ export default function TrendsScreen() {
                 </Text>
               </View>
             )}
+            {insights.cards.length > 0 && (
+              <Text style={styles.insightHint}>
+                Patterns from your own check-ins, not medical advice.
+              </Text>
+            )}
             {insights.meta.sleepHint && (
               <Text style={styles.insightHint}>
                 Answering the sleep question unlocks sleep insights.
@@ -281,7 +315,7 @@ export default function TrendsScreen() {
         {summary && !summary.everLogged ? (
           <View style={styles.card}>
             <Text style={styles.emptyText}>
-              No data yet. Complete a check-in to see your trends.
+              Nothing to chart yet. Your trends appear here after your first check-in.
             </Text>
           </View>
         ) : summary ? (
@@ -369,6 +403,17 @@ export default function TrendsScreen() {
         <TipsOverlay screen="trends" tipsSeen={tips.tipsSeen} onDone={tips.done} scroll={tipScroll} />
       )}
 
+      <ReportOptionsSheet
+        key={customizeKey}
+        visible={customizeOpen}
+        prefs={reportPrefs}
+        onClose={closeCustomize}
+        onExport={(options) => {
+          closeCustomize();
+          exportWith(options);
+        }}
+      />
+
       {showFlares ? (
         <FlaresSheet
           visible
@@ -385,6 +430,15 @@ export default function TrendsScreen() {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  loadingPanel: {
+    alignItems: "center",
+    gap: 12,
+    padding: 24,
+    borderRadius: 20,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+  },
   loadingCenter: {
     flex: 1,
     alignItems: "center",
@@ -400,7 +454,7 @@ const styles = StyleSheet.create({
   loadingHint: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   scroll: {
@@ -419,16 +473,36 @@ const styles = StyleSheet.create({
     fontSize: 28,
     color: "white",
   },
+  // wraps rather than shrinking: at 320pt with text scaled to 130% the links
+  // drop onto a second line under the title
   pageTitleRow: {
+    flex: 1,
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  titleLinks: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", marginLeft: "auto" },
+  linkDisabled: { opacity: 0.6 },
+  exportErrorText: {
+    fontFamily: "Lato_400Regular",
+    fontSize: 12,
+    color: "rgba(255,255,255,0.85)",
+    marginBottom: 8,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    overflow: "hidden",
+    alignSelf: "flex-start",
   },
   flareLinkBtn: { minHeight: 44, justifyContent: "center", paddingLeft: 12 },
   flareLinkText: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   timeframePills: {
     flexDirection: "row",
@@ -450,7 +524,7 @@ const styles = StyleSheet.create({
   pillText: {
     fontFamily: "Lato_700Bold",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
   },
   pillTextActive: {
     color: "white",
@@ -458,10 +532,10 @@ const styles = StyleSheet.create({
   insightEmptyRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   insightEmptyText: { flex: 1 },
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
+    borderColor: PANEL_BORDER,
     padding: 16,
     marginBottom: 12,
   },
@@ -493,33 +567,41 @@ const styles = StyleSheet.create({
   emptyText: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.65)",
+    color: TEXT_SECONDARY,
     lineHeight: 21,
     textAlign: "center",
     paddingVertical: 8,
   },
   cardSubtitle: {
     fontFamily: "Lato_400Regular",
-    fontSize: 10,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     marginBottom: 12,
   },
   cardTitle: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
     marginBottom: 14,
   },
   adherenceHeader: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
     marginTop: 4,
     marginBottom: 10,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    alignSelf: "flex-start",
+    overflow: "hidden",
   },
   insightsSection: {
     marginBottom: 4,
@@ -536,17 +618,18 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: 4,
   },
+  // the sample counts are always shown, so they are also readable
   insightEvidence: {
     fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 13,
+    color: "rgba(255,255,255,0.85)",
     marginTop: 6,
   },
   compareTitle: { fontFamily: "Lato_700Bold", fontSize: 14, color: "white" },
   compareCaption: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     marginTop: 4,
     marginBottom: 10,
   },
@@ -557,12 +640,20 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: 6,
   },
-  compareFoot: { fontFamily: "Lato_400Regular", fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 2 },
+  compareFoot: { fontFamily: "Lato_400Regular", fontSize: 12, color: TEXT_SECONDARY, marginTop: 2 },
   insightHint: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
     marginBottom: 12,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    overflow: "hidden",
+    alignSelf: "center",
   },
 });

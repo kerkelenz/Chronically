@@ -9,6 +9,7 @@ import { SheetHeader, SheetFooter, formStyles } from "./FormSheet";
 import { describeDoctor } from "../theme/doctorHelpers";
 import api from "../lib/api";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 const PRIMARY = "#7C6BAE";
 const EMPTY = { name: "", specialty: "", location: "" };
 
@@ -131,7 +132,7 @@ export default function DoctorsSheet({ visible, onClose, doctors, onChanged }) {
                 value={form.name}
                 onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
                 placeholder="Dr. Smith" accessibilityLabel="Doctor name, required"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 autoCapitalize="words"
               />
               <Text style={formStyles.label}>Specialty</Text>
@@ -140,7 +141,7 @@ export default function DoctorsSheet({ visible, onClose, doctors, onChanged }) {
                 value={form.specialty}
                 onChangeText={(v) => setForm((f) => ({ ...f, specialty: v }))}
                 placeholder="Neurology" accessibilityLabel="Specialty"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
               />
               <Text style={formStyles.label}>Location</Text>
               <TextInput
@@ -148,7 +149,7 @@ export default function DoctorsSheet({ visible, onClose, doctors, onChanged }) {
                 value={form.location}
                 onChangeText={(v) => setForm((f) => ({ ...f, location: v }))}
                 placeholder="Hospital or clinic name" accessibilityLabel="Location"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
               />
             </>
           ) : saved.length === 0 ? (
@@ -238,7 +239,7 @@ const styles = StyleSheet.create({
   empty: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.65)",
+    color: TEXT_SECONDARY,
     lineHeight: 20,
     paddingVertical: 4,
   },
@@ -272,7 +273,7 @@ const styles = StyleSheet.create({
   rowDetail: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     marginTop: 2,
   },
   iconBtn: {
@@ -296,7 +297,7 @@ const styles = StyleSheet.create({
   closeText: {
     fontFamily: "Lato_400Regular",
     fontSize: 15,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   addBtn: {
     backgroundColor: "white",

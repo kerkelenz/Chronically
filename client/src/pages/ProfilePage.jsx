@@ -1,7 +1,6 @@
 import { useState, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { FiCoffee } from "react-icons/fi";
 import Cropper from "react-easy-crop";
 import { useAuth } from "../hooks/useAuth";
 import { track } from "../lib/analytics";
@@ -58,7 +57,7 @@ function ToggleRow({ label, hint, checked, disabled, onChange, nested, last }) {
     >
       <div className="flex-1">
         <p className="text-sm" style={{ color: "rgba(255,255,255,0.9)" }}>{label}</p>
-        <p className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.6)" }}>{hint}</p>
+        <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>{hint}</p>
       </div>
       <button
         type="button"
@@ -352,7 +351,7 @@ function ProfilePage() {
               <button
                 onClick={handleRemoveAvatar}
                 className="px-4 py-1.5 rounded-full text-xs font-medium transition-opacity hover:opacity-80"
-                style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.25)", color: "rgba(255,255,255,0.7)" }}
+                style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.25)", color: "var(--text-secondary)" }}
               >
                 Remove
               </button>
@@ -364,7 +363,7 @@ function ProfilePage() {
           >
             {user?.username}
           </p>
-          <p className="text-white/70 text-sm">{user?.email}</p>
+          <p className="text-white/80 text-sm">{user?.email}</p>
         </div>
       </div>
 
@@ -381,10 +380,9 @@ function ProfilePage() {
       <div className="relative z-10 p-6 pb-20 flex flex-col gap-4" style={{ maxWidth: "480px", margin: "0 auto" }}>
         {(user?.celebratedMilestones || []).length > 0 && (
           <div
-            className="p-4 rounded-2xl"
-            style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+            className="p-4 rounded-2xl surface-panel"
           >
-            <p className="text-xs mb-3 uppercase tracking-wide" style={{ color: "rgba(255,255,255,0.7)" }}>
+            <p className="text-xs mb-3 uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
               Achievements
             </p>
             <MilestoneBadges milestones={user.celebratedMilestones} />
@@ -393,33 +391,32 @@ function ProfilePage() {
 
         <form onSubmit={handleUpdate} className="flex flex-col gap-3">
           <div
-            className="p-4 rounded-2xl"
-            style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+            className="p-4 rounded-2xl surface-panel"
           >
             <p
               className="text-xs mb-3 uppercase tracking-wide"
-              style={{ color: "rgba(255,255,255,0.7)" }}
+              style={{ color: "var(--text-secondary)" }}
             >
               Account
             </p>
             <div className="flex flex-col gap-3">
               <div>
-                <label htmlFor="profile-username" className="block text-xs mb-1" style={{ color: "rgba(255,255,255,0.7)" }}>Username</label>
+                <label htmlFor="profile-username" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Username</label>
                 <input id="profile-username"
                   type="text"
                   value={username}
                   onChange={(e) => { setUsername(e.target.value); setSuccess(""); setError(""); }}
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none transition-all duration-200 placeholder-white/40"
+                  className="w-full px-3 py-2 rounded-lg text-sm outline-none transition-all duration-200 placeholder-white/60"
                   style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)", color: "white" }}
                 />
               </div>
               <div>
-                <label htmlFor="profile-email" className="block text-xs mb-1" style={{ color: "rgba(255,255,255,0.7)" }}>Email</label>
+                <label htmlFor="profile-email" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Email</label>
                 <input id="profile-email"
                   type="email"
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setSuccess(""); setError(""); }}
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none transition-all duration-200 placeholder-white/40"
+                  className="w-full px-3 py-2 rounded-lg text-sm outline-none transition-all duration-200 placeholder-white/60"
                   style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)", color: "white" }}
                 />
               </div>
@@ -444,40 +441,19 @@ function ProfilePage() {
           )}
         </form>
 
-        <div className="rounded-2xl p-4 flex flex-col gap-3 mb-4" style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}>
-          <div className="flex items-center gap-3">
-            <FiCoffee size={24} style={{ color: "white", flexShrink: 0 }} />
-            <div>
-              <p className="font-semibold" style={{ color: "white" }}>Built by one person</p>
-              <p className="text-sm" style={{ color: "rgba(255,255,255,0.75)" }}>
-                Chronically is free and ad-free — your support keeps it running and growing. 💜
-              </p>
-            </div>
-          </div>
-          <a
-            href="https://buymeacoffee.com/chronicallyapp"
-            target="_blank" rel="noopener noreferrer"
-            className="text-center py-2.5 rounded-full font-medium transition-all hover:scale-[1.02]"
-            style={{ background: "white", color: "#5A3A60" }}
-          >
-            Support Chronically
-          </a>
-        </div>
-
         {/* Notifications — the toggles are account-wide, so they take effect on
             the phone even though the browser itself never receives a push */}
         <div
           data-tip="profile.notifications"
-          className="rounded-2xl p-4 mb-4"
-          style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+          className="rounded-2xl p-4 mb-4 surface-panel"
         >
           <p
             className="text-xs font-bold uppercase tracking-wider mb-1"
-            style={{ color: "rgba(255,255,255,0.55)" }}
+            style={{ color: "var(--text-secondary)" }}
           >
             Notifications
           </p>
-          <p className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.6)" }}>
+          <p className="text-xs mb-2" style={{ color: "var(--text-secondary)" }}>
             Reminders are delivered to the Chronically app on your phone.
           </p>
 
@@ -545,8 +521,7 @@ function ProfilePage() {
 
         {/* Session and danger */}
         <div
-          className="rounded-2xl overflow-hidden"
-          style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+          className="rounded-2xl overflow-hidden surface-panel"
         >
           {/* Always here, never triggered by anything the app thinks it has
               noticed. No badge, no highlight — a door, not a prompt. */}
@@ -556,7 +531,7 @@ function ProfilePage() {
             style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
           >
             {SUPPORT_ROW_LABEL}
-            <span style={{ color: "rgba(255,255,255,0.4)" }}>›</span>
+            <span style={{ color: "var(--text-secondary)" }}>›</span>
           </button>
           {/* Changes what's offered first, never what exists */}
           <button
@@ -566,7 +541,7 @@ function ProfilePage() {
             style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
           >
             Tracking focus
-            <span className="truncate" style={{ color: "rgba(255,255,255,0.5)" }}>
+            <span className="truncate" style={{ color: "var(--text-secondary)" }}>
               {trackingLabel(trackingMode)}
             </span>
           </button>
@@ -577,7 +552,7 @@ function ProfilePage() {
             style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
           >
             Weather
-            <span className="truncate" style={{ color: "rgba(255,255,255,0.5)" }}>
+            <span className="truncate" style={{ color: "var(--text-secondary)" }}>
               {weatherLocation || "Not set"}
             </span>
           </button>
@@ -590,7 +565,7 @@ function ProfilePage() {
             style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
           >
             From Chronicle
-            <span style={{ color: "rgba(255,255,255,0.4)" }}>›</span>
+            <span style={{ color: "var(--text-secondary)" }}>›</span>
           </button>
           {/* the way back to first-visit tips, and the only way in for an
               account that finished the welcome before they existed */}
@@ -602,12 +577,12 @@ function ProfilePage() {
               style={{ color: "rgba(255,255,255,0.8)" }}
             >
               {tipsRowLabel(tipsState.tipsSeen)}
-              <span style={{ color: "rgba(255,255,255,0.4)" }}>›</span>
+              <span style={{ color: "var(--text-secondary)" }}>›</span>
             </button>
             <p
               aria-live="polite"
               className="px-4 text-xs"
-              style={{ color: tipsNote?.ok ? "rgba(255,255,255,0.7)" : SOFT_ERROR, paddingBottom: tipsNote ? 10 : 0 }}
+              style={{ color: tipsNote?.ok ? "var(--text-secondary)" : SOFT_ERROR, paddingBottom: tipsNote ? 10 : 0 }}
             >
               {tipsNote?.text || ""}
             </p>
@@ -617,7 +592,7 @@ function ProfilePage() {
               style={{ color: "rgba(255,255,255,0.8)", borderTop: "1px solid rgba(255,255,255,0.2)" }}
             >
               Replay the welcome
-              <span style={{ color: "rgba(255,255,255,0.4)" }}>›</span>
+              <span style={{ color: "var(--text-secondary)" }}>›</span>
             </button>
           </div>
           <button
@@ -626,7 +601,7 @@ function ProfilePage() {
             style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
           >
             Privacy Policy
-            <span style={{ color: "rgba(255,255,255,0.4)" }}>›</span>
+            <span style={{ color: "var(--text-secondary)" }}>›</span>
           </button>
           <button
             onClick={() => navigate("/terms")}
@@ -634,7 +609,7 @@ function ProfilePage() {
             style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
           >
             Terms of Service
-            <span style={{ color: "rgba(255,255,255,0.4)" }}>›</span>
+            <span style={{ color: "var(--text-secondary)" }}>›</span>
           </button>
           <button
             onClick={() => { setShowReportModal(true); setReportError(""); setReportSent(false); }}
@@ -642,7 +617,7 @@ function ProfilePage() {
             style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
           >
             Send feedback
-            <span style={{ color: "rgba(255,255,255,0.4)" }}>›</span>
+            <span style={{ color: "var(--text-secondary)" }}>›</span>
           </button>
           <button
             onClick={() => { logout(); navigate("/"); }}
@@ -650,7 +625,7 @@ function ProfilePage() {
             style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
           >
             Log out
-            <span style={{ color: "rgba(255,255,255,0.4)" }}>›</span>
+            <span style={{ color: "var(--text-secondary)" }}>›</span>
           </button>
           <button
             onClick={() => { setShowDeleteModal(true); setDeleteError(""); }}
@@ -658,7 +633,7 @@ function ProfilePage() {
             style={{ color: "white", background: PLUM_TINT }}
           >
             Delete account
-            <span style={{ color: "rgba(255,255,255,0.55)" }}>›</span>
+            <span style={{ color: "var(--text-secondary)" }}>›</span>
           </button>
         </div>
       </div>
@@ -748,7 +723,7 @@ function ProfilePage() {
             {reportSent ? (
               <>
                 <p className="font-medium text-center" style={{ color: "#2D2540", fontFamily: "Playfair Display, Georgia, serif" }}>
-                  Thank you — we've got it 💜
+                  Thank you — we've got it
                 </p>
                 <p className="text-sm text-center" style={{ color: "#6B5F7A" }}>
                   We read every message. It helps us make Chronically better.

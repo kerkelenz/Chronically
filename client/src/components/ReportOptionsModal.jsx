@@ -85,7 +85,7 @@ export default function ReportOptionsModal({ open, onClose, onExport }) {
 
   const dateField = (id, label, value, onChange, min) => (
     <div className="flex-1 min-w-0">
-      <label htmlFor={id} className="block text-xs text-white/60 mb-1">{label}</label>
+      <label htmlFor={id} className="block text-xs text-white/80 mb-1">{label}</label>
       <input
         id={id}
         type="date"
@@ -145,7 +145,7 @@ export default function ReportOptionsModal({ open, onClose, onExport }) {
             {dateField("report-custom-to", "To", customTo, setCustomTo, isYmd(customFrom) ? customFrom : earliest)}
           </div>
         )}
-        <p className="text-xs text-white/60 mt-1" aria-live="polite">
+        <p className="text-xs text-white/80 mt-1" aria-live="polite">
           {range ? describeRange(range) : ""}
         </p>
       </fieldset>
@@ -176,7 +176,7 @@ export default function ReportOptionsModal({ open, onClose, onExport }) {
         <button
           type="button"
           onClick={reset}
-          className="text-sm text-white/70 hover:text-white underline-offset-2 hover:underline transition-colors"
+          className="text-sm text-white/80 hover:text-white underline-offset-2 hover:underline transition-colors"
           style={{ minHeight: 44 }}
         >
           Reset to default

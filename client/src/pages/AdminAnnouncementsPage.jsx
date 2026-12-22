@@ -19,10 +19,10 @@ const statusOf = (a) => {
 };
 
 const STATUS_COLORS = {
-  Draft:     { background: "rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.75)" },
+  Draft:     { background: "rgba(255,255,255,0.15)", color: "var(--text-secondary)" },
   Scheduled: { background: "rgba(255,255,255,0.2)",  color: "white" },
   Live:      { background: "rgba(255,255,255,0.9)",  color: "#5A3A60" },
-  Expired:   { background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.5)" },
+  Expired:   { background: "rgba(255,255,255,0.08)", color: "var(--text-secondary)" },
 };
 
 const fmtDate = (d) =>
@@ -175,7 +175,7 @@ function AdminAnnouncementsPage() {
 
       <div className="relative z-10 p-6 pb-24 flex flex-col gap-4" style={{ maxWidth: 1024, margin: "0 auto" }}>
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>
+          <p className="text-sm surface-panel rounded-2xl px-4 py-2" style={{ color: "var(--text-secondary)" }}>
             Updates from Chronicle, shown on the dashboard one at a time.
           </p>
           <button
@@ -195,15 +195,15 @@ function AdminAnnouncementsPage() {
         )}
 
         {loading ? (
-          <p className="text-sm py-10 text-center" style={{ color: "rgba(255,255,255,0.7)" }}>Loading…</p>
+          <p className="text-sm py-6 text-center rounded-2xl surface-panel" style={{ color: "var(--text-secondary)" }}>Loading…</p>
         ) : announcements.length === 0 ? (
-          <div className="p-6 rounded-2xl text-center" style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}>
+          <div className="p-6 rounded-2xl text-center surface-panel">
             <p className="text-sm" style={{ color: "rgba(255,255,255,0.8)" }}>
               Nothing yet. Write the first update.
             </p>
           </div>
         ) : (
-          <div className="rounded-2xl overflow-hidden" style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}>
+          <div className="rounded-2xl overflow-hidden surface-panel">
             <div className="overflow-x-auto">
               <table className="w-full" style={{ minWidth: 640 }}>
                 <thead>
@@ -212,7 +212,7 @@ function AdminAnnouncementsPage() {
                       <th
                         key={h}
                         className="text-left px-4 py-3 text-xs uppercase tracking-[0.08em] font-medium"
-                        style={{ color: "rgba(255,255,255,0.6)" }}
+                        style={{ color: "var(--text-secondary)" }}
                       >
                         {h}
                       </th>
@@ -232,10 +232,10 @@ function AdminAnnouncementsPage() {
                             {status}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>
+                        <td className="px-4 py-3 text-sm" style={{ color: "var(--text-secondary)" }}>
                           {fmtDate(a.publishedAt)}
                         </td>
-                        <td className="px-4 py-3 text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>
+                        <td className="px-4 py-3 text-sm" style={{ color: "var(--text-secondary)" }}>
                           {a.readCount}
                         </td>
                         <td className="px-4 py-3">
@@ -318,7 +318,7 @@ function AdminAnnouncementsPage() {
               className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-y"
               style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", color: "white" }}
             />
-            <p className="text-xs mt-1.5" style={{ color: "rgba(255,255,255,0.6)" }}>
+            <p className="text-xs mt-1.5" style={{ color: "var(--text-secondary)" }}>
               Chronicle speaks like the app does — warm, brief, never salesy. No urgency, no pressure.
             </p>
           </div>
@@ -333,7 +333,7 @@ function AdminAnnouncementsPage() {
               className="w-full px-3 py-2 rounded-lg text-sm outline-none"
               style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", color: "white" }}
             />
-            <p className="text-xs mt-1.5" style={{ color: "rgba(255,255,255,0.6)" }}>
+            <p className="text-xs mt-1.5" style={{ color: "var(--text-secondary)" }}>
               Leave empty to show until dismissed.
             </p>
           </div>

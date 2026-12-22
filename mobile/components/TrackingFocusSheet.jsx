@@ -4,6 +4,7 @@ import BottomSheet from "./BottomSheet";
 import { SheetHeader } from "./FormSheet";
 import api from "../lib/api";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 // Kept identical to the web TrackingFocusModal and the welcome step.
 export const TRACKING_OPTIONS = [
   { value: "physical", label: "My body", hint: "Physical symptoms lead." },
@@ -86,7 +87,7 @@ const styles = StyleSheet.create({
     fontFamily: "Lato_400Regular",
     fontSize: 13,
     lineHeight: 19,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     marginTop: 3,
   },
   optionHintActive: { color: "rgba(124,107,174,0.8)" },

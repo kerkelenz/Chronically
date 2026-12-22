@@ -38,11 +38,7 @@ class ErrorBoundary extends Component {
         }}
       >
         <div
-          className="relative z-10 w-full max-w-sm flex flex-col items-center gap-4 p-7 rounded-2xl text-center backdrop-blur-md"
-          style={{
-            background: "rgba(255,255,255,0.22)",
-            border: "1px solid rgba(255,255,255,0.4)",
-          }}
+          className="relative z-10 w-full max-w-sm flex flex-col items-center gap-4 p-7 rounded-2xl text-center backdrop-blur-md surface-panel"
         >
           <h1
             className="text-2xl font-medium text-white"

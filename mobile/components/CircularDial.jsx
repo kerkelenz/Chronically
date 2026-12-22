@@ -1,44 +1,52 @@
 import { View, Text, StyleSheet } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 const SW = 5; // stroke width
 
 export default function CircularDial({ value, color, label, size = 60 }) {
   const r = (size - SW) / 2;
   const c = size / 2;
   const circ = 2 * Math.PI * r;
-  const filled = value > 0;
+  // null means nothing was answered: no ring at all, so it can't read as "worst"
+  const filled = value != null;
   const offset = filled ? circ * (1 - Math.min(value / 5, 1)) : circ;
 
   return (
     <View style={styles.outer}>
       <View style={{ width: size, height: size }}>
-        <Svg width={size} height={size}>
-          {/* Trail */}
-          <Circle
-            cx={c}
-            cy={c}
-            r={r}
-            stroke="rgba(255,255,255,0.2)"
-            strokeWidth={SW}
-            fill="none"
-          />
-          {/* Arc */}
-          <Circle
-            cx={c}
-            cy={c}
-            r={r}
-            stroke={color}
-            strokeWidth={SW}
-            fill="none"
-            strokeDasharray={`${circ} ${circ}`}
-            strokeDashoffset={offset}
-            strokeLinecap="round"
-            transform={`rotate(-90, ${c}, ${c})`}
-          />
-        </Svg>
+        {filled && (
+          <Svg width={size} height={size}>
+            {/* Trail */}
+            <Circle
+              cx={c}
+              cy={c}
+              r={r}
+              stroke="rgba(255,255,255,0.2)"
+              strokeWidth={SW}
+              fill="none"
+            />
+            {/* Arc */}
+            <Circle
+              cx={c}
+              cy={c}
+              r={r}
+              stroke={color}
+              strokeWidth={SW}
+              fill="none"
+              strokeDasharray={`${circ} ${circ}`}
+              strokeDashoffset={offset}
+              strokeLinecap="round"
+              transform={`rotate(-90, ${c}, ${c})`}
+            />
+          </Svg>
+        )}
         {/* Centered value overlaid on SVG */}
-        <View style={[StyleSheet.absoluteFill, styles.center]}>
+        <View
+          style={[StyleSheet.absoluteFill, styles.center]}
+          accessible={!filled}
+          accessibilityLabel={filled ? undefined : `${label}: no data`}
+        >
           <Text
             style={{
               fontFamily: "Lato_700Bold",
@@ -65,8 +73,8 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.65)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     marginTop: 5,
     textAlign: "center",
   },

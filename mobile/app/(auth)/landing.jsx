@@ -5,6 +5,7 @@ import FloatingPetals from "../../components/FloatingPetals";
 import BrandWordmark from "../../components/BrandWordmark";
 import { openLink } from "../../lib/openLink";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 /**
  * First screen for an unauthenticated launch — the mobile twin of the web
  * LandingPage. Greets first-time visitors instead of dropping them on the
@@ -39,7 +40,7 @@ export default function LandingScreen() {
             onPress={() => router.push("/(auth)/login")}
             activeOpacity={0.85}
           >
-            <Text style={styles.logInText}>Log In</Text>
+            <Text style={styles.logInText}>Log in</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -75,9 +76,17 @@ const styles = StyleSheet.create({
   tagline: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
     marginTop: 10,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    alignSelf: "center",
+    overflow: "hidden",
   },
   buttons: {
     width: 192,
@@ -112,15 +121,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingBottom: 16,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    alignSelf: "center",
+    marginBottom: 16,
   },
   footerLink: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   footerDot: {
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
 });

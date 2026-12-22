@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import {
   View,
   Text,
@@ -6,12 +6,15 @@ import {
   KeyboardAvoidingView,
   Platform,
   TouchableOpacity,
+  Pressable,
   TextInput,
   StyleSheet,
   Animated,
   ActivityIndicator,
+  AccessibilityInfo,
+  BackHandler,
 } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import ScreenBackground from "../components/ScreenBackground";
 import { SOFT_ERROR } from "../components/FormSheet";
@@ -44,6 +47,7 @@ import {
 } from "../theme/checkinCopy";
 import { SUPPORT_TOAST_LINK } from "../theme/supportResources";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../theme/surfaces";
 // dedupe a name list case-insensitively, preserving first-seen order + casing
 function uniqByLower(arr) {
   const seen = new Set();
@@ -165,7 +169,7 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
         value={search}
         onChangeText={setSearch}
         placeholder="Search or add a symptom…" accessibilityLabel="Search or add a symptom"
-        placeholderTextColor="rgba(255,255,255,0.4)"
+        placeholderTextColor="rgba(255,255,255,0.6)"
         autoCapitalize="none"
         returnKeyType="done"
       />
@@ -268,6 +272,13 @@ export default function CheckInScreen() {
   // walking forwards, step 1 is passed over when pain isn't asked
   const nextStep = (n) => (n === 1 && !askPain ? 2 : n);
   const firstStep = askSleep ? 0 : nextStep(1);
+  // walking backwards, the mirror of nextStep: pain is passed over when it
+  // wasn't asked, and we never go earlier than the first step actually shown
+  const prevStep = (n) => {
+    let p = n - 1;
+    if (p === 1 && !askPain) p = 0;
+    return p < firstStep ? firstStep : p;
+  };
 
   // "Same as last time": the launcher hands us the previous check-in's answers
   // and we open straight on the review step. Sleep is deliberately NOT copied.
@@ -327,6 +338,22 @@ export default function CheckInScreen() {
   });
   const toastTimerRef = useRef(null);
   const toastAnimRef = useRef(null);
+  // someone who asked for reduced motion gets no fade: the toast is removed at once
+  const reduceMotionRef = useRef(false);
+
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((v) => {
+      if (mounted) reduceMotionRef.current = !!v;
+    });
+    const sub = AccessibilityInfo.addEventListener?.("reduceMotionChanged", (v) => {
+      reduceMotionRef.current = !!v;
+    });
+    return () => {
+      mounted = false;
+      sub?.remove?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (!consumeDeliberateOpen()) {
@@ -369,6 +396,27 @@ export default function CheckInScreen() {
     };
   }, []);
 
+  // fade the toast out, then remove it (instantly with reduced motion)
+  function hideToast() {
+    if (reduceMotionRef.current) {
+      toastOpacity.setValue(0);
+      setToastMessage("");
+      setToastSupport(false);
+      return;
+    }
+    toastAnimRef.current = Animated.timing(toastOpacity, {
+      toValue: 0,
+      duration: 500,
+      useNativeDriver: true,
+    });
+    toastAnimRef.current.start(({ finished }) => {
+      if (finished) {
+        setToastMessage("");
+        setToastSupport(false);
+      }
+    });
+  }
+
   function showToast(message, withSupport = false) {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     if (toastAnimRef.current) toastAnimRef.current.stop();
@@ -384,37 +432,16 @@ export default function CheckInScreen() {
     if (withSupport) return;
 
     // After 1500ms, fade out over 500ms then clear — matching web timing exactly
-    toastTimerRef.current = setTimeout(() => {
-      toastAnimRef.current = Animated.timing(toastOpacity, {
-        toValue: 0,
-        duration: 500,
-        useNativeDriver: true,
-      });
-      toastAnimRef.current.start(({ finished }) => {
-        if (finished) {
-          setToastMessage("");
-          setToastSupport(false);
-        }
-      });
-    }, 1500);
+    toastTimerRef.current = setTimeout(hideToast, 1500);
   }
 
-  // Dismissing a persistent toast. The step underneath has already advanced —
-  // the toast is only a curtain — so this just draws it back.
+  // Dismissing a toast: the Continue button on a support toast, or a tap on any
+  // other. The step underneath has already advanced — the toast is only a
+  // curtain — so this just draws it back.
   function dismissToast() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     if (toastAnimRef.current) toastAnimRef.current.stop();
-    toastAnimRef.current = Animated.timing(toastOpacity, {
-      toValue: 0,
-      duration: 500,
-      useNativeDriver: true,
-    });
-    toastAnimRef.current.start(({ finished }) => {
-      if (finished) {
-        setToastMessage("");
-        setToastSupport(false);
-      }
-    });
+    hideToast();
   }
 
   // ── Answer helpers ──────────────────────────────────────────────────────────
@@ -425,9 +452,9 @@ export default function CheckInScreen() {
     energy: setEnergyLevel, anxiety: setAnxietyLevel, appetite: setAppetiteLevel,
   };
 
-  // Picking a value. In the normal flow this invalidates the answers that come
-  // after it and advances; when editing from a pre-filled review it updates just
-  // that one answer and returns to the review.
+  // Picking a value sets that one answer, shows its toast and moves on — to the
+  // review when this was an edit from there, otherwise to the next question.
+  // Answers given later in the flow are never touched.
   function chooseMetric(key, level) {
     SETTERS[key](level);
     // the user picked the lowest value for mood or anxiety — offer the door,
@@ -439,13 +466,11 @@ export default function CheckInScreen() {
       setStep(7);
       return;
     }
-    const i = ORDER.indexOf(key);
-    for (const k of ORDER.slice(i + 1)) SETTERS[k](null);
-    setSymptoms([]);
-    setStep(nextStep(i + 1));
+    setStep(nextStep(ORDER.indexOf(key) + 1));
   }
 
   // Skip on the pain step behaves like sleep's: an answer, minus a value.
+  // Nothing else is cleared.
   function skipPainStep() {
     setPainLevel(null);
     if (returnToReview) {
@@ -453,12 +478,11 @@ export default function CheckInScreen() {
       setStep(7);
       return;
     }
-    for (const k of ORDER.slice(2)) SETTERS[k](null);
-    setSymptoms([]);
     setStep(2);
   }
 
   // Skip on the sleep step behaves like any other answer, minus a value.
+  // Nothing else is cleared.
   function skipSleepStep() {
     setSleepLevel(null);
     setSleepSkipped(true);
@@ -467,22 +491,27 @@ export default function CheckInScreen() {
       setStep(7);
       return;
     }
-    for (const k of ORDER.slice(1)) SETTERS[k](null);
-    setSymptoms([]);
     setStep(nextStep(1));
   }
 
-  // Review-row edit: destructive chain-restart in the normal flow, single-answer
-  // edit when the review was pre-filled.
-  function onEditMetric(key) {
-    const i = ORDER.indexOf(key);
-    if (prefilled) {
-      return () => { setReturnToReview(true); setStep(i); };
+  // Skip on energy, anxiety or appetite: the answer is null (not asked), with no
+  // toast. Mood has no skip — it is the one required answer.
+  function skipMetricStep(key) {
+    SETTERS[key](null);
+    if (returnToReview) {
+      setReturnToReview(false);
+      setStep(7);
+      return;
     }
+    setStep(nextStep(ORDER.indexOf(key) + 1));
+  }
+
+  // Review-row edit: open that one question, keep every other answer, and come
+  // back to the review once it's answered or skipped.
+  function onEditMetric(key) {
     return () => {
-      for (const k of ORDER.slice(i)) SETTERS[k](null);
-      setSymptoms([]);
-      setStep(i);
+      setReturnToReview(true);
+      setStep(ORDER.indexOf(key));
     };
   }
 
@@ -551,6 +580,34 @@ export default function CheckInScreen() {
     }
   }
 
+  // Android hardware back steps back one question instead of leaving the screen:
+  // it dismisses an ordinary toast first, then returns to the review from an
+  // edit, then goes to the previous question actually shown. Anywhere else (the
+  // first question, a pre-filled review, the celebration) the default happens.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (toastMessage && !toastSupport) {
+          dismissToast();
+          return true;
+        }
+        if (returnToReview) {
+          setReturnToReview(false);
+          setStep(7);
+          return true;
+        }
+        if (step > firstStep && step < 8 && !prefilled) {
+          setStep(prevStep(step));
+          return true;
+        }
+        return false;
+      });
+      return () => sub.remove();
+      // dismissToast/prevStep read only refs and values already listed
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [toastMessage, toastSupport, returnToReview, step, firstStep, prefilled, askPain]),
+  );
+
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
@@ -558,7 +615,19 @@ export default function CheckInScreen() {
       <ScreenBackground>
         {/* Toast overlay — hides step content while showing */}
         {toastMessage ? (
+          // A tap anywhere dismisses an ordinary toast at once; the automatic
+          // timing is untouched for anyone who does nothing. A toast carrying
+          // the support link ignores taps on the background and waits for Continue.
+          <Pressable
+            style={{ flex: 1 }}
+            onPress={toastSupport ? undefined : dismissToast}
+            disabled={toastSupport}
+            accessible={!toastSupport}
+            accessibilityLiveRegion="polite"
+            accessibilityHint={toastSupport ? undefined : "Tap to continue"}
+          >
           <Animated.View style={[styles.toastView, { opacity: toastOpacity }]}>
+            <View style={styles.toastPanel}>
             <Text style={styles.toastText}>{toastMessage}</Text>
             {toastSupport ? (
               <TouchableOpacity
@@ -584,7 +653,9 @@ export default function CheckInScreen() {
                 <Text style={styles.toastContinueText}>Continue</Text>
               </TouchableOpacity>
             ) : null}
+            </View>
           </Animated.View>
+          </Pressable>
         ) : (
           // The note field sits low on the review step and this screen had no
           // keyboard avoidance at all. Same behaviour choice BottomSheet makes:
@@ -606,6 +677,8 @@ export default function CheckInScreen() {
             <View style={styles.outerWrap}>
               {/* ── Step content ───────────────────────────────────────── */}
               <View style={styles.stepWrap}>
+                {/* one panel per step; the review step is already made of panels */}
+                <View style={[styles.stepInner, step !== 7 && styles.stepPanel]}>
                 {/* Step 0 — Sleep (first check-in of the day only) */}
                 {step === 0 && (
                   <>
@@ -665,6 +738,14 @@ export default function CheckInScreen() {
                       selected={energyLevel}
                       onSelect={(level) => chooseMetric("energy", level)}
                     />
+                    <TouchableOpacity
+                      onPress={() => skipMetricStep("energy")}
+                      style={styles.skipBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel="Skip energy"
+                    >
+                      <Text style={styles.skipLink}>Skip</Text>
+                    </TouchableOpacity>
                   </>
                 )}
 
@@ -680,6 +761,14 @@ export default function CheckInScreen() {
                       selected={anxietyLevel}
                       onSelect={(level) => chooseMetric("anxiety", level)}
                     />
+                    <TouchableOpacity
+                      onPress={() => skipMetricStep("anxiety")}
+                      style={styles.skipBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel="Skip anxiety"
+                    >
+                      <Text style={styles.skipLink}>Skip</Text>
+                    </TouchableOpacity>
                   </>
                 )}
 
@@ -695,6 +784,14 @@ export default function CheckInScreen() {
                       selected={appetiteLevel}
                       onSelect={(level) => chooseMetric("appetite", level)}
                     />
+                    <TouchableOpacity
+                      onPress={() => skipMetricStep("appetite")}
+                      style={styles.skipBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel="Skip appetite"
+                    >
+                      <Text style={styles.skipLink}>Skip</Text>
+                    </TouchableOpacity>
                   </>
                 )}
 
@@ -813,10 +910,9 @@ export default function CheckInScreen() {
                           <Text style={styles.reviewLabel}>Symptoms</Text>
                           <TouchableOpacity accessibilityLabel="Edit symptoms"
                             onPress={() => {
-                              // pre-filled review edits the list; the normal
-                              // flow restarts the symptom step from empty
-                              if (prefilled) setReturnToReview(true);
-                              else setSymptoms([]);
+                              // the chosen symptoms stay; the picker opens
+                              // on them and returns to the review
+                              setReturnToReview(true);
                               setStep(6);
                             }}
                             activeOpacity={0.7}
@@ -866,7 +962,7 @@ export default function CheckInScreen() {
                           returnKeyType="done"
                           autoFocus
                           placeholder="A few words, if you like"
-                          placeholderTextColor="rgba(255,255,255,0.4)"
+                          placeholderTextColor="rgba(255,255,255,0.6)"
                           accessibilityLabel="Anything else about today?"
                         />
                         <View style={styles.noteFooter}>
@@ -964,6 +1060,7 @@ export default function CheckInScreen() {
                     </TouchableOpacity>
                   </View>
                 )}
+                </View>
               </View>
 
               {/* ── Back / Cancel (all steps except 8) ──────────────────── */}
@@ -975,7 +1072,7 @@ export default function CheckInScreen() {
                         if (returnToReview) {
                           setReturnToReview(false);
                           setStep(7);
-                        } else setStep(step - 1);
+                        } else setStep(prevStep(step));
                       }}
                     >
                       <Text style={styles.navLink}>back</Text>
@@ -1011,6 +1108,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 32,
   },
+  toastPanel: {
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 24,
+    padding: 20,
+    alignItems: "center",
+    alignSelf: "stretch",
+  },
   toastText: {
     fontFamily: "Lato_400Regular",
     fontSize: 17,
@@ -1024,13 +1130,13 @@ const styles = StyleSheet.create({
   toastContinueText: {
     fontFamily: "Lato_700Bold",
     fontSize: 15,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   toastSupportText: {
     fontFamily: "Lato_400Regular",
     fontSize: 15,
-    color: "rgba(255,255,255,0.75)",
+    color: TEXT_SECONDARY,
     textDecorationLine: "underline",
     textAlign: "center",
   },
@@ -1046,7 +1152,14 @@ const styles = StyleSheet.create({
   stepWrap: {
     flex: 1,
     justifyContent: "center",
-    gap: 24,
+  },
+  stepInner: { gap: 24 },
+  stepPanel: {
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 24,
+    padding: 20,
   },
 
   // Heading
@@ -1097,8 +1210,8 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
     textAlign: "center",
@@ -1106,7 +1219,7 @@ const styles = StyleSheet.create({
   searchHint: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.55)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   addChip: {
@@ -1166,9 +1279,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 14,
     borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
   },
   reviewSpacer: {
     width: 28,
@@ -1180,8 +1293,8 @@ const styles = StyleSheet.create({
   },
   reviewLabel: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     marginBottom: 3,
     textAlign: "center",
   },
@@ -1196,9 +1309,9 @@ const styles = StyleSheet.create({
   reviewSymptomsBox: {
     padding: 14,
     borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
   },
   reviewSymptomsHeader: {
     flexDirection: "row",
@@ -1229,7 +1342,7 @@ const styles = StyleSheet.create({
   addSymptomsLink: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.55)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   // the collapsed link needs a real target, not just its text box
@@ -1241,9 +1354,9 @@ const styles = StyleSheet.create({
   noteBox: {
     padding: 14,
     borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     gap: 8,
   },
   noteInput: {
@@ -1273,14 +1386,16 @@ const styles = StyleSheet.create({
   noteRemoveText: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.55)",
+    color: TEXT_SECONDARY,
   },
   noteCounter: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
   skipAnchor: { alignSelf: "center" },
+  // the quiet Skip link needs a real target, not just its text box
+  skipBtn: { minHeight: 44, justifyContent: "center", alignSelf: "center", paddingHorizontal: 16 },
   // "This is the start of a flare": the same quiet weight as "+ add a note"
   flareCheckRow: {
     flexDirection: "row",
@@ -1304,26 +1419,32 @@ const styles = StyleSheet.create({
   flareBoxChecked: { backgroundColor: "white", borderColor: "white" },
   flareTick: { color: "#7C6BAE", fontSize: 13, fontWeight: "700", lineHeight: 16 },
   flareCheckLabel: { fontFamily: "Lato_400Regular", fontSize: 14, color: "rgba(255,255,255,0.85)" },
-  flareCheckHelp: { fontFamily: "Lato_400Regular", fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 2 },
+  flareCheckHelp: { fontFamily: "Lato_400Regular", fontSize: 12, color: TEXT_SECONDARY, marginTop: 2 },
   skipLink: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.55)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   copiedNote: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
-    marginBottom: 2,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    overflow: "hidden",
   },
   sleepRowBox: {
     padding: 14,
     borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     gap: 12,
   },
   errorText: {
@@ -1332,6 +1453,13 @@ const styles = StyleSheet.create({
     color: SOFT_ERROR,
     textAlign: "center",
     marginTop: 4,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    overflow: "hidden",
   },
 
   // Celebration
@@ -1357,13 +1485,21 @@ const styles = StyleSheet.create({
   // Nav links
   navLinks: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "center",
+    alignSelf: "center",
     gap: 32,
-    paddingTop: 16,
+    marginTop: 16,
+    paddingHorizontal: 28,
+    minHeight: 44,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 999,
   },
   navLink: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
   },
 });

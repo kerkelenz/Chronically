@@ -223,7 +223,7 @@ export default function TipsOverlay({ screen, tipsSeen, onDone }) {
               {tip.text}
             </p>
             {count && (
-              <p id={countId} className="mt-1.5" style={{ fontSize: 12, color: "rgba(255,255,255,0.6)" }}>
+              <p id={countId} className="mt-1.5" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                 {count}
               </p>
             )}
@@ -234,7 +234,7 @@ export default function TipsOverlay({ screen, tipsSeen, onDone }) {
             type="button"
             onClick={() => finish("skipped")}
             className="px-3 text-sm"
-            style={{ color: "rgba(255,255,255,0.75)", minHeight: 44, minWidth: 44 }}
+            style={{ color: "var(--text-secondary)", minHeight: 44, minWidth: 44 }}
           >
             Skip tips
           </button>}

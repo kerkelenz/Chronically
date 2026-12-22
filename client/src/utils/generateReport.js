@@ -20,6 +20,9 @@ const LAVENDER_FILL = [240, 235, 248];
 const METRIC_KEYS  = ["painLevel", "moodLevel", "energyLevel", "anxietyLevel", "appetiteLevel", "sleepLevel"];
 const METRIC_NAMES = { painLevel: "Pain", moodLevel: "Mood", energyLevel: "Energy", anxietyLevel: "Anxiety", appetiteLevel: "Appetite", sleepLevel: "Sleep" };
 
+// what an average prints when the metric was never answered in the period
+const NO_AVG = "—";
+
 const formatApptDatePdf = (dateStr) => {
   if (!dateStr) return "—";
   const d = new Date(dateStr);
@@ -222,7 +225,8 @@ export function generateReport(checkIns, username, medications = [], medicationL
   // Metric averages
   const avg = (arr, key) => {
     const vals = arr.filter((c) => c[key] != null && c[key] !== 0);
-    if (vals.length === 0) return "-";
+    // nothing answered: an em dash, never 0.0 or NaN
+    if (vals.length === 0) return NO_AVG;
     return (vals.reduce((s, c) => s + c[key], 0) / vals.length).toFixed(1);
   };
   const avgPain     = avg(periodCheckIns, "painLevel");
@@ -236,8 +240,8 @@ export function generateReport(checkIns, username, medications = [], medicationL
   // someone tracking their mind. A metric nobody answered is left out of the
   // report entirely rather than printed as a dash for a clinician to interpret.
   // Declared here because the daily log table below is built from it too.
-  const hasPain  = avgPain !== "-";
-  const hasSleep = avgSleep !== "-";
+  const hasPain  = avgPain !== NO_AVG;
+  const hasSleep = avgSleep !== NO_AVG;
 
   // An omitted metric should read as "never asked", not as a gap in the data a
   // doctor has to guess at. Only worth saying when something was recorded at

@@ -40,7 +40,7 @@ describe("F1 symptom ↔ metric", () => {
     const card = cardById(res, "f1-fog-energy");
     expect(card).toBeTruthy();
     expect(card.effect).toBe(2);
-    expect(card.headline).toBe("Fog costs you energy");
+    expect(card.headline).toBe("Lower energy on Fog days");
     expect(card.body).toContain("2.0 lower");
     expect(card.evidence).toBe("Across 6 days with Fog");
   });
@@ -181,7 +181,7 @@ describe("F4 spoons ↔ next day", () => {
     const card = cardById(res, "f4-energy");
     expect(card).toBeTruthy();
     expect(card.family).toBe("spoons");
-    expect(card.headline).toBe("Overspending spoons echoes into tomorrow");
+    expect(card.headline).toBe("The day after a fuller spoon day");
     expect(card.effect).toBe(2); // day-after energy 4 (within) − 2 (over)
     expect(card.body).toContain("2.0 lower");
     expect(card.evidence).toBe("Across 5 days after going over budget");
@@ -283,29 +283,43 @@ describe("caps", () => {
 
 // ── meta empty-state ──────────────────────────────────────────────────────────
 describe("meta", () => {
-  test("a fresh account is told how many more days until insights", () => {
+  test("a fresh account is told how many days there are so far", () => {
     const checkIns = [];
     for (let i = 0; i < 3; i++) checkIns.push(ci(dayStr(B, i), { pain: 3, mood: 3 }));
     const res = computeInsights({ checkIns });
     expect(res.cards.length).toBe(0);
-    expect(res.meta.message).toBe("Insights unlock as patterns emerge — about 11 more check-in days to go.");
+    expect(res.meta.message).toBe("Patterns take about two weeks of check-ins to show up. 3 days so far.");
   });
 
-  // the countdown reaches 1 on the thirteenth day, so the noun has to agree
-  test("the last day before unlock reads \"1 more check-in day\"", () => {
+  // the count is reported as it stands, not as a countdown
+  test("the last day before unlock reads \"13 days so far\"", () => {
     const checkIns = [];
     for (let i = 0; i < 13; i++) checkIns.push(ci(dayStr(B, i), { pain: 3, mood: 3 }));
     const res = computeInsights({ checkIns });
     expect(res.meta.days).toBe(13);
-    expect(res.meta.message).toBe("Insights unlock as patterns emerge — about 1 more check-in day to go.");
+    expect(res.meta.message).toBe("Patterns take about two weeks of check-ins to show up. 13 days so far.");
   });
 
-  test("two days out stays plural", () => {
+  test("a settled fortnight with nothing to report says so, and does not instruct", () => {
+    const checkIns = [];
+    for (let i = 0; i < 20; i++) checkIns.push(ci(dayStr(B, i), { pain: 3, mood: 3 }));
+    const res = computeInsights({ checkIns });
+    expect(res.cards.length).toBe(0);
+    expect(res.meta.message).toBe("No strong patterns yet — that can be good news. Subtler patterns take more days to show.");
+  });
+
+  test("a single day keeps the noun singular", () => {
+    const res = computeInsights({ checkIns: [ci(dayStr(B, 0), { pain: 3, mood: 3 })] });
+    expect(res.meta.days).toBe(1);
+    expect(res.meta.message).toBe("Patterns take about two weeks of check-ins to show up. 1 day so far.");
+  });
+
+  test("twelve days in reads \"12 days so far\"", () => {
     const checkIns = [];
     for (let i = 0; i < 12; i++) checkIns.push(ci(dayStr(B, i), { pain: 3, mood: 3 }));
     const res = computeInsights({ checkIns });
     expect(res.meta.days).toBe(12);
-    expect(res.meta.message).toBe("Insights unlock as patterns emerge — about 2 more check-in days to go.");
+    expect(res.meta.message).toBe("Patterns take about two weeks of check-ins to show up. 12 days so far.");
   });
 });
 

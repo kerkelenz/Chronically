@@ -16,6 +16,7 @@ import FloatingPetals from "../../components/FloatingPetals";
 import BrandWordmark from "../../components/BrandWordmark";
 import api from "../../lib/api";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
@@ -64,7 +65,7 @@ export default function ForgotPasswordScreen() {
               onPress={() => router.replace("/(auth)/login")}
               activeOpacity={0.85}
             >
-              <Text style={styles.buttonText}>Back to Sign In</Text>
+              <Text style={styles.buttonText}>Back to log in</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -101,7 +102,7 @@ export default function ForgotPasswordScreen() {
               value={email}
               onChangeText={setEmail}
               placeholder="Email" accessibilityLabel="Email"
-              placeholderTextColor="rgba(255,255,255,0.45)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -135,7 +136,7 @@ export default function ForgotPasswordScreen() {
               accessibilityRole="link"
               hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
             >
-              <Text style={styles.link}>Back to Sign In</Text>
+              <Text style={styles.link}>Back to log in</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -163,9 +164,17 @@ const styles = StyleSheet.create({
   tagline: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
     marginTop: 6,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    alignSelf: "center",
+    overflow: "hidden",
   },
   cardTitle: {
     fontFamily: "Lato_700Bold",
@@ -176,13 +185,13 @@ const styles = StyleSheet.create({
   cardSubtitle: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     marginBottom: 14,
   },
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     borderRadius: 20,
     padding: 24,
   },

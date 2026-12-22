@@ -67,11 +67,10 @@ function ResetPasswordPage() {
         <h1 className="text-3xl font-medium text-white" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
           Chronically
         </h1>
-        <p className="text-xs text-white opacity-70">your daily companion for the chronic life.</p>
+        <p className="text-xs text-white/80 surface-panel rounded-full px-3 py-1">your daily companion for the chronic life.</p>
 
         <div
-          className="w-full flex flex-col gap-3 p-5 rounded-2xl"
-          style={{ background: "rgba(255,255,255,0.22)", border: "1px solid rgba(255,255,255,0.4)" }}
+          className="w-full flex flex-col gap-3 p-5 rounded-2xl surface-panel"
         >
           {validating ? (
             <div className="flex items-center gap-3">
@@ -81,7 +80,7 @@ function ResetPasswordPage() {
           ) : !token || tokenError ? (
             <>
               <p className="text-white font-medium text-sm">Link expired</p>
-              <p className="text-white/70 text-xs">
+              <p className="text-white/80 text-xs">
                 {tokenError || "This reset link is missing or malformed."}
               </p>
               <button

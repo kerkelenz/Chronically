@@ -48,7 +48,7 @@ export default function DoctorPicker({
     <div className="flex flex-col gap-2 mt-2">
       {showList && (
         <div className="flex flex-col gap-1.5">
-          <p className="text-[11px] uppercase tracking-[0.08em] text-white/50">
+          <p className="text-xs uppercase tracking-[0.08em] text-white/80">
             Your doctors
           </p>
           {matches.map((doctor) => {
@@ -68,7 +68,7 @@ export default function DoctorPicker({
               >
                 <span className="block text-sm text-white truncate">{doctor.name}</span>
                 {detail ? (
-                  <span className="block text-xs text-white/60 truncate">{detail}</span>
+                  <span className="block text-xs text-white/80 truncate">{detail}</span>
                 ) : null}
               </button>
             );

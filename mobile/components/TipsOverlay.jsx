@@ -10,6 +10,7 @@ import { measureAnchor } from "../lib/tipAnchors";
 import { markTipsSeen } from "../lib/tipsStore";
 import { track } from "../lib/analytics";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 const PAD = 6;
 const GAP = 12;
 const GUTTER = 16;
@@ -220,10 +221,10 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   text: { fontFamily: "Lato_400Regular", fontSize: 15, lineHeight: 21, color: "white" },
-  count: { fontFamily: "Lato_400Regular", fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 6 },
+  count: { fontFamily: "Lato_400Regular", fontSize: 12, color: TEXT_SECONDARY, marginTop: 6 },
   actions: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 4, marginTop: 12 },
   skip: { minHeight: 44, minWidth: 44, justifyContent: "center", paddingHorizontal: 12 },
-  skipText: { fontFamily: "Lato_400Regular", fontSize: 14, color: "rgba(255,255,255,0.75)" },
+  skipText: { fontFamily: "Lato_400Regular", fontSize: 14, color: TEXT_SECONDARY },
   next: {
     minHeight: 44,
     minWidth: 44,

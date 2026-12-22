@@ -10,7 +10,6 @@ import {
   RefreshControl,
   TextInput,
   Platform,
-  Alert,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,12 +20,9 @@ import DoctorPicker from "../../components/DoctorPicker";
 import DoctorsSheet from "../../components/DoctorsSheet";
 import { isAlreadySaved, visitSummaryRange } from "../../theme/doctorHelpers";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
-import * as Sharing from "expo-sharing";
 import ScreenBackground from "../../components/ScreenBackground";
 import api from "../../lib/api";
-import { track } from "../../lib/analytics";
-import { prepareDoctorReport } from "../../lib/exportReport";
-import { loadReportPrefs, prefsToOptions } from "../../lib/reportPrefs";
+import { useDoctorReport } from "../../lib/useDoctorReport";
 import { prefsSummary } from "../../theme/reportOptions";
 import { localToday } from "../../theme/flareHelpers";
 import ReportOptionsSheet from "../../components/ReportOptionsSheet";
@@ -44,6 +40,7 @@ import {
   toDateOnly,
 } from "../../theme/appointments";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 const EMPTY_FORM = {
   doctorName: "", specialty: "", date: "", location: "",
   reason: "", notesBefore: "", notesAfter: "", followUpDate: "", status: "upcoming",
@@ -61,8 +58,9 @@ export default function AppointmentsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState(null);
+  const {
+    exporting, exportError, customizeOpen, openCustomize, closeCustomize, customizeKey, reportPrefs, exportWith,
+  } = useDoctorReport({ username: user?.username });
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(null);
   const [popoverAppointment, setPopoverAppointment] = useState(null);
@@ -83,10 +81,6 @@ export default function AppointmentsScreen() {
   const [saving, setSaving] = useState(false);
   const [cancelConfirmId, setCancelConfirmId] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
-  // the remembered report choice, and the Customize sheet (remounted per open)
-  const [reportPrefs, setReportPrefs] = useState(null);
-  const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [customizeKey, setCustomizeKey] = useState(0);
   // which card's "Summary for this visit" is being prepared, so only it says so
   const [summaryApptId, setSummaryApptId] = useState(null);
 
@@ -117,8 +111,6 @@ export default function AppointmentsScreen() {
     useCallback(() => {
       let active = true;
       if (isFirstLoadRef.current) setLoading(true);
-
-      loadReportPrefs().then((p) => { if (active) setReportPrefs(p); });
 
       (async () => {
         try {
@@ -153,53 +145,11 @@ export default function AppointmentsScreen() {
 
   // ── Export report ─────────────────────────────────────────────────────────
 
-  // No options means the remembered choice: one tap exports what the card says
-  const handleExport = async (options, fileName) => {
-    setExporting(true);
-    setExportError(null);
-    try {
-      const opts = options ?? prefsToOptions(await loadReportPrefs(), localToday());
-      // fetch → compute → build → print, in lib/exportReport.js
-      const { shareUri } = await prepareDoctorReport({ username: user?.username, options: opts, fileName });
-
-      // The PDF now exists — generation is done. Stop the spinner and count the
-      // export here, BEFORE presenting the sheet: on iOS `shareAsync` never
-      // resolves when the sheet is dismissed without picking an activity, so
-      // anything awaited after it can hang forever. The spinner means
-      // "generating", not "sharing", so it must not depend on the sheet.
-      setExporting(false);
-      track("report_exported");
-
-      if (await Sharing.isAvailableAsync()) {
-        try {
-          await Sharing.shareAsync(shareUri, {
-            mimeType: "application/pdf",
-            dialogTitle: "Doctor report",
-            UTI: "com.adobe.pdf",
-          });
-        } catch (shareErr) {
-          // a genuine share failure (not a user cancel) — surface it quietly
-          console.error("Share failed:", shareErr);
-          setExportError("Could not open the share sheet. Please try again.");
-        }
-      } else {
-        Alert.alert("Report ready", "Sharing isn't available on this device.");
-      }
-    } catch (err) {
-      console.error("Export failed:", err);
-      setExportError("Could not generate report. Please try again.");
-    } finally {
-      // harmless backstop — already cleared after generation on the happy path
-      setExporting(false);
-      setSummaryApptId(null);
-    }
-  };
-
   // A report covering exactly the stretch since this doctor last saw them
   const exportVisitSummary = (appt) => {
     const { from, to, heading } = visitSummaryRange(appt, appointments, localToday());
     setSummaryApptId(appt.id);
-    handleExport({ from, to, heading }, `Chronically-Visit-Summary-${to}`);
+    exportWith({ from, to, heading }, `Chronically-Visit-Summary-${to}`).finally(() => setSummaryApptId(null));
   };
 
   const summaryButton = (appt) => (
@@ -591,7 +541,9 @@ export default function AppointmentsScreen() {
     return (
       <ScreenBackground edges={["top", "left", "right"]}>
         <View style={styles.loadingCenter}>
-          <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
+          <View style={styles.loadingPanel}>
+            <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
+          </View>
         </View>
       </ScreenBackground>
     );
@@ -730,7 +682,7 @@ export default function AppointmentsScreen() {
           <View style={styles.reportActions}>
           <TouchableOpacity
             style={[styles.reportBtn, exporting && styles.reportBtnDisabled]}
-            onPress={() => handleExport()}
+            onPress={() => exportWith()}
             disabled={exporting}
             activeOpacity={0.8}
             accessibilityRole="button"
@@ -750,7 +702,7 @@ export default function AppointmentsScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.customizeBtn}
-            onPress={() => { setCustomizeKey((k) => k + 1); setCustomizeOpen(true); }}
+            onPress={openCustomize}
             disabled={exporting}
             activeOpacity={0.7}
             accessibilityRole="button"
@@ -932,7 +884,7 @@ export default function AppointmentsScreen() {
                       {appt.id === soonestUpcomingId && (
                         <TouchableOpacity
                           style={styles.reportShortcut}
-                          onPress={() => handleExport()}
+                          onPress={() => exportWith()}
                           disabled={exporting}
                           activeOpacity={0.8}
                           accessibilityRole="button"
@@ -1201,7 +1153,7 @@ export default function AppointmentsScreen() {
                 value={form.doctorName}
                 onChangeText={(v) => setForm((f) => ({ ...f, doctorName: v }))}
                 placeholder="Dr. Smith" accessibilityLabel="Doctor name, required"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 autoCapitalize="words"
                 returnKeyType="next"
               />
@@ -1226,7 +1178,7 @@ export default function AppointmentsScreen() {
                 value={form.specialty}
                 onChangeText={(v) => setForm((f) => ({ ...f, specialty: v }))}
                 placeholder="Neurology" accessibilityLabel="Specialty"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 autoCapitalize="words"
                 returnKeyType="next"
               />
@@ -1274,7 +1226,7 @@ export default function AppointmentsScreen() {
                 value={form.location}
                 onChangeText={(v) => setForm((f) => ({ ...f, location: v }))}
                 placeholder="Hospital or clinic name" accessibilityLabel="Location"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 autoCapitalize="words"
                 returnKeyType="next"
               />
@@ -1286,7 +1238,7 @@ export default function AppointmentsScreen() {
                 value={form.reason}
                 onChangeText={(v) => setForm((f) => ({ ...f, reason: v }))}
                 placeholder="Annual checkup, follow-up, etc." accessibilityLabel="Reason for visit"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 autoCapitalize="sentences"
                 returnKeyType="next"
               />
@@ -1298,7 +1250,7 @@ export default function AppointmentsScreen() {
                 value={form.notesBefore}
                 onChangeText={(v) => setForm((f) => ({ ...f, notesBefore: v }))}
                 placeholder="Questions to ask, things to mention..." accessibilityLabel="Notes before"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor="rgba(255,255,255,0.6)"
                 multiline
                 numberOfLines={2}
                 autoCapitalize="sentences"
@@ -1339,7 +1291,7 @@ export default function AppointmentsScreen() {
                     value={form.notesAfter}
                     onChangeText={(v) => setForm((f) => ({ ...f, notesAfter: v }))}
                     placeholder="What was discussed, next steps..." accessibilityLabel="Notes after"
-                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    placeholderTextColor="rgba(255,255,255,0.6)"
                     multiline
                     numberOfLines={2}
                     autoCapitalize="sentences"
@@ -1406,7 +1358,7 @@ export default function AppointmentsScreen() {
           value={prepText}
           onChangeText={setPrepText}
           placeholder="Questions to ask, symptoms to mention, refills to request…" accessibilityLabel="Notes for this visit"
-          placeholderTextColor="rgba(255,255,255,0.3)"
+          placeholderTextColor="rgba(255,255,255,0.6)"
           multiline
           numberOfLines={4}
           autoCapitalize="sentences"
@@ -1436,7 +1388,7 @@ export default function AppointmentsScreen() {
           value={outcomeText}
           onChangeText={setOutcomeText}
           placeholder="What was said, decisions, next steps…" accessibilityLabel="Visit notes"
-          placeholderTextColor="rgba(255,255,255,0.3)"
+          placeholderTextColor="rgba(255,255,255,0.6)"
           multiline
           numberOfLines={4}
           autoCapitalize="sentences"
@@ -1488,11 +1440,10 @@ export default function AppointmentsScreen() {
         key={customizeKey}
         visible={customizeOpen}
         prefs={reportPrefs}
-        onClose={() => setCustomizeOpen(false)}
+        onClose={closeCustomize}
         onExport={(options) => {
-          setCustomizeOpen(false);
-          loadReportPrefs().then(setReportPrefs);
-          handleExport(options);
+          closeCustomize();
+          exportWith(options);
         }}
       />
 
@@ -1522,6 +1473,15 @@ export default function AppointmentsScreen() {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  loadingPanel: {
+    alignItems: "center",
+    gap: 12,
+    padding: 24,
+    borderRadius: 20,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+  },
   loadingCenter: {
     flex: 1,
     alignItems: "center",
@@ -1555,7 +1515,7 @@ const styles = StyleSheet.create({
   myDoctorsText: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   headerTitle: {
     fontFamily: "PlayfairDisplay_500Medium",
@@ -1611,10 +1571,10 @@ const styles = StyleSheet.create({
 
   // Card base
   card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     padding: 14,
   },
 
@@ -1648,8 +1608,8 @@ const styles = StyleSheet.create({
   },
   dayHeaderText: {
     fontFamily: "Lato_400Regular",
-    fontSize: 10,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
   dayGrid: {
     flexDirection: "row",
@@ -1688,10 +1648,10 @@ const styles = StyleSheet.create({
 
   // Popover
   popoverCard: {
-    backgroundColor: "rgba(255,255,255,0.2)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.4)",
+    borderColor: PANEL_BORDER,
     padding: 14,
     gap: 4,
   },
@@ -1714,13 +1674,13 @@ const styles = StyleSheet.create({
   popoverSpecialty: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   popoverClose: { padding: 4 },
   popoverDate: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   popoverRow: {
     flexDirection: "row",
@@ -1731,7 +1691,7 @@ const styles = StyleSheet.create({
   popoverDetail: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     flexShrink: 1,
   },
   popoverFooter: {
@@ -1748,8 +1708,8 @@ const styles = StyleSheet.create({
   },
   notesLabel: {
     fontFamily: "Lato_700Bold",
-    fontSize: 9,
-    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
   },
@@ -1763,20 +1723,26 @@ const styles = StyleSheet.create({
   pillUpcoming:  { backgroundColor: "rgba(124,107,174,0.4)" },
   statusPillText: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
+    fontSize: 12,
     color: "white",
   },
   extraText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
   },
 
   // Empty state
   emptyState: {
     alignItems: "center",
-    paddingVertical: 40,
     gap: 10,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    overflow: "hidden",
   },
   emptyIconCircle: {
     width: 56,
@@ -1795,7 +1761,7 @@ const styles = StyleSheet.create({
   emptySubtitle: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
     paddingHorizontal: 16,
   },
@@ -1818,18 +1784,26 @@ const styles = StyleSheet.create({
   section: { gap: 8 },
   sectionLabel: {
     fontFamily: "Lato_700Bold",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.7)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 1,
     textTransform: "uppercase",
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    alignSelf: "flex-start",
+    overflow: "hidden",
   },
 
   // Appointment cards
   apptCard: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     padding: 14,
     gap: 8,
   },
@@ -1880,7 +1854,7 @@ const styles = StyleSheet.create({
   apptTimeText: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   apptDoctor: {
     fontFamily: "Lato_700Bold",
@@ -1890,7 +1864,7 @@ const styles = StyleSheet.create({
   apptMeta: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     flexShrink: 1,
   },
   apptDateFaded: {
@@ -1906,7 +1880,7 @@ const styles = StyleSheet.create({
   apptMetaFaded: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     flexShrink: 1,
   },
   pastPillRow: {
@@ -1921,7 +1895,7 @@ const styles = StyleSheet.create({
   },
   completedPillText: {
     fontFamily: "Lato_700Bold",
-    fontSize: 10,
+    fontSize: 12,
     color: "#E9F7EE",
   },
   cancelledPill: {
@@ -1932,17 +1906,23 @@ const styles = StyleSheet.create({
   },
   cancelledPillText: {
     fontFamily: "Lato_700Bold",
-    fontSize: 10,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
   noUpcoming: {
     alignItems: "center",
-    paddingVertical: 12,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+    borderRadius: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    overflow: "hidden",
   },
   noUpcomingText: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
   },
   noUpcomingAddBtn: {
     marginTop: 12,
@@ -2003,7 +1983,7 @@ const styles = StyleSheet.create({
   reportShortcutText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     textDecorationLine: "underline",
   },
 
@@ -2019,7 +1999,7 @@ const styles = StyleSheet.create({
   happenText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.75)",
+    color: TEXT_SECONDARY,
   },
   happenBtns: {
     flexDirection: "row",
@@ -2047,7 +2027,7 @@ const styles = StyleSheet.create({
   happenNoText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.65)",
+    color: TEXT_SECONDARY,
   },
 
   // Completed: add-notes link + follow-up
@@ -2061,7 +2041,7 @@ const styles = StyleSheet.create({
   addNotesLinkText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     textDecorationLine: "underline",
   },
   followUpRow: {
@@ -2084,7 +2064,7 @@ const styles = StyleSheet.create({
   followUpText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     flexShrink: 1,
   },
   scheduleBtn: {
@@ -2216,7 +2196,7 @@ const styles = StyleSheet.create({
   segmentedBtnText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   segmentedBtnTextActive: {
     fontFamily: "Lato_700Bold",
@@ -2224,10 +2204,10 @@ const styles = StyleSheet.create({
   },
   // Doctor report card
   reportCard: {
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: PANEL_BG,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: PANEL_BORDER,
     padding: 16,
     gap: 8,
   },
@@ -2239,7 +2219,7 @@ const styles = StyleSheet.create({
   reportCardDesc: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     lineHeight: 18,
   },
   reportBtn: {
@@ -2257,7 +2237,7 @@ const styles = StyleSheet.create({
   outcomeMarksDone: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.65)",
+    color: TEXT_SECONDARY,
     marginTop: -8,
   },
   reportActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 4 },
@@ -2265,7 +2245,7 @@ const styles = StyleSheet.create({
   customizeText: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   reportBtnText: {
     fontFamily: "Lato_700Bold",
@@ -2275,7 +2255,7 @@ const styles = StyleSheet.create({
   reportBtnCaption: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     lineHeight: 16,
   },
   reportErrorText: {

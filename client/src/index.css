@@ -1,5 +1,25 @@
 @import "tailwindcss";
 
+/* Panel surface and text floor. See CLAUDE.md, Brand. Anything that holds text
+   and sits directly on the page gradient is a panel; dialogs and sheets keep
+   their own, darker 0.98 surface. */
+:root {
+  --surface-panel: rgba(52, 38, 86, 0.6);
+  --surface-panel-border: rgba(255, 255, 255, 0.18);
+  --text-secondary: rgba(255, 255, 255, 0.8);
+}
+.surface-panel {
+  background: var(--surface-panel);
+  border: 1px solid var(--surface-panel-border);
+}
+
+/* One visible focus ring for every keyboard-focusable thing; inputs that set
+   outline-none are covered by this too (it targets :focus-visible only). */
+:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
 @keyframes ripple {
   0% {
     transform: scale(0);
@@ -151,6 +171,9 @@ body {
 
 /* Reduced motion: fade only, never translate or scale. */
 @media (prefers-reduced-motion: reduce) {
+  .petal {
+    animation: none;
+  }
   .form-modal-card,
   .form-modal-card[data-open="true"],
   .confirm-card,

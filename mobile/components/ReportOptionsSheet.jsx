@@ -13,6 +13,7 @@ import {
 } from "../theme/reportOptions";
 import { saveReportPrefs } from "../lib/reportPrefs";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 const PRIMARY = "#7C6BAE";
 
 // the two choices beyond the presets; their dates are never remembered
@@ -273,7 +274,7 @@ const styles = StyleSheet.create({
 
   dates: { paddingLeft: 30, paddingBottom: 6, gap: 8 },
   dateField: {},
-  dateLabel: { fontFamily: "Lato_400Regular", fontSize: 12, color: "rgba(255,255,255,0.6)", marginBottom: 4 },
+  dateLabel: { fontFamily: "Lato_400Regular", fontSize: 12, color: TEXT_SECONDARY, marginBottom: 4 },
   dateBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -291,7 +292,7 @@ const styles = StyleSheet.create({
   pickerDone: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12 },
   pickerDoneText: { fontFamily: "Lato_700Bold", fontSize: 15, color: "white" },
 
-  caption: { fontFamily: "Lato_400Regular", fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 4 },
+  caption: { fontFamily: "Lato_400Regular", fontSize: 12, color: TEXT_SECONDARY, marginTop: 4 },
   reset: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
-  resetText: { fontFamily: "Lato_400Regular", fontSize: 14, color: "rgba(255,255,255,0.7)" },
+  resetText: { fontFamily: "Lato_400Regular", fontSize: 14, color: TEXT_SECONDARY },
 });

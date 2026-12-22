@@ -63,6 +63,7 @@ that has run anywhere but your machine — write a new one.
   - `mobile/theme/reportOptions.js` ↔ `client/src/utils/reportOptions.js`
   - `mobile/theme/trendHelpers.js` ↔ `client/src/utils/trendHelpers.js`
   - `mobile/theme/tips.js` ↔ `client/src/utils/tips.js`
+  - `mobile/theme/checkinCopy.js` ↔ `client/src/utils/checkinCopy.js`
 - **Missed medication doses are computed at read time, never written as rows.**
   A `MedicationLog` row only ever means "taken" or "skipped".
 - **All six metrics use a 5 = best scale**, pain and anxiety included. Never
@@ -106,6 +107,11 @@ If one screen needs an exception, that's a signal the kit is wrong.
 - Primary action: white pill, `#7C6BAE` bold text
 - **Never red.** Destructive actions use plum `#5A3A60` on a white pill
 - Respect reduce-motion (confetti, floating petals already do)
+- Panels on the gradient are `rgba(52,38,86,0.60)` with a white/18 border
+  (`.surface-panel` on web, `PANEL_BG` in `mobile/theme/surfaces.js`). Text that
+  carries information is white at 80% or more and at least 12px. Below a
+  screen's header, text sits on a panel, never bare on the gradient. Dialogs and
+  sheets stay `rgba(52,38,86,0.98)`.
 
 ## Tone
 

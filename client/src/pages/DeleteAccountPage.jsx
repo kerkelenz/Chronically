@@ -24,7 +24,7 @@ export default function DeleteAccountPage() {
 
   return (
     <div style={{ minHeight: "100vh", background: "linear-gradient(160deg,#7C6BAE,#9B8EC4 55%,#C4A8C0)", padding: "40px 16px" }}>
-      <div style={{ maxWidth: 640, margin: "0 auto", background: "rgba(255,255,255,0.16)", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 20, padding: 32, backdropFilter: "blur(10px)" }}>
+      <div className="surface-panel" style={{ maxWidth: 640, margin: "0 auto", borderRadius: 20, padding: 32, backdropFilter: "blur(10px)" }}>
         <h1 style={{ fontFamily: "Playfair Display, Georgia, serif", color: "white", fontSize: 30, marginBottom: 16 }}>
           Delete your account
         </h1>
@@ -46,12 +46,12 @@ export default function DeleteAccountPage() {
           Request deletion here
         </h2>
         <p style={{ color: "rgba(255,255,255,0.9)", lineHeight: 1.6, marginBottom: 16 }}>
-          If you no longer have the app or can't sign in, enter the email address on your account and we'll delete your
+          If you no longer have the app or can't log in, enter the email address on your account and we'll delete your
           account and all associated data within 30 days, then confirm by email.
         </p>
 
         {sent ? (
-          <div style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 14, padding: 20 }}>
+          <div className="surface-panel" style={{ borderRadius: 14, padding: 20 }}>
             <p style={{ color: "white", lineHeight: 1.6 }}>
               Request received. We'll delete the account associated with <strong>{email}</strong> and confirm by email.
               If you don't hear back within 30 days, contact privacy@mychronically.app.
@@ -85,7 +85,7 @@ export default function DeleteAccountPage() {
           </div>
         )}
 
-        <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 13, marginTop: 20 }}>
+        <p style={{ color: "var(--text-secondary)", fontSize: 13, marginTop: 20 }}>
           Questions? Email privacy@mychronically.app.
         </p>
       </div>

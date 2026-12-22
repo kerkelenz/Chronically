@@ -2,6 +2,7 @@ import { Modal, View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } fr
 import { PLUM } from "./FormSheet";
 import { useRegisterOverlay } from "../lib/overlayStack";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 /**
  * Centered, frosted confirmation for destructive actions. Interrupts (never
  * sheets), fades in, and cancels on scrim tap / Android back. Its footer
@@ -82,7 +83,7 @@ const styles = StyleSheet.create({
   message: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     lineHeight: 20,
   },
   error: {
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
   cancelText: {
     fontFamily: "Lato_400Regular",
     fontSize: 15,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
   confirmBtn: {
     backgroundColor: "white",

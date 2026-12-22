@@ -2,7 +2,8 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import TrendsScreen from "../app/(tabs)/trends";
 
 // ── a fake API that answers per window ──────────────────────────────────────
-const mockApi = { calls: [] };
+const mockApi = { calls: [], insights: null };
+const NO_INSIGHTS = { cards: [], meta: { message: "Nothing yet", sleepHint: false } };
 
 const mockSummary = (startDate, endDate) => {
   const row = (cur, prev, cd, pd) => ({ current: { mean: cur, days: cd }, previous: { mean: prev, days: pd }, comparable: cd >= 5 && pd >= 5 });
@@ -41,12 +42,16 @@ jest.mock("../lib/api", () => ({
           { id: 2, doctorName: "Dr. Reyes", status: "cancelled", date: "2026-10-06T17:00:00Z" },
         ] } };
       }
-      if (url === "/api/insights") return { data: { cards: [], meta: { message: "Keep going", sleepHint: false } } };
+      if (url === "/api/insights") return { data: mockApi.insights || NO_INSIGHTS };
       return { data: {} };
     }),
   },
 }));
 jest.mock("../lib/analytics", () => ({ track: jest.fn() }));
+jest.mock("../context/AuthContext", () => ({ useAuth: () => ({ user: { id: 1, username: "Megan" } }) }));
+const mockExport = jest.fn(async () => ({ shareUri: "file:///report.pdf" }));
+jest.mock("../lib/exportReport", () => ({ prepareDoctorReport: (...a) => mockExport(...a) }));
+jest.mock("expo-sharing", () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn(async () => {}) }));
 
 const NOW = new Date("2026-10-09T12:00:00"); // local, in the pinned zone (America/Los_Angeles)
 const ranged = (path) => mockApi.calls.filter((u) => u.includes(path) && u.includes("startDate="));
@@ -61,6 +66,7 @@ beforeEach(() => {
   });
   jest.setSystemTime(NOW);
   mockApi.calls = [];
+  mockApi.insights = null;
 });
 afterEach(() => jest.useRealTimers());
 
@@ -149,5 +155,43 @@ describe("Your flares", () => {
     expect(await screen.findByText("When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.")).toBeTruthy();
     fireEvent.press(screen.getByRole("button", { name: "Add a past flare" }));
     expect(await screen.findByText("Add a past flare")).toBeTruthy();
+  });
+});
+
+describe("insights", () => {
+  const NOTE = "Patterns from your own check-ins, not medical advice.";
+
+  test("a card is followed by one line saying where the patterns come from", async () => {
+    mockApi.insights = { cards: [{ id: "f1-fatigue-energy", headline: "Lower energy on Fatigue days", body: "Energy averaged 2.1 on Fatigue days vs 3.4 on other days.", evidence: "Based on 8 and 22 days" }], meta: { message: null, sleepHint: false } };
+    await open();
+    expect(await screen.findByText("Lower energy on Fatigue days")).toBeTruthy();
+    expect(screen.getAllByText(NOTE)).toHaveLength(1);
+  });
+
+  test("with no cards there is nothing to caveat", async () => {
+    await open();
+    expect(await screen.findByText("Nothing yet")).toBeTruthy();
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+});
+
+describe("doctor report", () => {
+  it("is a button beside Your flares, found by its label", async () => {
+    await open();
+    expect(screen.getByLabelText("Your flares")).toBeTruthy();
+    const link = screen.getByRole("button", { name: "Doctor report" });
+    expect(link.props.accessibilityLabel).toBe("Doctor report");
+    expect(link.props.style.minHeight ?? link.props.style[0]?.minHeight).toBe(44);
+  });
+
+  it("opens the options sheet; exporting from it counts the export once", async () => {
+    const { track } = require("../lib/analytics");
+    track.mockClear();
+    await open();
+    fireEvent.press(screen.getByRole("button", { name: "Doctor report" }));
+    fireEvent.press(await screen.findByText("Export"));
+    await waitFor(() => expect(mockExport).toHaveBeenCalledTimes(1));
+    expect(mockExport.mock.calls[0][0]).toMatchObject({ username: "Megan" });
+    await waitFor(() => expect(track.mock.calls.filter(([n]) => n === "report_exported")).toHaveLength(1));
   });
 });

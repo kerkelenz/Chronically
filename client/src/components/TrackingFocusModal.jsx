@@ -62,7 +62,7 @@ export default function TrackingFocusModal({ open, current, token, onClose, onSa
               </p>
               <p
                 style={{
-                  color: active ? "rgba(124,107,174,0.8)" : "rgba(255,255,255,0.7)",
+                  color: active ? "rgba(124,107,174,0.8)" : "var(--text-secondary)",
                   fontSize: 13, lineHeight: 1.45, marginTop: 3,
                 }}
               >

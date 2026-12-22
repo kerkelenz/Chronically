@@ -53,8 +53,7 @@ function VerifyEmailPage() {
         </h1>
 
         <div
-          className="w-full flex flex-col gap-3 p-5 rounded-2xl"
-          style={{ background: "rgba(255,255,255,0.22)", border: "1px solid rgba(255,255,255,0.4)" }}
+          className="w-full flex flex-col gap-3 p-5 rounded-2xl surface-panel"
         >
           {status === "verifying" && (
             <div className="flex items-center gap-3">

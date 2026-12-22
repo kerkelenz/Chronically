@@ -195,10 +195,8 @@ function CabinetCard({ med, weekDates, weekLogs, today, onEdit, onSetActive, onD
   const rated = helpedLine(med.helped);
   return (
     <div
-      className="p-4 rounded-2xl flex flex-col gap-3"
+      className="p-4 rounded-2xl flex flex-col gap-3 surface-panel"
       style={{
-        background: "rgba(255,255,255,0.15)",
-        border: "1px solid rgba(255,255,255,0.3)",
         opacity: paused ? 0.7 : 1,
       }}
     >
@@ -207,29 +205,29 @@ function CabinetCard({ med, weekDates, weekLogs, today, onEdit, onSetActive, onD
           <MedicationTypeIcon
             type={med.type}
             size={18}
-            style={{ marginTop: "2px", color: "rgba(255,255,255,0.75)" }}
+            style={{ marginTop: "2px", color: "var(--text-secondary)" }}
           />
           <div className="flex-1 min-w-0">
             <p className="font-medium text-sm" style={{ color: "white" }}>
               {med.name}
               {med.dosage && (
-                <span className="font-normal ml-1" style={{ color: "rgba(255,255,255,0.6)" }}>
+                <span className="font-normal ml-1" style={{ color: "var(--text-secondary)" }}>
                   {med.dosage}
                 </span>
               )}
             </p>
-            <p className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.7)" }}>
+            <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
               {describeSchedule(med)}
             </p>
             {!paused && nextDoseLabel(med, today) && (
-              <p className="text-[10px] mt-0.5" style={{ color: "rgba(255,255,255,0.5)" }}>
+              <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
                 {nextDoseLabel(med, today)}
               </p>
             )}
             {supply && (
               <p
-                className="text-[10px] mt-0.5 flex items-center gap-2 flex-wrap"
-                style={{ color: "rgba(255,255,255,0.5)" }}
+                className="text-xs mt-0.5 flex items-center gap-2 flex-wrap"
+                style={{ color: "var(--text-secondary)" }}
               >
                 <span>{supply}</span>
                 <button
@@ -237,7 +235,7 @@ function CabinetCard({ med, weekDates, weekLogs, today, onEdit, onSetActive, onD
                   onClick={() => onRefill?.(med)}
                   aria-label={`Refilled ${med.name}`}
                   className="underline hover:text-white/80 transition-colors"
-                  style={{ minHeight: 44, color: "rgba(255,255,255,0.7)" }}
+                  style={{ minHeight: 44, color: "var(--text-secondary)" }}
                 >
                   Refilled
                 </button>
@@ -247,20 +245,20 @@ function CabinetCard({ med, weekDates, weekLogs, today, onEdit, onSetActive, onD
               type="button"
               onClick={() => onHistory?.(med)}
               aria-label={`History for ${med.name}`}
-              className="text-[10px] underline self-start hover:text-white/80 transition-colors"
-              style={{ minHeight: 44, color: "rgba(255,255,255,0.5)" }}
+              className="text-xs underline self-start hover:text-white/80 transition-colors"
+              style={{ minHeight: 44, color: "var(--text-secondary)" }}
             >
               History
             </button>
             {rated && (
-              <p className="text-[10px] mt-0.5" style={{ color: "rgba(255,255,255,0.5)" }}>
+              <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
                 {rated}
               </p>
             )}
             {med.notes && med.notes.trim() !== "" && (
               <p
                 className="text-[13px] mt-1.5 whitespace-pre-line"
-                style={{ color: "rgba(255,255,255,0.65)" }}
+                style={{ color: "var(--text-secondary)" }}
               >
                 {med.notes}
               </p>
@@ -377,7 +375,7 @@ function MedModal({ form, setForm, onSave, onClose, saving }) {
               <button
                 key={value}
                 onClick={() => setForm({ ...form, type: value })}
-                className="grow basis-[18%] py-2 rounded-xl text-[10px] font-medium leading-tight transition-all duration-200 flex flex-col items-center gap-0.5"
+                className="grow basis-[18%] py-2 rounded-xl text-xs font-medium leading-tight transition-all duration-200 flex flex-col items-center gap-0.5"
                 style={{
                   background: form.type === value ? "#7C6BAE" : "rgba(255,255,255,0.15)",
                   color: "white",
@@ -433,7 +431,7 @@ function MedModal({ form, setForm, onSave, onClose, saving }) {
                 <button
                   key={d}
                   onClick={() => toggleDay(d)}
-                  className="flex-1 py-1.5 rounded-lg text-[10px] transition-all duration-200"
+                  className="flex-1 py-1.5 rounded-lg text-xs transition-all duration-200"
                   style={{
                     background: form.daysOfWeek.includes(d) ? "#7C6BAE" : "rgba(255,255,255,0.15)",
                     color: "white",
@@ -445,7 +443,7 @@ function MedModal({ form, setForm, onSave, onClose, saving }) {
               ))}
             </div>
             {needsDays && (
-              <p className="text-[10px] mt-1" style={{ color: "rgba(255,255,255,0.6)" }}>
+              <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
                 Pick at least one day.
               </p>
             )}
@@ -468,7 +466,7 @@ function MedModal({ form, setForm, onSave, onClose, saving }) {
               className="w-full px-3 py-2 rounded-lg text-sm outline-none"
               style={inputStyle}
             />
-            <p className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.6)" }}>
+            <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
               We'll remind you this long after you log the patch on.
             </p>
           </div>
@@ -553,7 +551,7 @@ function MedModal({ form, setForm, onSave, onClose, saving }) {
                   className="py-2 rounded-lg text-xs transition-all duration-200 hover:opacity-80"
                   style={{
                     border: "1px dashed rgba(255,255,255,0.3)",
-                    color: "rgba(255,255,255,0.75)",
+                    color: "var(--text-secondary)",
                   }}
                 >
                   + Add time
@@ -582,7 +580,7 @@ function MedModal({ form, setForm, onSave, onClose, saving }) {
           <button
             type="button"
             onClick={() => setSupplyOpen(true)}
-            className="text-xs text-white/55 hover:text-white/80 transition-colors text-left"
+            className="text-xs text-white/80 hover:text-white/80 transition-colors text-left"
             style={{ minHeight: 44 }}
           >
             + Track supply (optional)
@@ -601,7 +599,7 @@ function MedModal({ form, setForm, onSave, onClose, saving }) {
                 style={inputStyle}
                 placeholder="e.g. 60"
               />
-              <p className="text-[11px] mt-1 text-white/50">
+              <p className="text-xs mt-1 text-white/80">
                 Pills, patches, pens — whatever you count by.
               </p>
             </div>
@@ -619,7 +617,7 @@ function MedModal({ form, setForm, onSave, onClose, saving }) {
               />
             </div>
             {isPrnForm ? (
-              <p className="text-[11px] text-white/50">
+              <p className="text-xs text-white/80">
                 As-needed medications show a count, without an estimate.
               </p>
             ) : (
@@ -1008,7 +1006,7 @@ function MedicationsPage() {
     const isEditingReason = reasonEditKey === doseKey;
 
     let statusLine;
-    let statusColor = "rgba(255,255,255,0.6)";
+    let statusColor = "var(--text-secondary)";
     if (log?.status === "taken") {
       statusLine = `Taken at ${formatTakenAt(log.takenAt)}`;
       statusColor = "#D6F2DF";
@@ -1032,16 +1030,16 @@ function MedicationsPage() {
               <p className="text-sm font-medium leading-tight" style={{ color: "white" }}>
                 {med.name}
                 {med.dosage && (
-                  <span className="font-normal ml-1" style={{ color: "rgba(255,255,255,0.6)" }}>
+                  <span className="font-normal ml-1" style={{ color: "var(--text-secondary)" }}>
                     {med.dosage}
                   </span>
                 )}
               </p>
-              <p className="text-[10px] mt-0.5" style={{ color: statusColor }}>
+              <p className="text-xs mt-0.5" style={{ color: statusColor }}>
                 {statusLine}
               </p>
               {actionError === doseKey && (
-                <p className="text-[10px] mt-0.5" style={{ color: SOFT_ERROR }}>
+                <p className="text-xs mt-0.5" style={{ color: SOFT_ERROR }}>
                   Couldn't save, try again
                 </p>
               )}
@@ -1056,11 +1054,11 @@ function MedicationsPage() {
                 <button
                   onClick={() => setReasonEditKey(isEditingReason ? null : doseKey)}
                   aria-label="Skipped — click to add a reason"
-                  className="px-2.5 py-1 rounded-full text-[10px] transition-all duration-200 hover:opacity-80"
+                  className="px-2.5 py-1 rounded-full text-xs transition-all duration-200 hover:opacity-80"
                   style={{
                     background: "rgba(255,255,255,0.14)",
                     border: "1px solid rgba(255,255,255,0.25)",
-                    color: "rgba(255,255,255,0.75)",
+                    color: "var(--text-secondary)",
                   }}
                 >
                   Skipped
@@ -1080,15 +1078,15 @@ function MedicationsPage() {
             <div className="flex items-center gap-1.5 flex-shrink-0">
               <button
                 onClick={() => handleTake(dose)}
-                className="px-2.5 py-1 rounded-full text-[10px] font-medium transition-all duration-200 hover:opacity-80"
+                className="px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-200 hover:opacity-80"
                 style={{ background: "#7C6BAE", color: "white" }}
               >
                 Taken ✓
               </button>
               <button
                 onClick={() => handleSkip(dose)}
-                className="px-2 py-1 rounded-full text-[10px] transition-all duration-200 hover:opacity-70"
-                style={{ color: "rgba(255,255,255,0.55)" }}
+                className="px-2 py-1 rounded-full text-xs transition-all duration-200 hover:opacity-70"
+                style={{ color: "var(--text-secondary)" }}
               >
                 skip
               </button>
@@ -1101,7 +1099,7 @@ function MedicationsPage() {
             className="flex flex-col gap-2 mt-2 pt-2"
             style={{ borderTop: "1px solid rgba(255,255,255,0.12)" }}
           >
-            <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.5)" }}>
+            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
               Reason (optional)
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -1109,7 +1107,7 @@ function MedicationsPage() {
                 <button
                   key={r}
                   onClick={() => handleReasonPick(log, r, doseKey)}
-                  className="px-2 py-1 rounded-full text-[10px] transition-all duration-200 hover:opacity-80"
+                  className="px-2 py-1 rounded-full text-xs transition-all duration-200 hover:opacity-80"
                   style={{
                     background: log.skipReason === r ? "#7C6BAE" : "rgba(255,255,255,0.15)",
                     color: "white",
@@ -1121,8 +1119,8 @@ function MedicationsPage() {
             </div>
             <button
               onClick={() => setReasonEditKey(null)}
-              className="text-[10px] text-left hover:opacity-70"
-              style={{ color: "rgba(255,255,255,0.6)" }}
+              className="text-xs text-left hover:opacity-70"
+              style={{ color: "var(--text-secondary)" }}
             >
               Close
             </button>
@@ -1173,15 +1171,15 @@ function MedicationsPage() {
         style={{ maxWidth: "1024px", margin: "0 auto" }}
       >
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-24 gap-3">
+          <div className="flex flex-col items-center justify-center py-10 gap-3 rounded-2xl surface-panel">
             <div
               className="w-8 h-8 rounded-full border-2 animate-spin"
               style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }}
             />
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>Loading...</p>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>Loading...</p>
           </div>
         ) : medications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
+          <div className="flex flex-col items-center justify-center py-10 px-5 gap-3 text-center rounded-2xl surface-panel">
             <MedicationTypeIcon type="pill" size={48} />
             <p
               className="text-lg font-medium mt-2"
@@ -1189,7 +1187,7 @@ function MedicationsPage() {
             >
               No medications yet
             </p>
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.7)", maxWidth: "280px" }}>
+            <p className="text-sm" style={{ color: "var(--text-secondary)", maxWidth: "280px" }}>
               Add your first medication to start tracking.
             </p>
             <button
@@ -1204,23 +1202,23 @@ function MedicationsPage() {
           <>
             {/* ── Zone 1: Today ─────────────────────────────────────────────── */}
             <div className="flex flex-col gap-3">
-              <p className="text-xs uppercase tracking-wide" style={{ color: "rgba(255,255,255,0.7)" }}>
+              <p className="text-xs uppercase tracking-wide w-fit surface-panel rounded-full px-3 py-1" style={{ color: "var(--text-secondary)" }}>
                 Today
               </p>
-              <div className="p-4 rounded-2xl" data-tip="meds.today" style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}>
+              <div className="p-4 rounded-2xl surface-panel" data-tip="meds.today">
                 {activeMeds.length === 0 ? (
-                  <p className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>
-                    No active medications yet. Tap Add to create one.
+                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                    No medications here yet. Add one whenever you like.
                   </p>
                 ) : doses.length === 0 ? (
-                  <p className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>
+                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                     Nothing scheduled today — your as-needed medications are below.
                   </p>
                 ) : (
                   <div className="flex flex-col gap-2">
                     {/* Today progress — states a fact, nothing more */}
                     <div className="flex flex-col gap-1.5 mb-1">
-                      <p className="text-xs" style={{ color: "rgba(255,255,255,0.7)" }}>
+                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                         {todayLogged} of {todayExpected} {todayExpected === 1 ? "dose" : "doses"} logged
                       </p>
                       <div
@@ -1240,18 +1238,18 @@ function MedicationsPage() {
                     {allLogged && (
                       <p
                         className="text-sm text-center pt-2"
-                        style={{ color: "rgba(255,255,255,0.75)" }}
+                        style={{ color: "var(--text-secondary)" }}
                       >
-                        All logged for today 💜
+                        All logged for today
                       </p>
                     )}
                     {groups.map((g) => (
                       <div key={g.key} className="flex flex-col gap-2">
                         <p
-                          className="text-[10px] uppercase tracking-wide mt-1 flex items-center gap-1.5"
-                          style={{ color: "rgba(255,255,255,0.5)" }}
+                          className="text-xs uppercase tracking-wide mt-1 flex items-center gap-1.5"
+                          style={{ color: "var(--text-secondary)" }}
                         >
-                          <g.Icon size={16} style={{ color: "rgba(255,255,255,0.7)" }} />
+                          <g.Icon size={16} style={{ color: "var(--text-secondary)" }} />
                           {g.label}
                         </p>
                         {g.doses.map(renderDoseRow)}
@@ -1264,8 +1262,8 @@ function MedicationsPage() {
                 {prnMeds.length > 0 && (
                   <div className="flex flex-col gap-2 mt-3">
                     <p
-                      className="text-[10px] uppercase tracking-wide"
-                      style={{ color: "rgba(255,255,255,0.5)" }}
+                      className="text-xs uppercase tracking-wide"
+                      style={{ color: "var(--text-secondary)" }}
                     >
                       As needed
                     </p>
@@ -1285,18 +1283,18 @@ function MedicationsPage() {
                                 <p className="text-sm font-medium leading-tight" style={{ color: "white" }}>
                                   {med.name}
                                   {med.dosage && (
-                                    <span className="font-normal ml-1" style={{ color: "rgba(255,255,255,0.6)" }}>
+                                    <span className="font-normal ml-1" style={{ color: "var(--text-secondary)" }}>
                                       {med.dosage}
                                     </span>
                                   )}
                                 </p>
                                 {logs.length === 0 && (
-                                  <p className="text-[10px] mt-0.5" style={{ color: "rgba(255,255,255,0.6)" }}>
+                                  <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
                                     No doses logged today
                                   </p>
                                 )}
                                 {actionError === prnKey && (
-                                  <p className="text-[10px] mt-0.5" style={{ color: SOFT_ERROR }}>
+                                  <p className="text-xs mt-0.5" style={{ color: SOFT_ERROR }}>
                                     Couldn't save, try again
                                   </p>
                                 )}
@@ -1304,7 +1302,7 @@ function MedicationsPage() {
                             </div>
                             <button
                               onClick={() => handlePrnLog(med)}
-                              className="px-2.5 py-1 rounded-full text-[10px] font-medium flex-shrink-0 transition-all duration-200 hover:opacity-80"
+                              className="px-2.5 py-1 rounded-full text-xs font-medium flex-shrink-0 transition-all duration-200 hover:opacity-80"
                               style={{ background: "#7C6BAE", color: "white" }}
                             >
                               Log a dose
@@ -1317,7 +1315,7 @@ function MedicationsPage() {
                               style={{ borderTop: "1px solid rgba(255,255,255,0.1)" }}
                             >
                               <div className="flex items-center justify-between">
-                                <p className="text-[10px]" style={{ color: "#D6F2DF" }}>
+                                <p className="text-xs" style={{ color: "#D6F2DF" }}>
                                   Taken at {formatTakenAt(l.takenAt)}
                                 </p>
                                 <button
@@ -1338,7 +1336,7 @@ function MedicationsPage() {
                                 className="flex items-center gap-1.5 mt-1 flex-wrap"
                                 data-tip={l.id === tipHelpedLogId ? "meds.helped" : undefined}
                               >
-                                <span className="text-[10px]" style={{ color: "rgba(255,255,255,0.5)" }}>
+                                <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
                                   Did it help?
                                 </span>
                                 {HELPED_CHOICES.map((choice) => {
@@ -1349,7 +1347,7 @@ function MedicationsPage() {
                                       role="radio"
                                       aria-checked={selected}
                                       onClick={() => handleHelped(l, choice.value)}
-                                      className="px-2.5 rounded-full text-[10px] transition-all duration-200 hover:opacity-90"
+                                      className="px-2.5 rounded-full text-xs transition-all duration-200 hover:opacity-90"
                                       style={{
                                         minHeight: 44,
                                         background: selected ? "white" : "rgba(255,255,255,0.12)",
@@ -1364,7 +1362,7 @@ function MedicationsPage() {
                                 })}
                               </div>
                               {actionError === `helped-${l.id}` && (
-                                <p className="text-[10px] mt-0.5" style={{ color: SOFT_ERROR }}>
+                                <p className="text-xs mt-0.5" style={{ color: SOFT_ERROR }}>
                                   Couldn't save, try again
                                 </p>
                               )}
@@ -1386,7 +1384,7 @@ function MedicationsPage() {
                   onClick={() => setCabinetOpen((o) => !o)}
                   aria-expanded={cabinetOpen}
                   className="flex items-center gap-1.5 text-left w-fit"
-                  style={{ color: "rgba(255,255,255,0.7)" }}
+                  style={{ color: "var(--text-secondary)" }}
                 >
                   <span className="text-xs uppercase tracking-wide">
                     Medicine cabinet ({activeMeds.length})
@@ -1414,8 +1412,8 @@ function MedicationsPage() {
                     {pausedMeds.length > 0 && (
                       <>
                         <p
-                          className="text-xs uppercase tracking-wide mt-1"
-                          style={{ color: "rgba(255,255,255,0.7)" }}
+                          className="text-xs uppercase tracking-wide mt-1 w-fit surface-panel rounded-full px-3 py-1"
+                          style={{ color: "var(--text-secondary)" }}
                         >
                           Paused
                         </p>

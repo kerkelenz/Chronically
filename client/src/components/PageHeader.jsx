@@ -40,7 +40,7 @@ export default function PageHeader({ title, subtitle, leading = <HomeLogo />, ac
         {subtitle ? (
           <div>
             {heading}
-            <p className="text-white/70 text-xs mt-1">{subtitle}</p>
+            <p className="text-white/80 text-xs mt-1">{subtitle}</p>
           </div>
         ) : heading}
       </div>

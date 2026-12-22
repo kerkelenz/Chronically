@@ -5,6 +5,7 @@ import { registerForPushNotifications } from "../lib/pushNotifications";
 import { setPushDeclined } from "../lib/storage";
 import { track } from "../lib/analytics";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 const REASONS = [
   {
     icon: <Ionicons name="medical" size={22} color="white" />,
@@ -106,10 +107,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 14 },
   iconWrap: { width: 30, alignItems: "center" },
   rowName: { fontFamily: "Lato_700Bold", fontSize: 15, color: "white" },
-  rowDesc: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.72)", marginTop: 1 },
+  rowDesc: { fontFamily: "Lato_400Regular", fontSize: 13, color: TEXT_SECONDARY, marginTop: 1 },
   btn: { backgroundColor: "white", borderRadius: 999, paddingVertical: 14, alignItems: "center", marginTop: 20 },
   btnBusy: { opacity: 0.7 },
   btnText: { fontFamily: "Lato_700Bold", fontSize: 15, color: "#5A3A60" },
   secondary: { paddingVertical: 12, alignItems: "center" },
-  secondaryText: { fontFamily: "Lato_400Regular", fontSize: 14, color: "rgba(255,255,255,0.7)" },
+  secondaryText: { fontFamily: "Lato_400Regular", fontSize: 14, color: TEXT_SECONDARY },
 });

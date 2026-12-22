@@ -28,6 +28,7 @@ import { useScreenTips } from "../../lib/tipsStore";
 import { useTipScroll } from "../../lib/tipAnchors";
 import { track } from "../../lib/analytics";
 
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 // ── Date helpers ──────────────────────────────────────────────────────────────
 
 function todayStr() {
@@ -1078,8 +1079,10 @@ export default function SpoonCenterScreen() {
     return (
       <ScreenBackground edges={["top", "left", "right"]}>
         <View style={styles.loadingCenter}>
-          <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
-          <Text style={styles.loadingText}>Loading…</Text>
+          <View style={styles.loadingPanel}>
+            <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
+            <Text style={styles.loadingText}>Loading…</Text>
+          </View>
         </View>
       </ScreenBackground>
     );
@@ -1281,7 +1284,7 @@ export default function SpoonCenterScreen() {
             {over && (
               <Card>
                 <Text style={styles.nudgeText}>
-                  That's a fuller day than usual — anything that can wait until tomorrow? 💜
+                  That's a fuller day than usual — anything that can wait until tomorrow?
                 </Text>
               </Card>
             )}
@@ -1497,7 +1500,7 @@ export default function SpoonCenterScreen() {
             blurOnSubmit
             returnKeyType="done"
             placeholder="What made it lighter or heavier?"
-            placeholderTextColor="rgba(255,255,255,0.4)"
+            placeholderTextColor="rgba(255,255,255,0.6)"
             accessibilityLabel="Note (optional)"
           />
           {noteDraft.length >= REFLECTION_COUNTER_FROM ? (
@@ -1615,7 +1618,7 @@ export default function SpoonCenterScreen() {
                   <TextInput
                     style={styles.customNameInput}
                     placeholder="Activity name" accessibilityLabel="Activity name"
-                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    placeholderTextColor="rgba(255,255,255,0.6)"
                     value={customName}
                     onChangeText={setCustomName}
                     returnKeyType="done"
@@ -1623,7 +1626,7 @@ export default function SpoonCenterScreen() {
                   <TextInput
                     style={styles.customCostInput}
                     placeholder="Cost" accessibilityLabel="Spoon cost"
-                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    placeholderTextColor="rgba(255,255,255,0.6)"
                     keyboardType="number-pad"
                     value={customCost}
                     onChangeText={setCustomCost}
@@ -1684,7 +1687,7 @@ export default function SpoonCenterScreen() {
               style={formStyles.input}
               keyboardType="number-pad"
               placeholder="e.g. 12" accessibilityLabel="How many spoons is a typical day for you?"
-              placeholderTextColor="rgba(255,255,255,0.3)"
+              placeholderTextColor="rgba(255,255,255,0.6)"
               value={baselineInput}
               onChangeText={setBaselineInput}
               autoFocus
@@ -1763,6 +1766,15 @@ const styles = StyleSheet.create({
     padding: 16,
     rowGap: 12,
   },
+  loadingPanel: {
+    alignItems: "center",
+    gap: 12,
+    padding: 24,
+    borderRadius: 20,
+    backgroundColor: PANEL_BG,
+    borderWidth: 1,
+    borderColor: PANEL_BORDER,
+  },
   loadingCenter: {
     flex: 1,
     alignItems: "center",
@@ -1772,7 +1784,7 @@ const styles = StyleSheet.create({
   loadingText: {
     fontFamily: "Lato_400Regular",
     fontSize: 14,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
   },
 
   // ── Page header ───────────────────────────────────────────────────────────
@@ -1858,19 +1870,19 @@ const styles = StyleSheet.create({
   ringSubLabel: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     marginTop: 2,
   },
   ringTotal: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     marginTop: 4,
   },
   adjustLink: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     textDecorationLine: "underline",
     textAlign: "center",
   },
@@ -1878,7 +1890,7 @@ const styles = StyleSheet.create({
   budgetAdjustNote: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.65)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
     marginTop: 8,
   },
@@ -1922,7 +1934,7 @@ const styles = StyleSheet.create({
   segText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.75)",
+    color: TEXT_SECONDARY,
   },
   segTextOn: {
     fontFamily: "Lato_700Bold",
@@ -1941,7 +1953,7 @@ const styles = StyleSheet.create({
   calToggleMonth: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.55)",
+    color: TEXT_SECONDARY,
   },
   calHeader: {
     flexDirection: "row",
@@ -1972,7 +1984,7 @@ const styles = StyleSheet.create({
   },
   calThisMonthText: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
+    fontSize: 12,
     color: "rgba(255,255,255,0.85)",
   },
   calRow: {
@@ -1982,8 +1994,8 @@ const styles = StyleSheet.create({
   calWeekday: {
     fontFamily: "Lato_400Regular",
     flexBasis: `${100 / 7}%`,
-    fontSize: 10,
-    color: "rgba(255,255,255,0.45)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   calGrid: {
@@ -2017,7 +2029,7 @@ const styles = StyleSheet.create({
     color: "white",
   },
   calCellNumEmpty: {
-    color: "rgba(255,255,255,0.62)",
+    color: TEXT_SECONDARY,
   },
   calCellNumSelected: {
     color: "#7C6BAE",
@@ -2077,15 +2089,15 @@ const styles = StyleSheet.create({
   },
   weekCellInitial: {
     fontFamily: "Lato_400Regular",
-    fontSize: 10,
-    color: "rgba(255,255,255,0.45)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
   weekCellInitialSelected: {
     color: "rgba(124,107,174,0.75)",
   },
   weekCellCount: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
+    fontSize: 12,
     color: "rgba(255,255,255,0.85)",
   },
   weekCellDot: {
@@ -2105,7 +2117,7 @@ const styles = StyleSheet.create({
   reflectSub: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     marginTop: 2,
   },
   reflectPills: {
@@ -2140,7 +2152,7 @@ const styles = StyleSheet.create({
   reflectNote: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.75)",
+    color: TEXT_SECONDARY,
     lineHeight: 19,
     marginTop: 12,
   },
@@ -2176,15 +2188,15 @@ const styles = StyleSheet.create({
   },
   reflectCounter: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     textAlign: "right",
     marginTop: 4,
   },
   legendLabel: {
     fontFamily: "Lato_400Regular",
-    fontSize: 10,
-    color: "rgba(255,255,255,0.55)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
 
   // ── Nudge ─────────────────────────────────────────────────────────────────
@@ -2204,7 +2216,7 @@ const styles = StyleSheet.create({
   emptyText: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.65)",
+    color: TEXT_SECONDARY,
     textAlign: "center",
   },
   emptyAddBtn: {
@@ -2270,7 +2282,7 @@ const styles = StyleSheet.create({
   entryCost: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
   },
   removeBtn: {
     width: 26,
@@ -2335,8 +2347,8 @@ const styles = StyleSheet.create({
   // Library list
   routineLabel: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
     letterSpacing: 0.8,
     textTransform: "uppercase",
     paddingHorizontal: 16,
@@ -2361,7 +2373,7 @@ const styles = StyleSheet.create({
   libraryCost: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
   },
   costInput: {
     width: 52,
@@ -2398,7 +2410,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
   },
   customRow: {
     flexDirection: "row",
@@ -2434,7 +2446,7 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontFamily: "Lato_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.75)",
+    color: TEXT_SECONDARY,
   },
   explainerText: {
     fontFamily: "Lato_400Regular",
@@ -2445,13 +2457,13 @@ const styles = StyleSheet.create({
   exampleText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.6)",
+    color: TEXT_SECONDARY,
     lineHeight: 18,
   },
   hintText: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
+    color: TEXT_SECONDARY,
     lineHeight: 18,
   },
 
@@ -2473,7 +2485,7 @@ const styles = StyleSheet.create({
   baselineLink: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.45)",
+    color: TEXT_SECONDARY,
     textDecorationLine: "underline",
     textAlign: "center",
   },

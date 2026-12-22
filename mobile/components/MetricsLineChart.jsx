@@ -6,6 +6,7 @@ import { METRIC_LABELS } from "../theme/metrics";
 import { flareDay } from "../theme/flareHelpers";
 import { axisTicks, clusterMarkers, annotationSummary } from "../theme/trendHelpers";
 
+import { TEXT_SECONDARY } from "../theme/surfaces";
 const SERIES = [
   { key: "energy",   color: "#8FAF9B" },
   { key: "mood",     color: "#C4A8C0" },
@@ -438,8 +439,8 @@ const styles = StyleSheet.create({
   },
   legendLabel: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.7)",
+    fontSize: 12,
+    color: TEXT_SECONDARY,
   },
 
   // Marker lane
@@ -462,7 +463,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  badgeText: { fontFamily: "Lato_700Bold", fontSize: 10, color: "#342656" },
+  badgeText: { fontFamily: "Lato_700Bold", fontSize: 12, color: "#342656" },
   popover: {
     marginTop: 4,
     backgroundColor: "rgba(52,38,86,0.98)",
@@ -514,7 +515,7 @@ const styles = StyleSheet.create({
   cardName: {
     fontFamily: "Lato_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: TEXT_SECONDARY,
     flex: 1,
   },
   cardValue: {
@@ -524,7 +525,7 @@ const styles = StyleSheet.create({
   },
   cardNote: {
     fontFamily: "Lato_400Regular",
-    fontSize: 11,
+    fontSize: 12,
     color: "rgba(255,255,255,0.8)",
     marginTop: 4,
   },

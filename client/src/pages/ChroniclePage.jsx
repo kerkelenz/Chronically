@@ -73,11 +73,11 @@ function ChroniclePage() {
 
       <div className="relative z-10 p-6 pb-24 flex flex-col gap-3" style={{ maxWidth: 1024, margin: "0 auto" }}>
         {loading ? (
-          <p className="text-sm py-10 text-center" style={{ color: "rgba(255,255,255,0.7)" }}>Loading…</p>
+          <p className="text-sm py-6 text-center rounded-2xl surface-panel" style={{ color: "var(--text-secondary)" }}>Loading…</p>
         ) : announcements.length === 0 ? (
-          <div className="flex flex-col items-center gap-3" style={{ paddingTop: 48 }}>
+          <div className="flex flex-col items-center gap-3 py-10 px-5 rounded-2xl surface-panel">
             <ChronicleMark size={44} className="text-white" />
-            <p className="text-sm text-center" style={{ color: "rgba(255,255,255,0.6)" }}>
+            <p className="text-sm text-center" style={{ color: "var(--text-secondary)" }}>
               Nothing from Chronicle yet.
             </p>
           </div>
@@ -85,13 +85,12 @@ function ChroniclePage() {
           announcements.map((a) => (
             <div
               key={a.id}
-              className="p-4 rounded-2xl flex gap-3 items-start"
-              style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+              className="p-4 rounded-2xl flex gap-3 items-start surface-panel"
             >
               <ChronicleMark size={32} className="text-white shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="font-bold" style={{ color: "white", fontSize: 15 }}>{a.title}</p>
-                <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, marginTop: 2 }}>
+                <p style={{ color: "var(--text-secondary)", fontSize: 12, marginTop: 2 }}>
                   {formatDate(a.publishedAt)}
                 </p>
                 {/* plain text from the author — pre-line keeps their line breaks

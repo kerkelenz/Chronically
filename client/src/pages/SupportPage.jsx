@@ -65,10 +65,8 @@ function SupportPage() {
               href={hrefFor(r)}
               {...(r.kind === "url" ? { target: "_blank", rel: "noopener noreferrer" } : {})}
               aria-label={r.a11y}
-              className="block rounded-2xl transition-colors hover:bg-white/20"
+              className="block rounded-2xl transition-colors hover:bg-white/20 surface-panel"
               style={{
-                background: "rgba(255,255,255,0.15)",
-                border: "1px solid rgba(255,255,255,0.3)",
                 // generous target; nothing here should need precision
                 padding: "18px 16px",
                 textDecoration: "none",
@@ -82,7 +80,7 @@ function SupportPage() {
           ))}
         </div>
 
-        <p className="mt-7" style={{ color: "rgba(255,255,255,0.7)", fontSize: 14, lineHeight: 1.5 }}>
+        <p className="mt-7" style={{ color: "var(--text-secondary)", fontSize: 14, lineHeight: 1.5 }}>
           {SUPPORT_CLOSING}
         </p>
       </div>

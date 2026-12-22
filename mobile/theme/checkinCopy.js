@@ -1,13 +1,13 @@
-// Verbatim copy of affirmation/toast copy from client/src/components/CheckInModal.jsx
+// Check-in affirmations and toasts. Paired byte-for-byte with the other platform's copy.
 
 export const AFFIRMATIONS = [
   { title: "Well done 🌟", message: "You showed up today. That matters." },
-  { title: "Check-in complete 🌿", message: "Tracking your health is an act of self-care. Keep going." },
+  { title: "Check-in complete 🌿", message: "Tracking your health is an act of self-care." },
   { title: "You did it ✨", message: "Living with chronic illness takes real strength. You have it." },
-  { title: "That took courage 💜", message: "Even on the hard days, you checked in. That's resilience." },
+  { title: "That took courage 🌷", message: "Even on the hard days, you checked in. That's resilience." },
   { title: "Proud of you 🌸", message: "You're paying attention to yourself. That's more powerful than it sounds." },
   { title: "One more day 🌙", message: "Small steps still count. You're here, and that's enough." },
-  { title: "You're doing the work 💫", message: "Every check-in adds up. Your future self will thank you." },
+  { title: "You're doing the work 💫", message: "Every check-in adds to the picture." },
   { title: "Be gentle with yourself 🤍", message: "Rest is productive too. You're allowed to take it slow." },
   { title: "You know your body 🌱", message: "This check-in helps you listen. Keep tuning in." },
   { title: "Progress is progress 🌈", message: "It looks different every day. Today's chapter is written." },
@@ -18,7 +18,7 @@ export const AFFIRMATIONS = [
 export const TOAST_MESSAGES = {
   best: [
     "That's a good sign. Hold onto this one.",
-    "A bright spot in the data. You earned it.",
+    "A bright spot in the data.",
     "Good days matter. So does noticing them.",
     "This is what progress can look like.",
     "Your body gave you a good one today.",
@@ -26,14 +26,14 @@ export const TOAST_MESSAGES = {
     "Moments like this are worth tracking.",
     "A good reading on a hard journey. Take it in.",
     "This is what a better day feels like. Remember it.",
-    "You're doing something right.",
+    "A good one. Take it in.",
     "Good numbers mean something. This one does too.",
-    "Log it, feel it, keep going.",
+    "Log it, feel it.",
   ],
   highMid: [
     "That's a solid reading. You're doing okay.",
     "Better than the middle — that counts.",
-    "A good direction. Keep going.",
+    "A good direction.",
     "Not perfect, but genuinely good.",
     "This is a positive sign. Take it.",
     "Above the line today. That matters.",
@@ -102,7 +102,7 @@ export const TOAST_MESSAGES = {
     ],
     energy: [
       "Running on empty is its own kind of hard. Rest when you can. 💜",
-      "MS fatigue is real and it's brutal. Be gentle with yourself today. 💜",
+      "Fatigue like this is real and it's brutal. Be gentle with yourself today. 💜",
       "Fatigue this deep isn't laziness. It's your body asking for care. 💜",
       "Low energy days are valid. You're doing your best. 💜",
       "Even exhausted, you checked in. That takes something. 💜",
@@ -119,7 +119,7 @@ export const TOAST_MESSAGES = {
       "That level of anxiety is genuinely hard to sit with. You're not alone. 💜",
       "Anxiety and chronic illness feed each other. You're dealing with both. 💜",
       "High anxiety days are exhausting in a way most people don't understand. 💜",
-      "You're tracking it. That's already more than most people would do. 💜",
+      "You're tracking it, even now. That counts. 💜",
       "Breathe. You're here. You're logging. That's enough for right now. 💜",
       "Anxiety doesn't mean weakness. It means your nervous system is overwhelmed. 💜",
       "You don't have to calm down. You just have to get through today. 💜",
@@ -190,13 +190,13 @@ export const COMBINED_TOAST_MESSAGES = {
   ],
   threeMid: [
     "A steady check-in. Steady is underrated.",
-    "Mid across the board — you're managing. Keep going.",
+    "Mid across the board — you're managing.",
     "Not every day is a high or a low. This is a keep-going day.",
     "Consistent and steady. That's its own kind of strength.",
     "A middle-of-the-road day. Those count.",
     "Steady days build the foundation for better ones.",
     "You're maintaining. That's not nothing.",
-    "Mid readings mean you're managing. Keep going.",
+    "Mid readings mean you're managing.",
     "Not every day needs to be great. Today just needs to be today.",
     "Stable is a win when you're living with chronic illness.",
     "Holding steady. That takes more than people realize.",

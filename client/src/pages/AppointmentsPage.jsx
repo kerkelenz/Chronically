@@ -5,8 +5,7 @@ import {
   FiChevronLeft, FiChevronRight, FiDownload, FiFileText,
 } from "react-icons/fi";
 import { useAuth } from "../hooks/useAuth";
-import { exportDoctorReport } from "../utils/exportReport";
-import { loadReportPrefs, prefsToOptions } from "../utils/reportPrefs";
+import { useDoctorReport } from "../lib/useDoctorReport";
 import { prefsSummary } from "../utils/reportOptions";
 import { localToday } from "../utils/flareHelpers";
 import ReportOptionsModal from "../components/ReportOptionsModal";
@@ -81,12 +80,9 @@ function AppointmentsPage() {
   const [saving, setSaving] = useState(false);
   const [cancelConfirmId, setCancelConfirmId] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState(false);
-  // the remembered report choice, and the Customize dialog (remounted per open)
-  const [reportPrefs, setReportPrefs] = useState(loadReportPrefs);
-  const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [customizeKey, setCustomizeKey] = useState(0);
+  const {
+    exporting, exportError, customizeOpen, openCustomize, closeCustomize, customizeKey, reportPrefs, exportWith,
+  } = useDoctorReport({ token, username: user?.username });
   // which card's "Summary for this visit" is being prepared, so only it says so
   const [summaryApptId, setSummaryApptId] = useState(null);
 
@@ -296,27 +292,12 @@ function AppointmentsPage() {
     }
   };
 
-  // No options means the remembered choice: one tap exports what the card says
-  const handleExport = async (options = prefsToOptions(loadReportPrefs(), localToday())) => {
-    setExporting(true);
-    setExportError(false);
-    try {
-      await exportDoctorReport({ token, username: user?.username, options });
-    } catch (err) {
-      console.error("Export failed:", err);
-      setExportError(true);
-      setTimeout(() => setExportError(false), 5000);
-    } finally {
-      setExporting(false);
-      setSummaryApptId(null);
-    }
-  };
-
   // A report covering exactly the stretch since this doctor last saw them
   const exportVisitSummary = (appt) => {
     const { from, to, heading } = visitSummaryRange(appt, appointments, localToday());
     setSummaryApptId(appt.id);
-    handleExport({ from, to, heading });
+    // the visit summary has its own range and heading; clear its label after
+    exportWith({ from, to, heading }).finally(() => setSummaryApptId(null));
   };
 
   const summaryButton = (appt) => (
@@ -324,7 +305,7 @@ function AppointmentsPage() {
       onClick={() => exportVisitSummary(appt)}
       disabled={exporting}
       className="flex items-center gap-1.5 px-3 text-xs transition-all duration-200 hover:opacity-80 underline"
-      style={{ color: "rgba(255,255,255,0.7)", minHeight: 44 }}
+      style={{ color: "var(--text-secondary)", minHeight: 44 }}
       aria-label={`Summary for your visit with ${appt.doctorName}`}
     >
       <FiFileText size={11} />
@@ -455,7 +436,7 @@ function AppointmentsPage() {
               <button
                 data-tip="appts.doctors"
                 onClick={() => { ensureDoctors(); setShowDoctors(true); }}
-                className="text-sm text-white/70 hover:text-white transition-colors"
+                className="text-sm text-white/80 hover:text-white transition-colors"
               >
                 My doctors
               </button>
@@ -479,19 +460,18 @@ function AppointmentsPage() {
         style={{ maxWidth: "1024px", margin: "0 auto" }}
       >
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-24 gap-3">
+          <div className="flex flex-col items-center justify-center py-10 gap-3 rounded-2xl surface-panel">
             <div
               className="w-8 h-8 rounded-full border-2 animate-spin"
               style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }}
             />
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>Loading...</p>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>Loading...</p>
           </div>
         ) : (
           <>
             {/* Calendar */}
             <div
-              className="rounded-2xl p-4"
-              style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+              className="rounded-2xl p-4 surface-panel"
             >
               {/* Month nav */}
               <div className="flex justify-between items-center mb-4">
@@ -518,7 +498,7 @@ function AppointmentsPage() {
               <div className="grid grid-cols-7 mb-1">
                 {DAY_HEADERS.map((d) => (
                   <div key={d} className="flex justify-center">
-                    <span className="text-[10px] font-medium" style={{ color: "rgba(255,255,255,0.5)" }}>{d}</span>
+                    <span className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>{d}</span>
                   </div>
                 ))}
               </div>
@@ -573,17 +553,16 @@ function AppointmentsPage() {
             {/* Doctor report card */}
             <div
               data-tip="appts.report"
-              className="rounded-2xl p-5 flex flex-col gap-2"
-              style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+              className="rounded-2xl p-5 flex flex-col gap-2 surface-panel"
             >
               <p className="text-white font-medium text-sm">Doctor Report</p>
-              <p className="text-white/70 text-xs leading-relaxed">
+              <p className="text-white/80 text-xs leading-relaxed">
                 Export a PDF summary of health metrics, medications, adherence and
                 appointments, designed to bring to your next visit.
               </p>
               <div className="mt-1 flex items-center gap-1 flex-wrap">
                 <button
-                  onClick={() => handleExport()}
+                  onClick={() => exportWith()}
                   disabled={exporting}
                   className="px-4 py-2 rounded-full bg-white text-sm font-medium flex items-center gap-2 hover:scale-105 transition-all duration-200"
                   style={{ color: "#7C6BAE" }}
@@ -592,20 +571,20 @@ function AppointmentsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setCustomizeKey((k) => k + 1); setCustomizeOpen(true); }}
+                  onClick={openCustomize}
                   disabled={exporting}
                   aria-label="Customize doctor report"
-                  className="px-3 text-sm text-white/70 hover:text-white hover:underline transition-colors"
+                  className="px-3 text-sm text-white/80 hover:text-white hover:underline transition-colors"
                   style={{ minHeight: 44 }}
                 >
                   Customize
                 </button>
               </div>
               {prefsSummary(reportPrefs) && (
-                <p className="text-[11px] text-white/60">{prefsSummary(reportPrefs)}</p>
+                <p className="text-xs text-white/80">{prefsSummary(reportPrefs)}</p>
               )}
               {exportError && (
-                <p className="text-[11px]" style={{ color: SOFT_ERROR }}>
+                <p className="text-xs" style={{ color: SOFT_ERROR }}>
                   Failed to prepare report. Please try again.
                 </p>
               )}
@@ -619,8 +598,7 @@ function AppointmentsPage() {
               const extra = dayAppts.length - 1;
               return (
                 <div
-                  className="rounded-2xl p-4"
-                  style={{ background: "rgba(255,255,255,0.2)", border: "1px solid rgba(255,255,255,0.4)" }}
+                  className="rounded-2xl p-4 surface-panel"
                 >
                   <div className="flex justify-between items-start mb-2">
                     <div className="flex flex-col gap-0.5 flex-1 min-w-0 pr-2">
@@ -628,7 +606,7 @@ function AppointmentsPage() {
                         {popoverAppointment.doctorName}
                       </p>
                       {popoverAppointment.specialty && (
-                        <p className="text-xs" style={{ color: "rgba(255,255,255,0.7)" }}>
+                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                           {popoverAppointment.specialty}
                         </p>
                       )}
@@ -636,7 +614,7 @@ function AppointmentsPage() {
                     <button aria-label="Close"
                       onClick={() => { setPopoverAppointment(null); setSelectedDate(null); }}
                       className="flex-shrink-0 p-1 rounded-full hover:opacity-70 transition-opacity"
-                      style={{ color: "rgba(255,255,255,0.6)" }}
+                      style={{ color: "var(--text-secondary)" }}
                     >
                       <FiX size={14} />
                     </button>
@@ -646,26 +624,26 @@ function AppointmentsPage() {
                     {formatApptDate(popoverAppointment.date)} at {formatApptTime(popoverAppointment.date)}
                   </p>
                   {popoverAppointment.location && (
-                    <p className="text-xs flex items-center gap-1" style={{ color: "rgba(255,255,255,0.7)" }}>
+                    <p className="text-xs flex items-center gap-1" style={{ color: "var(--text-secondary)" }}>
                       <FiMapPin size={11} />
                       {popoverAppointment.location}
                     </p>
                   )}
                   {popoverAppointment.reason && (
-                    <p className="text-xs" style={{ color: "rgba(255,255,255,0.7)" }}>
+                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                       Reason: {popoverAppointment.reason}
                     </p>
                   )}
                   {popoverAppointment.notesBefore && (
                     <div className="mt-1">
-                      <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.55)" }}>Before</p>
-                      <p className="text-xs" style={{ color: "rgba(255,255,255,0.7)" }}>{popoverAppointment.notesBefore}</p>
+                      <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-secondary)" }}>Before</p>
+                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{popoverAppointment.notesBefore}</p>
                     </div>
                   )}
                   {popoverAppointment.notesAfter && (
                     <div className="mt-1">
-                      <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.55)" }}>After</p>
-                      <p className="text-xs" style={{ color: "rgba(255,255,255,0.7)" }}>{popoverAppointment.notesAfter}</p>
+                      <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-secondary)" }}>After</p>
+                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{popoverAppointment.notesAfter}</p>
                     </div>
                   )}
 
@@ -685,7 +663,7 @@ function AppointmentsPage() {
                       {popoverAppointment.status.charAt(0).toUpperCase() + popoverAppointment.status.slice(1)}
                     </span>
                     {extra > 0 && (
-                      <p className="text-xs" style={{ color: "rgba(255,255,255,0.5)" }}>
+                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                         and {extra} more
                       </p>
                     )}
@@ -696,7 +674,7 @@ function AppointmentsPage() {
 
             {/* Appointment lists */}
             {appointments.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 gap-4">
+              <div className="flex flex-col items-center justify-center py-10 px-5 gap-4 rounded-2xl surface-panel">
                 <div
                   className="w-14 h-14 rounded-full flex items-center justify-center"
                   style={{ background: "rgba(255,255,255,0.2)" }}
@@ -705,7 +683,7 @@ function AppointmentsPage() {
                 </div>
                 <div className="text-center flex flex-col gap-1">
                   <p className="text-base font-medium" style={{ color: "white" }}>No appointments yet</p>
-                  <p className="text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>Track your doctor visits and upcoming appointments</p>
+                  <p className="text-sm" style={{ color: "var(--text-secondary)" }}>Track your doctor visits and upcoming appointments</p>
                 </div>
                 <button
                   onClick={openAdd}
@@ -720,14 +698,13 @@ function AppointmentsPage() {
                 {/* Upcoming */}
                 {upcoming.length > 0 && (
                   <div className="flex flex-col gap-3">
-                    <p className="text-xs uppercase tracking-wide" style={{ color: "rgba(255,255,255,0.7)" }}>
+                    <p className="text-xs uppercase tracking-wide w-fit surface-panel rounded-full px-3 py-1" style={{ color: "var(--text-secondary)" }}>
                       Upcoming
                     </p>
                     {upcoming.map((appt) => (
                       <div
                         key={appt.id}
-                        className="p-4 rounded-2xl flex flex-col gap-3"
-                        style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
+                        className="p-4 rounded-2xl flex flex-col gap-3 surface-panel"
                       >
                         <div className="flex justify-between items-start gap-3">
                           <div className="flex flex-col gap-1.5 flex-1 min-w-0">
@@ -736,7 +713,7 @@ function AppointmentsPage() {
                               <span className="text-sm font-medium" style={{ color: "white" }}>
                                 {formatApptDate(appt.date)}
                               </span>
-                              <span className="text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>
+                              <span className="text-sm" style={{ color: "var(--text-secondary)" }}>
                                 at {formatApptTime(appt.date)}
                               </span>
                             </div>
@@ -746,18 +723,18 @@ function AppointmentsPage() {
                             {appt.location && (
                               <div className="flex items-center gap-1.5">
                                 <FiMapPin size={11} color="rgba(255,255,255,0.5)" />
-                                <p className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>{appt.location}</p>
+                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{appt.location}</p>
                               </div>
                             )}
                             {appt.reason && (
-                              <p className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>
+                              <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                                 Reason: {appt.reason}
                               </p>
                             )}
                             {appt.notesBefore && (
                               <div>
-                                <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.55)" }}>Before</p>
-                                <p className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>{appt.notesBefore}</p>
+                                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-secondary)" }}>Before</p>
+                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{appt.notesBefore}</p>
                               </div>
                             )}
                           </div>
@@ -794,10 +771,10 @@ function AppointmentsPage() {
                           </button>
                           {appt.id === soonestUpcomingId && (
                             <button
-                              onClick={() => handleExport()}
+                              onClick={() => exportWith()}
                               disabled={exporting}
                               className="flex items-center gap-1.5 px-3 py-1.5 text-xs transition-all duration-200 hover:opacity-80 underline"
-                              style={{ color: "rgba(255,255,255,0.7)" }}
+                              style={{ color: "var(--text-secondary)" }}
                               aria-label="Export a report to bring to this visit"
                             >
                               <FiDownload size={11} />
@@ -839,8 +816,8 @@ function AppointmentsPage() {
                 )}
 
                 {upcoming.length === 0 && (
-                  <div className="flex flex-col items-center py-6 gap-2">
-                    <p className="text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>No upcoming appointments</p>
+                  <div className="flex flex-col items-center py-6 px-5 gap-2 rounded-2xl surface-panel">
+                    <p className="text-sm" style={{ color: "var(--text-secondary)" }}>No upcoming appointments</p>
                     <button
                       onClick={openAdd}
                       className="text-xs px-4 py-2 rounded-full transition-all duration-200 hover:opacity-80"
@@ -854,7 +831,7 @@ function AppointmentsPage() {
                 {/* Past */}
                 {past.length > 0 && (
                   <div className="flex flex-col gap-3">
-                    <p className="text-xs uppercase tracking-wide" style={{ color: "rgba(255,255,255,0.7)" }}>
+                    <p className="text-xs uppercase tracking-wide w-fit surface-panel rounded-full px-3 py-1" style={{ color: "var(--text-secondary)" }}>
                       Past
                     </p>
                     {past.map((appt) => {
@@ -864,10 +841,8 @@ function AppointmentsPage() {
                       return (
                         <div
                           key={appt.id}
-                          className="p-4 rounded-2xl flex flex-col gap-2"
+                          className="p-4 rounded-2xl flex flex-col gap-2 surface-panel"
                           style={{
-                            background: "rgba(255,255,255,0.15)",
-                            border: "1px solid rgba(255,255,255,0.3)",
                             borderLeft: isCompleted ? "3px solid #A9D8B4" : isCancelled ? "3px solid rgba(255,255,255,0.2)" : undefined,
                             opacity: isCancelled ? 0.6 : 1,
                           }}
@@ -877,7 +852,7 @@ function AppointmentsPage() {
                               <div className="flex items-center gap-2">
                                 {isCompleted && (
                                   <span
-                                    className="text-[10px] font-medium px-2 py-0.5 rounded-full"
+                                    className="text-xs font-medium px-2 py-0.5 rounded-full"
                                     style={{ background: "rgba(140,220,160,0.28)", color: "#E9F7EE" }}
                                   >
                                     COMPLETED
@@ -885,8 +860,8 @@ function AppointmentsPage() {
                                 )}
                                 {isCancelled && (
                                   <span
-                                    className="text-[10px] font-medium px-2 py-0.5 rounded-full"
-                                    style={{ background: "rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.5)" }}
+                                    className="text-xs font-medium px-2 py-0.5 rounded-full"
+                                    style={{ background: "rgba(255,255,255,0.1)", color: "var(--text-secondary)" }}
                                   >
                                     CANCELLED
                                   </span>
@@ -904,24 +879,24 @@ function AppointmentsPage() {
                               {appt.location && (
                                 <div className="flex items-center gap-1.5">
                                   <FiMapPin size={11} color="rgba(255,255,255,0.4)" />
-                                  <p className="text-xs" style={{ color: "rgba(255,255,255,0.5)" }}>{appt.location}</p>
+                                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{appt.location}</p>
                                 </div>
                               )}
                               {appt.reason && (
-                                <p className="text-xs" style={{ color: "rgba(255,255,255,0.5)" }}>
+                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                                   Reason: {appt.reason}
                                 </p>
                               )}
                               {appt.notesBefore && (
                                 <div>
-                                  <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.55)" }}>Before</p>
-                                  <p className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>{appt.notesBefore}</p>
+                                  <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-secondary)" }}>Before</p>
+                                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{appt.notesBefore}</p>
                                 </div>
                               )}
                               {appt.notesAfter && (
                                 <div>
-                                  <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.55)" }}>After</p>
-                                  <p className="text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>{appt.notesAfter}</p>
+                                  <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-secondary)" }}>After</p>
+                                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{appt.notesAfter}</p>
                                 </div>
                               )}
                             </div>
@@ -938,7 +913,7 @@ function AppointmentsPage() {
                           {/* Past-due: did this visit happen? */}
                           {isPastDue && (
                             <div className="flex items-center justify-between flex-wrap gap-2" data-tip={appt.id === tipAfterVisitId ? "appts.afterVisit" : undefined}>
-                              <p className="text-xs" style={{ color: "rgba(255,255,255,0.75)" }}>Did this visit happen?</p>
+                              <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Did this visit happen?</p>
                               <div className="flex gap-2">
                                 <button
                                   onClick={() => markCompleted(appt)}
@@ -951,7 +926,7 @@ function AppointmentsPage() {
                                 <button
                                   onClick={() => setCancelConfirmId(appt.id)}
                                   className="px-3.5 py-1.5 rounded-full text-xs transition-all duration-200 hover:opacity-80"
-                                  style={{ background: "rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.65)" }}
+                                  style={{ background: "rgba(255,255,255,0.1)", color: "var(--text-secondary)" }}
                                   aria-label={`Mark visit with ${appt.doctorName} cancelled`}
                                 >
                                   Cancelled
@@ -995,7 +970,7 @@ function AppointmentsPage() {
                                 <button
                                   onClick={() => openOutcome(appt)}
                                   className="self-start flex items-center gap-1 text-xs underline transition-all duration-200 hover:opacity-80"
-                                  style={{ color: "rgba(255,255,255,0.7)" }}
+                                  style={{ color: "var(--text-secondary)" }}
                                   aria-label={`Add visit notes for ${appt.doctorName}`}
                                 >
                                   <FiPlus size={12} />
@@ -1014,7 +989,7 @@ function AppointmentsPage() {
                             >
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <FiClock size={12} color="rgba(255,255,255,0.5)" />
-                                <p className="text-xs" style={{ color: "rgba(255,255,255,0.7)" }}>
+                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                                   Follow-up around {formatApptDate(appt.followUpDate)}
                                 </p>
                               </div>
@@ -1072,7 +1047,7 @@ function AppointmentsPage() {
                   value={form.doctorName}
                   onChange={(e) => setForm((f) => ({ ...f, doctorName: e.target.value }))}
                   placeholder="Dr. Smith"
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/30"
+                  className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
                   style={inputStyle}
                 />
                 <DoctorPicker
@@ -1096,7 +1071,7 @@ function AppointmentsPage() {
                   value={form.specialty}
                   onChange={(e) => setForm((f) => ({ ...f, specialty: e.target.value }))}
                   placeholder="Neurology"
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/30"
+                  className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
                   style={inputStyle}
                 />
               </div>
@@ -1117,7 +1092,7 @@ function AppointmentsPage() {
                   value={form.location}
                   onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
                   placeholder="Hospital or clinic name"
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/30"
+                  className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
                   style={inputStyle}
                 />
               </div>
@@ -1128,7 +1103,7 @@ function AppointmentsPage() {
                   value={form.reason}
                   onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
                   placeholder="Annual checkup, follow-up, etc."
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/30"
+                  className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
                   style={inputStyle}
                 />
               </div>
@@ -1139,7 +1114,7 @@ function AppointmentsPage() {
                   value={form.notesBefore}
                   onChange={(e) => setForm((f) => ({ ...f, notesBefore: e.target.value }))}
                   placeholder="Questions to ask, things to mention..."
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/30"
+                  className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
                   style={inputStyle}
                 />
               </div>
@@ -1164,7 +1139,7 @@ function AppointmentsPage() {
                     value={form.notesAfter}
                     onChange={(e) => setForm((f) => ({ ...f, notesAfter: e.target.value }))}
                     placeholder="What was discussed, next steps..."
-                    className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/30"
+                    className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
                     style={inputStyle}
                   />
                 </div>
@@ -1206,7 +1181,7 @@ function AppointmentsPage() {
               value={prepText} aria-label="Notes for this visit"
               onChange={(e) => setPrepText(e.target.value)}
               placeholder="Questions to ask, symptoms to mention, refills to request…"
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/30"
+              className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
               style={inputStyle}
               autoFocus
             />
@@ -1232,7 +1207,7 @@ function AppointmentsPage() {
         >
           <div className="flex flex-col gap-3 pb-1">
             {outcomeFor.status === "upcoming" && (
-              <p className="text-sm text-white/65 -mt-1">Saving marks this visit as done.</p>
+              <p className="text-sm text-white/80 -mt-1">Saving marks this visit as done.</p>
             )}
             <div>
               <label htmlFor="appt-visit-notes" className={labelClass}>Visit notes</label>
@@ -1241,7 +1216,7 @@ function AppointmentsPage() {
                 value={outcomeText}
                 onChange={(e) => setOutcomeText(e.target.value)}
                 placeholder="What was said, decisions, next steps…"
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/30"
+                className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
                 style={inputStyle}
                 autoFocus
               />
@@ -1272,11 +1247,10 @@ function AppointmentsPage() {
       <ReportOptionsModal
         key={customizeKey}
         open={customizeOpen}
-        onClose={() => setCustomizeOpen(false)}
+        onClose={closeCustomize}
         onExport={(options) => {
-          setCustomizeOpen(false);
-          setReportPrefs(loadReportPrefs());
-          handleExport(options);
+          closeCustomize();
+          exportWith(options);
         }}
       />
 
