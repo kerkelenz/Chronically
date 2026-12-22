@@ -91,6 +91,8 @@ cp .env.example .env   # set EXPO_PUBLIC_API_URL to your computer's LAN address
 npx expo start         # then press i (iOS), a (Android), or scan with Expo Go
 ```
 
+Expo Go opens the app, but without the native sheets, widgets or app-icon menu. To see those, use `npx expo run:ios` / `npx expo run:android`, or an EAS build.
+
 EAS `preview` builds talk to staging and `production` builds to production (`mobile/eas.json`).
 
 ---

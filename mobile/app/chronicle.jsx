@@ -88,7 +88,7 @@ export default function ChronicleScreen() {
       >
         <View style={styles.pageHeader}>
           <TouchableOpacity
-            onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/profile"))}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace("/profile"))}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             activeOpacity={0.7}
             accessibilityRole="button"

@@ -96,6 +96,16 @@ that has run anywhere but your machine — write a new one.
 - Mobile: `FormSheet` / `SheetHeader` / `SheetFooter`, `ConfirmDialog`, `BottomSheet`
 - Web: `FormModal` / `ModalFooter` / `ConfirmDialog`
 
+On mobile, `BottomSheet` is the phone's native sheet. Pass `header`, `footer` and
+`children` (it scrolls the middle itself), and raise a `ConfirmDialog` through its
+`dialog` prop, never beside it: iOS won't show one over an open sheet otherwise.
+
+The mobile tab bar is native and holds five tabs at most (Android crashes on a
+sixth), so Profile opens from the avatar on Home. Wrap a new tab in `lazyTab`.
+
+Widgets and the app-icon menu show no health data: other people see a home
+screen. Haptics are two taps only, in `mobile/lib/haptics.js`.
+
 Fix spacing, behaviour or layout **in the kit**, never as a per-screen override.
 If one screen needs an exception, that's a signal the kit is wrong.
 

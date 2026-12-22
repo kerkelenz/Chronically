@@ -13,9 +13,12 @@ import {
   useWindowDimensions,
   Modal,
 } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import ScreenBackground from "../../components/ScreenBackground";
+import lazyTab from "../../components/lazyTab";
+import { useHeldSheet } from "../../lib/useHeldSheet";
+import { useRegisterOverlay } from "../../lib/overlayStack";
 import { PLUM_TINT, SOFT_ERROR } from "../../components/FormSheet";
 import FlaresSheet from "../../components/FlaresSheet";
 import { flareSinceLabel, flareCardLabel, localToday } from "../../theme/flareHelpers";
@@ -138,9 +141,10 @@ function formatApptLabel(dateStr) {
   return appt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export default function DashboardScreen() {
+function DashboardScreen() {
   const { user, updateUser } = useAuth();
   const router = useRouter();
+  const { quick } = useLocalSearchParams();
   const { width } = useWindowDimensions();
   const [checkIns, setCheckIns] = useState([]);
   const [appointments, setAppointments] = useState([]);
@@ -150,11 +154,13 @@ export default function DashboardScreen() {
   const [announcement, setAnnouncement] = useState(null);
   const [weather, setWeather] = useState([]);
   const [editingCheckIn, setEditingCheckIn] = useState(null);
+  useRegisterOverlay(!!editingCheckIn);
   const [editError, setEditError] = useState("");
   // null means "we don't know" — the fetch failed, so the block renders nothing
   // rather than offering to start a second flare blind.
   const [flares, setFlares] = useState(null);
   const [flareView, setFlareView] = useState(null); // "ease" | "edit", from the ongoing card
+  const flareSheet = useHeldSheet(flareView);
   const [celebration, setCelebration] = useState(null);
   const [showWelcome, setShowWelcome] = useState(false);
   const [showPrimer, setShowPrimer] = useState(false);
@@ -224,6 +230,8 @@ export default function DashboardScreen() {
   useEffect(() => {
     let active = true;
     if (!user || showWelcome || loading || checkIns.length === 0) return;
+    // a shortcut is about to open the check-in; ask when they are back from it
+    if (quick === "checkin") return;
     (async () => {
       if (await getPushDeclined()) return;
       const state = await getPermissionState();
@@ -418,6 +426,16 @@ export default function DashboardScreen() {
   const todayStr = new Date().toLocaleDateString("en-CA");
   const askSleep = !checkIns.some((c) => c.date === todayStr);
 
+  // "Check in" from a widget or the app icon's menu. It waits for this screen's
+  // data, because that is what knows whether sleep was already asked today.
+  useEffect(() => {
+    if (quick !== "checkin" || loading || showWelcome) return;
+    router.setParams({ quick: undefined });
+    // the error card, with its Retry, is the honest thing to show here
+    if (!error) openCheckIn(askSleep);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quick, loading, showWelcome]);
+
   // "Same as last time" — only offered when there's a check-in recent enough to
   // still mean something. Sleep is deliberately left out of the copy.
   const lastCheckIn = checkIns[0];
@@ -504,6 +522,8 @@ export default function DashboardScreen() {
     <ScreenBackground edges={["top", "left", "right"]}>
       <ScrollView
         ref={tipScroll.scrollRef}
+        // iOS: the bar floats over the content, so let the last card scroll clear of it
+        contentInsetAdjustmentBehavior="automatic"
         onScroll={tipScroll.onScroll}
         scrollEventThrottle={16}
         style={{ flex: 1 }}
@@ -519,7 +539,6 @@ export default function DashboardScreen() {
       >
         {/* Greeting */}
         <View style={styles.greetingRow}>
-          <Avatar user={user} size={36} />
           <View style={styles.greetingCol}>
             <Text style={styles.greeting}>
               {timeGreeting} {user?.username || "there"}
@@ -530,6 +549,16 @@ export default function DashboardScreen() {
                 : "Ready to check in?"}
             </Text>
           </View>
+          <TouchableOpacity
+            style={styles.profileBtn}
+            onPress={() => router.push("/profile")}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Profile"
+          >
+            <Avatar user={user} size={40} />
+            <Text style={styles.profileBtnText}>Profile</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Error */}
@@ -910,10 +939,11 @@ export default function DashboardScreen() {
         />
       )}
 
-      {flareView ? (
+      {flareSheet.value ? (
         <FlaresSheet
-          visible
-          mode={flareView}
+          key={flareSheet.key}
+          visible={flareSheet.visible}
+          mode={flareSheet.value}
           flare={(flares || []).find((f) => !f.endDate) || null}
           flares={flares || []}
           onClose={() => setFlareView(null)}
@@ -973,6 +1003,8 @@ const styles = StyleSheet.create({
     gap: 10,
     marginBottom: 16,
   },
+  profileBtn: { minWidth: 48, minHeight: 48, alignItems: "center", gap: 3 },
+  profileBtnText: { fontFamily: "Lato_700Bold", fontSize: 12, color: "white" },
   greetingCol: {
     flex: 1,
     gap: 2,
@@ -1415,3 +1447,5 @@ const styles = StyleSheet.create({
     color: "white",
   },
 });
+
+export default lazyTab(DashboardScreen);

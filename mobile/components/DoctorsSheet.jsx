@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet,
+  View, Text, TextInput, TouchableOpacity, StyleSheet,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import BottomSheet from "./BottomSheet";
@@ -111,90 +111,12 @@ export default function DoctorsSheet({ visible, onClose, doctors, onChanged }) {
       <BottomSheet
         visible={visible}
         onClose={closeAll}
-        scrollable={false}
-        cardStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
-      >
-        <SheetHeader
-          title={mode === "form" ? (editingId ? "Edit doctor" : "Add doctor") : "My doctors"}
-        />
-
-        <ScrollView
-          style={{ flexShrink: 1 }}
-          contentContainerStyle={styles.body}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {mode === "form" ? (
-            <>
-              <Text style={[formStyles.label, { marginTop: 0 }]}>Doctor name *</Text>
-              <TextInput
-                style={formStyles.input}
-                value={form.name}
-                onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
-                placeholder="Dr. Smith" accessibilityLabel="Doctor name, required"
-                placeholderTextColor="rgba(255,255,255,0.6)"
-                autoCapitalize="words"
-              />
-              <Text style={formStyles.label}>Specialty</Text>
-              <TextInput
-                style={formStyles.input}
-                value={form.specialty}
-                onChangeText={(v) => setForm((f) => ({ ...f, specialty: v }))}
-                placeholder="Neurology" accessibilityLabel="Specialty"
-                placeholderTextColor="rgba(255,255,255,0.6)"
-              />
-              <Text style={formStyles.label}>Location</Text>
-              <TextInput
-                style={formStyles.input}
-                value={form.location}
-                onChangeText={(v) => setForm((f) => ({ ...f, location: v }))}
-                placeholder="Hospital or clinic name" accessibilityLabel="Location"
-                placeholderTextColor="rgba(255,255,255,0.6)"
-              />
-            </>
-          ) : saved.length === 0 ? (
-            <Text style={styles.empty}>
-              Doctors you save show up here, and when you add an appointment.
-            </Text>
-          ) : (
-            <View style={styles.list}>
-              {error ? <Text style={styles.listError}>{error}</Text> : null}
-              {saved.map((doctor) => {
-                const detail = describeDoctor(doctor);
-                return (
-                  <View key={doctor.id} style={styles.row}>
-                    <View style={styles.rowText}>
-                      <Text style={styles.rowName} numberOfLines={1}>{doctor.name}</Text>
-                      {detail ? (
-                        <Text style={styles.rowDetail} numberOfLines={1}>{detail}</Text>
-                      ) : null}
-                    </View>
-                    <TouchableOpacity
-                      style={styles.iconBtn}
-                      onPress={() => openEdit(doctor)}
-                      activeOpacity={0.7}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Edit ${doctor.name}`}
-                    >
-                      <Ionicons name="pencil-outline" size={16} color="rgba(255,255,255,0.7)" />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.iconBtn}
-                      onPress={() => { setError(""); setRemoving(doctor); }}
-                      activeOpacity={0.7}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove ${doctor.name}`}
-                    >
-                      <Ionicons name="trash-outline" size={16} color="rgba(255,255,255,0.7)" />
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-            </View>
-          )}
-        </ScrollView>
-
-        {mode === "form" ? (
+        header={(
+          <SheetHeader
+            title={mode === "form" ? (editingId ? "Edit doctor" : "Add doctor") : "My doctors"}
+          />
+        )}
+        footer={mode === "form" ? (
           <SheetFooter
             onCancel={backToList}
             onSave={handleSave}
@@ -218,18 +140,89 @@ export default function DoctorsSheet({ visible, onClose, doctors, onChanged }) {
             </TouchableOpacity>
           </View>
         )}
+        dialog={(
+          <ConfirmDialog
+            visible={!!removing}
+            title={removing ? `Remove ${removing.name}?` : ""}
+            message="This only removes them from your saved list. Appointments you've already added aren't changed."
+            confirmLabel="Remove"
+            cancelLabel="Keep"
+            busy={removeBusy}
+            onCancel={() => setRemoving(null)}
+            onConfirm={handleRemove}
+          />
+        )}
+        bodyStyle={styles.body}
+      >
+        {mode === "form" ? (
+          <>
+            <Text style={[formStyles.label, { marginTop: 0 }]}>Doctor name *</Text>
+            <TextInput
+              style={formStyles.input}
+              value={form.name}
+              onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
+              placeholder="Dr. Smith" accessibilityLabel="Doctor name, required"
+              placeholderTextColor="rgba(255,255,255,0.6)"
+              autoCapitalize="words"
+            />
+            <Text style={formStyles.label}>Specialty</Text>
+            <TextInput
+              style={formStyles.input}
+              value={form.specialty}
+              onChangeText={(v) => setForm((f) => ({ ...f, specialty: v }))}
+              placeholder="Neurology" accessibilityLabel="Specialty"
+              placeholderTextColor="rgba(255,255,255,0.6)"
+            />
+            <Text style={formStyles.label}>Location</Text>
+            <TextInput
+              style={formStyles.input}
+              value={form.location}
+              onChangeText={(v) => setForm((f) => ({ ...f, location: v }))}
+              placeholder="Hospital or clinic name" accessibilityLabel="Location"
+              placeholderTextColor="rgba(255,255,255,0.6)"
+            />
+          </>
+        ) : saved.length === 0 ? (
+          <Text style={styles.empty}>
+            Doctors you save show up here, and when you add an appointment.
+          </Text>
+        ) : (
+          <View style={styles.list}>
+            {error ? <Text style={styles.listError}>{error}</Text> : null}
+            {saved.map((doctor) => {
+              const detail = describeDoctor(doctor);
+              return (
+                <View key={doctor.id} style={styles.row}>
+                  <View style={styles.rowText}>
+                    <Text style={styles.rowName} numberOfLines={1}>{doctor.name}</Text>
+                    {detail ? (
+                      <Text style={styles.rowDetail} numberOfLines={1}>{detail}</Text>
+                    ) : null}
+                  </View>
+                  <TouchableOpacity
+                    style={styles.iconBtn}
+                    onPress={() => openEdit(doctor)}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit ${doctor.name}`}
+                  >
+                    <Ionicons name="pencil-outline" size={16} color="rgba(255,255,255,0.7)" />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.iconBtn}
+                    onPress={() => { setError(""); setRemoving(doctor); }}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${doctor.name}`}
+                  >
+                    <Ionicons name="trash-outline" size={16} color="rgba(255,255,255,0.7)" />
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+          </View>
+        )}
       </BottomSheet>
-
-      <ConfirmDialog
-        visible={!!removing}
-        title={removing ? `Remove ${removing.name}?` : ""}
-        message="This only removes them from your saved list. Appointments you've already added aren't changed."
-        confirmLabel="Remove"
-        cancelLabel="Keep"
-        busy={removeBusy}
-        onCancel={() => setRemoving(null)}
-        onConfirm={handleRemove}
-      />
     </>
   );
 }

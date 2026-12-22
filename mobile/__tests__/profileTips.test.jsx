@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
-import ProfileScreen from "../app/(tabs)/profile";
+import ProfileScreen from "../app/profile";
 import { setTipsSignedIn } from "../lib/tipsStore";
 
 const mockApi = { tipsSeen: null, failDelete: false, deletes: [] };

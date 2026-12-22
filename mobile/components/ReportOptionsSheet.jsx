@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  View, Text, TouchableOpacity, ScrollView, StyleSheet, Platform,
+  View, Text, TouchableOpacity, StyleSheet, Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
@@ -168,74 +168,67 @@ export default function ReportOptionsSheet({ visible, onClose, onExport, prefs }
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      scrollable={false}
-      cardStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
+      header={<SheetHeader title="Customize report" subtitle="Choose the dates and what to include." />}
+      footer={(
+        <SheetFooter
+          onCancel={onClose}
+          onSave={exportNow}
+          saveLabel="Export"
+          canSave={!error}
+          error={error}
+        />
+      )}
+      bodyStyle={styles.body}
     >
-      <SheetHeader title="Customize report" subtitle="Choose the dates and what to include." />
+      <Text style={[formStyles.label, { marginTop: 0 }]}>Dates</Text>
+      <View accessibilityRole="radiogroup">
+        {RANGE_PRESETS.map((p) => radio(p.key, p.label))}
+        {radio(OTHER_CHOICES[0].key, OTHER_CHOICES[0].label)}
+        {choice === "since" ? (
+          <View style={styles.dates}>{dateRow("sinceFrom", "From")}</View>
+        ) : null}
+        {radio(OTHER_CHOICES[1].key, OTHER_CHOICES[1].label)}
+        {choice === "custom" ? (
+          <View style={styles.dates}>
+            {dateRow("customFrom", "From")}
+            {dateRow("customTo", "To")}
+          </View>
+        ) : null}
+      </View>
+      <Text style={styles.caption} accessibilityLiveRegion="polite">
+        {range ? describeRange(range) : ""}
+      </Text>
 
-      <ScrollView
-        style={{ flexShrink: 1 }}
-        contentContainerStyle={styles.body}
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={[formStyles.label, { marginTop: 0 }]}>Dates</Text>
-        <View accessibilityRole="radiogroup">
-          {RANGE_PRESETS.map((p) => radio(p.key, p.label))}
-          {radio(OTHER_CHOICES[0].key, OTHER_CHOICES[0].label)}
-          {choice === "since" ? (
-            <View style={styles.dates}>{dateRow("sinceFrom", "From")}</View>
-          ) : null}
-          {radio(OTHER_CHOICES[1].key, OTHER_CHOICES[1].label)}
-          {choice === "custom" ? (
-            <View style={styles.dates}>
-              {dateRow("customFrom", "From")}
-              {dateRow("customTo", "To")}
+      <Text style={formStyles.label}>Include</Text>
+      {REPORT_SECTIONS.map((s) => {
+        const checked = sections.has(s.key);
+        const disabled = NEEDS_DAILY_LOG.includes(s.key) && !sections.has("dailyLog");
+        return (
+          <TouchableOpacity
+            key={s.key}
+            style={[styles.row, disabled && styles.disabled]}
+            onPress={() => toggle(s.key)}
+            activeOpacity={disabled ? 1 : 0.75}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked, disabled }}
+            accessibilityLabel={s.label}
+          >
+            <View style={[styles.box, checked && styles.boxChecked]}>
+              {checked ? <Text style={styles.tick}>✓</Text> : null}
             </View>
-          ) : null}
-        </View>
-        <Text style={styles.caption} accessibilityLiveRegion="polite">
-          {range ? describeRange(range) : ""}
-        </Text>
-
-        <Text style={formStyles.label}>Include</Text>
-        {REPORT_SECTIONS.map((s) => {
-          const checked = sections.has(s.key);
-          const disabled = NEEDS_DAILY_LOG.includes(s.key) && !sections.has("dailyLog");
-          return (
-            <TouchableOpacity
-              key={s.key}
-              style={[styles.row, disabled && styles.disabled]}
-              onPress={() => toggle(s.key)}
-              activeOpacity={disabled ? 1 : 0.75}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked, disabled }}
-              accessibilityLabel={s.label}
-            >
-              <View style={[styles.box, checked && styles.boxChecked]}>
-                {checked ? <Text style={styles.tick}>✓</Text> : null}
-              </View>
-              <Text style={styles.rowLabel}>{s.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-        <TouchableOpacity
-          onPress={reset}
-          style={styles.reset}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Reset to default"
-        >
-          <Text style={styles.resetText}>Reset to default</Text>
-        </TouchableOpacity>
-      </ScrollView>
-
-      <SheetFooter
-        onCancel={onClose}
-        onSave={exportNow}
-        saveLabel="Export"
-        canSave={!error}
-        error={error}
-      />
+            <Text style={styles.rowLabel}>{s.label}</Text>
+          </TouchableOpacity>
+        );
+      })}
+      <TouchableOpacity
+        onPress={reset}
+        style={styles.reset}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel="Reset to default"
+      >
+        <Text style={styles.resetText}>Reset to default</Text>
+      </TouchableOpacity>
     </BottomSheet>
   );
 }

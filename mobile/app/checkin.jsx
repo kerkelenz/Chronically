@@ -35,6 +35,7 @@ import { useTipScroll } from "../lib/tipAnchors";
 import api from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { track } from "../lib/analytics";
+import { tapChoice, tapSaved } from "../lib/haptics";
 import { consumeDeliberateOpen } from "../lib/checkinNav";
 import { METRIC_LABELS } from "../theme/metrics";
 import { COMMON_SYMPTOMS, COMMON_MENTAL_SYMPTOMS, SYMPTOM_CATALOG } from "../theme/symptomCatalog";
@@ -516,6 +517,7 @@ export default function CheckInScreen() {
   }
 
   function toggleSymptom(s) {
+    tapChoice();
     setSymptoms((prev) =>
       prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s],
     );
@@ -570,6 +572,7 @@ export default function CheckInScreen() {
         }
       }
       track("checkin_completed");
+      tapSaved();
       setStep(8);
     } catch (err) {
       setError(

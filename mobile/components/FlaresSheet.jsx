@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Platform,
+  View, Text, TextInput, TouchableOpacity, StyleSheet, Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
@@ -166,106 +166,13 @@ export default function FlaresSheet({
       <BottomSheet
         visible={visible}
         onClose={closeAll}
-        scrollable={false}
-        cardStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
-      >
-        <SheetHeader
-          title={titles[view]}
-          subtitle={view === "start" ? "Mark the day it began. You can end it whenever it eases." : undefined}
-        />
-
-        <ScrollView
-          style={{ flexShrink: 1 }}
-          contentContainerStyle={styles.body}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {view === "list" ? (
-            flares.length === 0 ? (
-              <Text style={styles.empty}>
-                When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.
-              </Text>
-            ) : (
-              <View style={styles.list}>
-                {error ? <Text style={styles.listError}>{error}</Text> : null}
-                {flares.map((f) => (
-                  <View key={f.id} style={styles.row}>
-                    <Text style={styles.rowRange}>{formatFlareRange(f, today)}</Text>
-                    {f.note ? (
-                      <Text style={styles.rowNote} numberOfLines={2}>{f.note}</Text>
-                    ) : null}
-                    <View style={styles.rowActions}>
-                      <TouchableOpacity
-                        onPress={() => openForm("edit", f)}
-                        style={styles.rowBtn}
-                        activeOpacity={0.7}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Edit flare ${formatFlareRange(f, today)}`}
-                      >
-                        <Text style={styles.rowBtnText}>Edit</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => { setError(""); setRemoving(f); }}
-                        style={styles.rowBtn}
-                        activeOpacity={0.7}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Remove flare ${formatFlareRange(f, today)}`}
-                      >
-                        <Text style={styles.rowBtnText}>Remove</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )
-          ) : view === "ease" ? (
-            dateRow("endDate", "Ended")
-          ) : (
-            <>
-              {dateRow("startDate", "Started")}
-
-              {view !== "start" ? (
-                <>
-                  <TouchableOpacity
-                    style={styles.checkRow}
-                    onPress={() => setForm((f) => ({ ...f, stillGoing: !f.stillGoing }))}
-                    activeOpacity={0.75}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: !!form.stillGoing }}
-                    accessibilityLabel="Still going"
-                  >
-                    <View style={[styles.box, form.stillGoing && styles.boxChecked]}>
-                      {form.stillGoing ? <Text style={styles.tick}>✓</Text> : null}
-                    </View>
-                    <Text style={styles.checkLabel}>Still going</Text>
-                  </TouchableOpacity>
-                  {!form.stillGoing ? dateRow("endDate", "Ended") : null}
-                </>
-              ) : null}
-
-              <Text style={formStyles.label}>Note</Text>
-              <TextInput
-                style={styles.noteInput}
-                value={form.note}
-                onChangeText={(v) => setForm((f) => ({ ...f, note: v }))}
-                multiline
-                maxLength={NOTE_MAX}
-                blurOnSubmit
-                returnKeyType="done"
-                placeholder="Anything you want to remember about it"
-                placeholderTextColor="rgba(255,255,255,0.6)"
-                accessibilityLabel="Note"
-              />
-              {form.note.length >= NOTE_COUNTER_FROM ? (
-                <Text style={styles.counter} accessibilityLiveRegion="polite">
-                  {form.note.length}/{NOTE_MAX}
-                </Text>
-              ) : null}
-            </>
-          )}
-        </ScrollView>
-
-        {view === "list" ? (
+        header={(
+          <SheetHeader
+            title={titles[view]}
+            subtitle={view === "start" ? "Mark the day it began. You can end it whenever it eases." : undefined}
+          />
+        )}
+        footer={view === "list" ? (
           <View style={styles.listFooter}>
             <TouchableOpacity style={styles.closeBtn} onPress={closeAll} activeOpacity={0.6}>
               <Text style={styles.closeText}>Close</Text>
@@ -290,18 +197,104 @@ export default function FlaresSheet({
             error={error}
           />
         )}
-      </BottomSheet>
+        dialog={(
+          <ConfirmDialog
+            visible={!!removing}
+            title="Remove this flare?"
+            message="This only removes the dates you marked. Your check-ins aren't changed."
+            confirmLabel="Remove"
+            cancelLabel="Keep"
+            busy={removeBusy}
+            onCancel={() => setRemoving(null)}
+            onConfirm={remove}
+          />
+        )}
+        bodyStyle={styles.body}
+      >
+        {view === "list" ? (
+          flares.length === 0 ? (
+            <Text style={styles.empty}>
+              When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.
+            </Text>
+          ) : (
+            <View style={styles.list}>
+              {error ? <Text style={styles.listError}>{error}</Text> : null}
+              {flares.map((f) => (
+                <View key={f.id} style={styles.row}>
+                  <Text style={styles.rowRange}>{formatFlareRange(f, today)}</Text>
+                  {f.note ? (
+                    <Text style={styles.rowNote} numberOfLines={2}>{f.note}</Text>
+                  ) : null}
+                  <View style={styles.rowActions}>
+                    <TouchableOpacity
+                      onPress={() => openForm("edit", f)}
+                      style={styles.rowBtn}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit flare ${formatFlareRange(f, today)}`}
+                    >
+                      <Text style={styles.rowBtnText}>Edit</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => { setError(""); setRemoving(f); }}
+                      style={styles.rowBtn}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove flare ${formatFlareRange(f, today)}`}
+                    >
+                      <Text style={styles.rowBtnText}>Remove</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+            </View>
+          )
+        ) : view === "ease" ? (
+          dateRow("endDate", "Ended")
+        ) : (
+          <>
+            {dateRow("startDate", "Started")}
 
-      <ConfirmDialog
-        visible={!!removing}
-        title="Remove this flare?"
-        message="This only removes the dates you marked. Your check-ins aren't changed."
-        confirmLabel="Remove"
-        cancelLabel="Keep"
-        busy={removeBusy}
-        onCancel={() => setRemoving(null)}
-        onConfirm={remove}
-      />
+            {view !== "start" ? (
+              <>
+                <TouchableOpacity
+                  style={styles.checkRow}
+                  onPress={() => setForm((f) => ({ ...f, stillGoing: !f.stillGoing }))}
+                  activeOpacity={0.75}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: !!form.stillGoing }}
+                  accessibilityLabel="Still going"
+                >
+                  <View style={[styles.box, form.stillGoing && styles.boxChecked]}>
+                    {form.stillGoing ? <Text style={styles.tick}>✓</Text> : null}
+                  </View>
+                  <Text style={styles.checkLabel}>Still going</Text>
+                </TouchableOpacity>
+                {!form.stillGoing ? dateRow("endDate", "Ended") : null}
+              </>
+            ) : null}
+
+            <Text style={formStyles.label}>Note</Text>
+            <TextInput
+              style={styles.noteInput}
+              value={form.note}
+              onChangeText={(v) => setForm((f) => ({ ...f, note: v }))}
+              multiline
+              maxLength={NOTE_MAX}
+              blurOnSubmit
+              returnKeyType="done"
+              placeholder="Anything you want to remember about it"
+              placeholderTextColor="rgba(255,255,255,0.6)"
+              accessibilityLabel="Note"
+            />
+            {form.note.length >= NOTE_COUNTER_FROM ? (
+              <Text style={styles.counter} accessibilityLiveRegion="polite">
+                {form.note.length}/{NOTE_MAX}
+              </Text>
+            ) : null}
+          </>
+        )}
+      </BottomSheet>
     </>
   );
 }

@@ -40,11 +40,16 @@ export default function TrackingFocusSheet({ visible, current, onClose, onSaved 
   };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
-      <SheetHeader
-        title="Tracking focus"
-        subtitle="What would you like to keep track of? You can change this anytime. Everything stays searchable either way."
-      />
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      header={(
+        <SheetHeader
+          title="Tracking focus"
+          subtitle="What would you like to keep track of? You can change this anytime. Everything stays searchable either way."
+        />
+      )}
+    >
       <View style={styles.list}>
         {TRACKING_OPTIONS.map((o) => {
           const active = current === o.value;

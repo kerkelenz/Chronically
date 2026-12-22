@@ -60,7 +60,9 @@
           "color": "#7C6BAE",
           "defaultChannel": "default"
         }
-      ]
+      ],
+      "@bacons/apple-targets",
+      "./plugins/withAndroidShortcuts"
     ],
     "extra": {
       "router": {},

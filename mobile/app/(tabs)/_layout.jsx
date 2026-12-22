@@ -1,113 +1,53 @@
-import { Text } from "react-native";
-import { Tabs } from "expo-router";
+import { NativeTabs, Icon, Label, VectorIcon } from "expo-router/unstable-native-tabs";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
-function TabIcon({ name, color, size }) {
-  return <Ionicons name={name} size={size} color={color} />;
-}
+/**
+ * The phone's own tab bar: UITabBar on iOS (Liquid Glass from iOS 26), Material
+ * on Android. `unstable` is Expo's word for an API that may change between SDKs,
+ * so check this file first when upgrading.
+ *
+ * Five tabs is a hard limit. Android throws on a sixth and iOS folds it into a
+ * "More" list, so Profile lives behind the avatar on Home (app/profile.jsx).
+ *
+ * Native tabs mount every screen at launch. Each one is wrapped in lazyTab so
+ * it still waits for its first visit before it fetches or shows a tip.
+ */
+const TABS = [
+  { name: "index", label: "Home", family: Ionicons, icon: "home-outline", selected: "home" },
+  { name: "spoons", label: "Spoons", family: MaterialCommunityIcons, icon: "silverware-spoon", selected: "silverware-spoon" },
+  { name: "trends", label: "Trends", family: Ionicons, icon: "trending-up-outline", selected: "trending-up" },
+  { name: "medications", label: "Meds", family: Ionicons, icon: "medical-outline", selected: "medical" },
+  { name: "appointments", label: "Appts", family: Ionicons, icon: "calendar-outline", selected: "calendar" },
+];
+
+const ACTIVE = "#7C6BAE";
+// plum on the white bar is about 5.6:1; a faded lavender was about 1.9:1
+const INACTIVE = "rgba(90,58,96,0.8)";
 
 export default function TabLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: "#7C6BAE",
-        // The bar is white, not gradient, so the inactive tint is the brand plum
-        // (about 5.6:1 on white) rather than a faded lavender (about 1.9:1). The
-        // active tab is told apart by more than colour: a bold label, and the
-        // filled icon each screen already swaps in.
-        tabBarInactiveTintColor: "rgba(90,58,96,0.8)",
-        tabBarLabel: ({ focused, color, children }) => (
-          <Text style={{ color, fontSize: 11, fontFamily: focused ? "Lato_700Bold" : "Lato_400Regular" }}>
-            {children}
-          </Text>
-        ),
-        tabBarStyle: {
-          backgroundColor: "rgba(255,255,255,0.92)",
-          borderTopWidth: 1,
-          borderTopColor: "rgba(124,107,174,0.15)",
-          elevation: 0,
-        },
-        tabBarLabelStyle: {
-          fontFamily: "Lato_400Regular",
-          fontSize: 11,
-        },
-      }}
+    <NativeTabs
+      tintColor={ACTIVE}
+      iconColor={INACTIVE}
+      labelStyle={{ color: INACTIVE, fontFamily: "Lato_400Regular", fontSize: 11 }}
+      backgroundColor="rgba(255,255,255,0.92)"
+      // the bar keeps its fill at the end of a scroll, where the gradient is palest
+      disableTransparentOnScrollEdge
+      // Android: a pill behind the active icon, so it isn't told apart by colour alone
+      indicatorColor="rgba(124,107,174,0.18)"
+      labelVisibilityMode="labeled"
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "Home",
-          tabBarIcon: ({ color, size, focused }) => (
-            <TabIcon
-              name={focused ? "home" : "home-outline"}
-              color={color}
-              size={size}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="spoons"
-        options={{
-          title: "Spoons",
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="silverware-spoon" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="trends"
-        options={{
-          title: "Trends",
-          tabBarIcon: ({ color, size, focused }) => (
-            <TabIcon
-              name={focused ? "trending-up" : "trending-up-outline"}
-              color={color}
-              size={size}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="medications"
-        options={{
-          title: "Meds",
-          tabBarIcon: ({ color, size, focused }) => (
-            <TabIcon
-              name={focused ? "medical" : "medical-outline"}
-              color={color}
-              size={size}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="appointments"
-        options={{
-          title: "Appts",
-          tabBarIcon: ({ color, size, focused }) => (
-            <TabIcon
-              name={focused ? "calendar" : "calendar-outline"}
-              color={color}
-              size={size}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: "Profile",
-          tabBarIcon: ({ color, size, focused }) => (
-            <TabIcon
-              name={focused ? "person" : "person-outline"}
-              color={color}
-              size={size}
-            />
-          ),
-        }}
-      />
-    </Tabs>
+      {TABS.map((t) => (
+        <NativeTabs.Trigger key={t.name} name={t.name}>
+          <Icon
+            src={{
+              default: <VectorIcon family={t.family} name={t.icon} />,
+              selected: <VectorIcon family={t.family} name={t.selected} />,
+            }}
+          />
+          <Label>{t.label}</Label>
+        </NativeTabs.Trigger>
+      ))}
+    </NativeTabs>
   );
 }

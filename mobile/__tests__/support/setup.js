@@ -23,7 +23,10 @@ jest.mock("@react-native-community/datetimepicker", () => () => null);
 // stand them in; tests read the calls off router to see where a press went.
 jest.mock("expo-router", () => {
   const React = require("react");
-  const router = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), setParams: jest.fn() };
+  const router = {
+    push: jest.fn(), replace: jest.fn(), back: jest.fn(), setParams: jest.fn(),
+    navigate: jest.fn(), dismissTo: jest.fn(), canGoBack: jest.fn(() => true),
+  };
   return {
     router,
     useRouter: () => router,
@@ -34,3 +37,40 @@ jest.mock("expo-router", () => {
     Stack: { Screen: () => null },
   };
 });
+
+// The native sheet. The library's own mock renders its children whether or not
+// it is presented, which would let a closed sheet pass for an open one, so this
+// one follows present/dismiss like the real thing. `dragDown` on the ref stands
+// in for a swipe, the scrim or Android back: a dismissal nobody asked for in JS.
+jest.mock("@lodev09/react-native-true-sheet", () => {
+  const React = require("react");
+  class TrueSheet extends React.Component {
+    static last = null;
+    state = { up: false };
+    present = jest.fn(async () => {
+      TrueSheet.last = this;
+      this.setState({ up: true });
+      await Promise.resolve();
+      this.props.onWillPresent?.({});
+      this.props.onDidPresent?.({});
+    });
+    dismiss = jest.fn(async () => this.dragDown());
+    dragDown = async () => {
+      this.setState({ up: false });
+      await Promise.resolve();
+      this.props.onDidDismiss?.({});
+    };
+    render() {
+      return this.state.up ? this.props.children : null;
+    }
+  }
+  return { TrueSheet };
+});
+
+jest.mock("expo-haptics", () => ({
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  impactAsync: jest.fn(() => Promise.resolve()),
+  performAndroidHapticsAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: "light" },
+  AndroidHaptics: { Clock_Tick: "clock-tick", Confirm: "confirm" },
+}));

@@ -1,147 +1,190 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Modal, KeyboardAvoidingView, TouchableOpacity, View, ScrollView, Platform,
-  StyleSheet, Animated, Easing, AccessibilityInfo, useWindowDimensions,
+  View, ScrollView, TextInput, Keyboard, Platform, AccessibilityInfo, useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TrueSheet } from "@lodev09/react-native-true-sheet";
 import { useRegisterOverlay } from "../lib/overlayStack";
+import { isExpoGo } from "../lib/runtime";
+import { revealOffset } from "../lib/sheetScroll";
+import BottomSheetJs from "./BottomSheetJs";
+
+const MAX_FRACTION = 0.88;
+const android = Platform.OS === "android";
+const TOP_GAP = 16; // never closer to the status bar than this with a keyboard up
 
 /**
- * Slide-up bottom sheet with the app's standard frosted card, scrim,
- * tap-to-dismiss, and keyboard avoidance. By default the card scrolls, so a
- * filled-out form (or the keyboard on smaller iPhones) can never clip the
- * bottom action buttons. Sheets that manage their own inner ScrollView should
- * pass `scrollable={false}` to avoid nested scrolling.
+ * The app's bottom sheet: the phone's own sheet (UISheetPresentationController
+ * on iOS, Material on Android) in the app's frosted plum. Swipe down, the scrim
+ * and Android's back button all close it, and each one arrives as `onClose`.
  *
- * Animation is hand-driven (Modal `animationType="none"`) so the scrim fades
- * *in place* — the background darkens where it stands — while the card slides
- * up through it. A plain `animationType="slide"` would drag the whole tree up,
- * scrim included, which reads as the darkness travelling with the card.
+ *  - `header` and `footer` stay put; `children` scroll between them once the
+ *    sheet reaches its height limit. Short sheets hug their content.
+ *  - `dialog`: a ConfirmDialog this sheet can raise. It has to live inside the
+ *    sheet: iOS won't present a dialog from a screen that is already showing a
+ *    sheet, so one rendered beside it would never appear.
+ *  - `bodyStyle` replaces the scrolling body's padding.
+ *
+ * Expo Go has no native sheet, so it gets BottomSheetJs, with the same props.
  */
-export default function BottomSheet({
-  visible, onClose, children, maxHeight = "88%", cardStyle, scrollable = true,
-}) {
+export default function BottomSheet(props) {
+  return isExpoGo ? <BottomSheetJs {...props} /> : <NativeSheet {...props} />;
+}
+
+function useKeyboardHeight() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const ios = Platform.OS === "ios";
+    const show = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", (e) =>
+      setHeight(e?.endCoordinates?.height || 0));
+    const hide = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => setHeight(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  return height;
+}
+
+function NativeSheet({ visible, onClose, children, header, footer, dialog, bodyStyle }) {
   const insets = useSafeAreaInsets();
   const { height: winHeight } = useWindowDimensions();
-  // bottom-anchored card, so sliding it down by ~a screen height fully hides it
-  const OFFSCREEN = winHeight || 800;
+  const keyboard = useKeyboardHeight();
 
-  // the Modal stays mounted through the exit animation, then unmounts
-  const [mounted, setMounted] = useState(visible);
-  const [reduceMotion, setReduceMotion] = useState(false);
-  // while open, first-visit tips wait
-  useRegisterOverlay(mounted);
+  const sheet = useRef(null);
+  const wanted = useRef(false); // what the screen is asking for
+  const up = useRef(false); // what the native sheet is doing
+  const gone = useRef(null); // resolves a present() cut short by a dismissal
+  const closing = useRef(false); // we asked for this dismissal; the person didn't
+  const queue = useRef(Promise.resolve());
+  const reduceMotion = useRef(false);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
 
-  const scrimOpacity = useRef(new Animated.Value(visible ? 1 : 0)).current;
-  const translateY = useRef(new Animated.Value(visible ? 0 : OFFSCREEN)).current;
-  const cardOpacity = useRef(new Animated.Value(visible ? 1 : 0)).current; // reduce-motion only
+  // while open, and until it has finished leaving, first-visit tips wait
+  const [showing, setShowing] = useState(false);
+  useRegisterOverlay(!!visible || showing);
 
-  // respect the OS reduce-motion setting (subscribe on mount, like the confetti)
   useEffect(() => {
     let active = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((v) => { if (active) setReduceMotion(v); });
-    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
+    AccessibilityInfo.isReduceMotionEnabled?.()
+      .then((v) => { if (active) reduceMotion.current = !!v; })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.("reduceMotionChanged", (v) => { reduceMotion.current = !!v; });
     return () => { active = false; sub?.remove?.(); };
   }, []);
 
+  // Presenting and dismissing are native and take time. Queue them, and look at
+  // what is wanted when each one's turn comes, so a quick open-then-close can't
+  // leave the sheet and the screen disagreeing.
+  const settle = useCallback(() => {
+    queue.current = queue.current.then(async () => {
+      const node = sheet.current;
+      if (!node || wanted.current === up.current) return;
+      if (wanted.current) {
+        up.current = true;
+        try {
+          // Android never settles present() if the sheet is dismissed while it
+          // is still rising, which would hold up every later opening
+          await Promise.race([
+            node.present(0, !reduceMotion.current),
+            new Promise((resolve) => { gone.current = resolve; }),
+          ]);
+        } catch {
+          // it never appeared: tell the screen, or its button would stop working
+          up.current = false;
+          if (wanted.current) {
+            wanted.current = false;
+            onCloseRef.current?.();
+          }
+        }
+      } else {
+        closing.current = true;
+        try {
+          await node.dismiss(!reduceMotion.current);
+        } catch {
+          closing.current = false;
+        }
+        up.current = false;
+      }
+    });
+  }, []);
+
   useEffect(() => {
-    if (visible && !mounted) {
-      setMounted(true); // render first, animate in once the re-render lands
+    wanted.current = !!visible;
+    settle();
+  }, [visible, settle]);
+
+  const handleDismissed = () => {
+    setShowing(false);
+    gone.current?.();
+    if (closing.current) {
+      closing.current = false;
       return;
     }
-    if (visible && mounted) {
-      // reset to the closed pose, then rise + fade the scrim in place
-      scrimOpacity.setValue(0);
-      const anims = [
-        Animated.timing(scrimOpacity, { toValue: 1, duration: 180, useNativeDriver: true }),
-      ];
-      if (reduceMotion) {
-        translateY.setValue(0);
-        cardOpacity.setValue(0);
-        anims.push(Animated.timing(cardOpacity, { toValue: 1, duration: 180, useNativeDriver: true }));
-      } else {
-        translateY.setValue(OFFSCREEN);
-        cardOpacity.setValue(1);
-        anims.push(Animated.timing(translateY, {
-          toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true,
-        }));
-      }
-      Animated.parallel(anims).start();
+    // swiped down, tapped outside, or Android back
+    up.current = false;
+    if (wanted.current) {
+      wanted.current = false;
+      onCloseRef.current?.();
     }
-    if (!visible && mounted) {
-      // reverse: scrim fades where it stands, card descends, then unmount
-      const anims = [
-        Animated.timing(scrimOpacity, { toValue: 0, duration: 160, useNativeDriver: true }),
-      ];
-      if (reduceMotion) {
-        anims.push(Animated.timing(cardOpacity, { toValue: 0, duration: 160, useNativeDriver: true }));
-      } else {
-        anims.push(Animated.timing(translateY, {
-          toValue: OFFSCREEN, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true,
-        }));
-      }
-      Animated.parallel(anims).start(() => setMounted(false));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, mounted]);
+  };
+
+  // The keyboard lifts the sheet, which leaves less room above it: shrink the
+  // body to fit, then bring the field being typed in back into view.
+  const maxHeight = Math.min(
+    winHeight * MAX_FRACTION,
+    // Android's keyboard height leaves out the navigation bar beneath it
+    winHeight - keyboard - insets.top - TOP_GAP - (keyboard && android ? insets.bottom : 0),
+  );
+  const scroller = useRef(null);
+  const content = useRef(null);
+  const offset = useRef(0);
+  const viewport = useRef(0);
+  useEffect(() => {
+    if (!keyboard) return undefined;
+    const t = setTimeout(() => {
+      const input = TextInput.State.currentlyFocusedInput?.();
+      if (!input?.measureLayout || !content.current) return;
+      input.measureLayout(content.current, (_x, y, _w, h) => {
+        const to = revealOffset({ y, height: h, offset: offset.current, viewport: viewport.current });
+        if (to !== null) scroller.current?.scrollTo?.({ y: to, animated: !reduceMotion.current });
+      }, () => {});
+    }, 80);
+    return () => clearTimeout(t);
+  }, [keyboard]);
 
   return (
-    <Modal
-      animationType="none"
-      transparent
-      statusBarTranslucent
-      visible={mounted}
-      onRequestClose={onClose}
+    <TrueSheet
+      ref={sheet}
+      detents={["auto"]}
+      insetAdjustment="never"
+      backgroundColor="rgba(52,38,86,0.98)"
+      cornerRadius={24}
+      grabberOptions={{ color: "rgba(255,255,255,0.6)", adaptive: false }}
+      onWillPresent={() => setShowing(true)}
+      onDidDismiss={handleDismissed}
     >
-      <View style={styles.root}>
-        {/* scrim fades in place; tapping it (outside the card) dismisses */}
-        <Animated.View style={[StyleSheet.absoluteFill, styles.scrimBg, { opacity: scrimOpacity }]}>
-          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} />
-        </Animated.View>
-
-        {/* sliding layer: KAV keeps keyboard padding working around the card */}
-        <KeyboardAvoidingView
-          style={styles.avoider}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          pointerEvents="box-none"
+      <View style={{ maxHeight, paddingBottom: keyboard && android ? 4 : insets.bottom + 12 }}>
+        {header ? <View style={{ paddingTop: 6 }}>{header}</View> : null}
+        <ScrollView
+          ref={scroller}
+          style={{ flexGrow: 0, flexShrink: 1 }}
+          onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y; }}
+          onLayout={(e) => { viewport.current = e.nativeEvent.layout.height; }}
+          scrollEventThrottle={16}
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <Animated.View
-            style={{ transform: [{ translateY }], opacity: reduceMotion ? cardOpacity : 1 }}
+          <View
+            ref={content}
+            collapsable={false}
+            style={bodyStyle ?? { paddingHorizontal: 20, paddingTop: header ? 0 : 28, paddingBottom: 12 }}
           >
-            <View style={[styles.card, { maxHeight }, cardStyle]}>
-              {scrollable ? (
-                <ScrollView
-                  contentContainerStyle={{
-                    paddingHorizontal: 24,
-                    paddingTop: 24,
-                    paddingBottom: insets.bottom + 20,
-                  }}
-                  keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={false}
-                >
-                  {children}
-                </ScrollView>
-              ) : (
-                <View style={{ flexShrink: 1, paddingBottom: insets.bottom + 20 }}>{children}</View>
-              )}
-            </View>
-          </Animated.View>
-        </KeyboardAvoidingView>
+            {children}
+          </View>
+        </ScrollView>
+        {footer ?? null}
+        {dialog ?? null}
       </View>
-    </Modal>
+    </TrueSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  scrimBg: { backgroundColor: "rgba(0,0,0,0.5)" },
-  avoider: { flex: 1, justifyContent: "flex-end" },
-  card: {
-    backgroundColor: "rgba(52,38,86,0.98)",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-    overflow: "hidden",
-  },
-});

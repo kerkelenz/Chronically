@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, StyleSheet } from "react-native";
+import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
 import BottomSheet from "./BottomSheet";
 import { SheetHeader, SOFT_ERROR } from "./FormSheet";
 import { describeChange, describeChangeDate } from "../theme/medications";
@@ -40,58 +40,51 @@ export default function MedHistorySheet({ visible, med, onClose }) {
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      scrollable={false}
-      cardStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
+      header={<SheetHeader title={med ? `${med.name} history` : "History"} />}
+      footer={(
+        <View style={styles.footer}>
+          <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.6}>
+            <Text style={styles.closeText}>Close</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      bodyStyle={styles.body}
     >
-      <SheetHeader title={med ? `${med.name} history` : "History"} />
-
-      <ScrollView
-        style={{ flexShrink: 1 }}
-        contentContainerStyle={styles.body}
-        showsVerticalScrollIndicator={false}
-      >
-        {error ? (
-          <View style={{ gap: 8, alignItems: "flex-start" }}>
-            <Text style={styles.error}>{error}</Text>
-            <TouchableOpacity
-              onPress={load}
-              style={styles.retryBtn}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Try again"
+      {error ? (
+        <View style={{ gap: 8, alignItems: "flex-start" }}>
+          <Text style={styles.error}>{error}</Text>
+          <TouchableOpacity
+            onPress={load}
+            style={styles.retryBtn}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Try again"
+          >
+            <Text style={styles.retryText}>Try again</Text>
+          </TouchableOpacity>
+        </View>
+      ) : entries === null ? (
+        <View style={{ paddingVertical: 16, alignItems: "center" }}>
+          <ActivityIndicator color="white" />
+        </View>
+      ) : (
+        entries.map((entry, i) => {
+          const lines = describeChange(entry);
+          return (
+            <View
+              key={entry.id ?? `derived-${i}`}
+              style={styles.entry}
+              accessible
+              accessibilityLabel={`${describeChangeDate(entry.changedAt)}: ${lines.join(", ")}`}
             >
-              <Text style={styles.retryText}>Try again</Text>
-            </TouchableOpacity>
-          </View>
-        ) : entries === null ? (
-          <View style={{ paddingVertical: 16, alignItems: "center" }}>
-            <ActivityIndicator color="white" />
-          </View>
-        ) : (
-          entries.map((entry, i) => {
-            const lines = describeChange(entry);
-            return (
-              <View
-                key={entry.id ?? `derived-${i}`}
-                style={styles.entry}
-                accessible
-                accessibilityLabel={`${describeChangeDate(entry.changedAt)}: ${lines.join(", ")}`}
-              >
-                <Text style={styles.date}>{describeChangeDate(entry.changedAt)}</Text>
-                {lines.map((line, j) => (
-                  <Text key={j} style={styles.line}>{line}</Text>
-                ))}
-              </View>
-            );
-          })
-        )}
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.6}>
-          <Text style={styles.closeText}>Close</Text>
-        </TouchableOpacity>
-      </View>
+              <Text style={styles.date}>{describeChangeDate(entry.changedAt)}</Text>
+              {lines.map((line, j) => (
+                <Text key={j} style={styles.line}>{line}</Text>
+              ))}
+            </View>
+          );
+        })
+      )}
     </BottomSheet>
   );
 }

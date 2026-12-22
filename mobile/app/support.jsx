@@ -39,7 +39,7 @@ export default function SupportScreen() {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <TouchableOpacity
-            onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/profile"))}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace("/profile"))}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             activeOpacity={0.7}
             accessibilityRole="button"

@@ -41,3 +41,6 @@ nativewind-env.d.ts
 # generated native folders
 /ios
 /android
+
+# written by @bacons/apple-targets on every prebuild
+/targets/*/Assets.xcassets

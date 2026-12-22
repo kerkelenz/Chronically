@@ -11,6 +11,8 @@ import {
 } from "react-native";
 import { useFocusEffect } from "expo-router";
 import ScreenBackground from "../../components/ScreenBackground";
+import lazyTab from "../../components/lazyTab";
+import { useHeldSheet } from "../../lib/useHeldSheet";
 import MetricsLineChart from "../../components/MetricsLineChart";
 import AdherenceBars from "../../components/AdherenceBars";
 import AdherenceLineChart from "../../components/AdherenceLineChart";
@@ -53,7 +55,7 @@ function getAdherenceView(medications, medLogs, win) {
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 
-export default function TrendsScreen() {
+function TrendsScreen() {
   const { width } = useWindowDimensions();
   const { user } = useAuth();
   // the doctor report, the same export as Appointments
@@ -64,6 +66,7 @@ export default function TrendsScreen() {
   // from the ranged fetch in load().
   const [flares, setFlares] = useState([]);
   const [showFlares, setShowFlares] = useState(false);
+  const flareSheet = useHeldSheet(showFlares);
   const [medications, setMedications] = useState([]);
   const [appointments, setAppointments] = useState([]);
   const [rangeDays, setRangeDays] = useState(DEFAULT_RANGE_DAYS);
@@ -193,6 +196,8 @@ export default function TrendsScreen() {
     <ScreenBackground edges={["top", "left", "right"]}>
       <ScrollView
         ref={tipScroll.scrollRef}
+        // iOS: the bar floats over the content, so let the last card scroll clear of it
+        contentInsetAdjustmentBehavior="automatic"
         onScroll={tipScroll.onScroll}
         scrollEventThrottle={16}
         style={{ flex: 1 }}
@@ -414,9 +419,10 @@ export default function TrendsScreen() {
         }}
       />
 
-      {showFlares ? (
+      {flareSheet.value ? (
         <FlaresSheet
-          visible
+          key={flareSheet.key}
+          visible={flareSheet.visible}
           mode="list"
           flares={flares}
           onClose={() => setShowFlares(false)}
@@ -657,3 +663,5 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
 });
+
+export default lazyTab(TrendsScreen);

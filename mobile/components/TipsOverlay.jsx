@@ -9,13 +9,14 @@ import { TIPS, tipsToShow, tipCountLabel } from "../theme/tips";
 import { measureAnchor } from "../lib/tipAnchors";
 import { markTipsSeen } from "../lib/tipsStore";
 import { track } from "../lib/analytics";
+import { TAB_BAR_COVER } from "../lib/tabBar";
 
 import { TEXT_SECONDARY } from "../theme/surfaces";
 const PAD = 6;
 const GAP = 12;
 const GUTTER = 16;
 const CARD_EST_H = 190; // enough to decide above or below before the card lays out
-const TAB_BAR = 64;
+const TAB_BAR = TAB_BAR_COVER || 64;
 const SCRIM = "rgba(20,12,40,0.55)";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -152,7 +153,7 @@ export default function TipsOverlay({ screen, tipsSeen, onDone, scroll, bottomIn
       {/* full screen and touchable everywhere, so nothing reaches the app */}
       <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true}>
         <View style={[styles.scrim, { left: 0, top: 0, width: W, height: Math.max(0, hole.y) }]} />
-        <View style={[styles.scrim, { left: 0, top: hole.y + hole.h, width: W, height: Math.max(0, H - hole.y - hole.h) }]} />
+        <View style={[styles.scrim, { left: 0, top: hole.y + hole.h, width: W, bottom: 0 }]} />
         <View style={[styles.scrim, { left: 0, top: hole.y, width: Math.max(0, hole.x), height: hole.h }]} />
         <View style={[styles.scrim, { left: hole.x + hole.w, top: hole.y, width: Math.max(0, W - hole.x - hole.w), height: hole.h }]} />
         <Animated.View

@@ -19,8 +19,11 @@ import MedHistorySheet from "../../components/MedHistorySheet";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import ScreenBackground from "../../components/ScreenBackground";
+import lazyTab from "../../components/lazyTab";
 import api from "../../lib/api";
 import { track } from "../../lib/analytics";
+import { tapSaved } from "../../lib/haptics";
+import { useHeldSheet } from "../../lib/useHeldSheet";
 import { MedicationTypeIcon } from "../../components/SymptomIcon";
 import TipAnchor from "../../components/TipAnchor";
 import TipsOverlay from "../../components/TipsOverlay";
@@ -512,385 +515,380 @@ function MedModal({ visible, form, setForm, onSave, onCancel, saving, saveError 
   }
 
   return (
-    <BottomSheet visible={visible} onClose={onCancel} scrollable={false} cardStyle={{ paddingHorizontal: 0, paddingTop: 0 }}>
-          {/* Header */}
-          <SheetHeader title={form.id ? "Edit Medication" : "Add Medication"} />
+    <BottomSheet
+      visible={visible}
+      onClose={onCancel}
+      header={<SheetHeader title={form.id ? "Edit Medication" : "Add Medication"} />}
+      footer={(
+        <SheetFooter
+          onCancel={onCancel}
+          onSave={onSave}
+          saving={saving}
+          canSave={canSave}
+          error={saveError}
+        />
+      )}
+      bodyStyle={styles.modalBody}
+    >
+      {/* ── Name ── */}
+      <Text style={formStyles.label}>Name *</Text>
+      <TextInput
+        style={formStyles.input}
+        placeholder="e.g. Baclofen" accessibilityLabel="Name, required"
+        placeholderTextColor="rgba(255,255,255,0.6)"
+        value={form.name}
+        onChangeText={(v) => setForm({ ...form, name: v })}
+        returnKeyType="done"
+      />
 
-          <ScrollView
-            style={{ flexShrink: 1 }}
-            contentContainerStyle={styles.modalBody}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
+      {/* ── Form ── */}
+      <Text style={formStyles.label}>Form</Text>
+      <View style={styles.typeRow}>
+        {TYPE_OPTIONS.map((t) => (
+          <TouchableOpacity
+            key={t}
+            style={[
+              styles.typeBtn,
+              form.type === t && styles.typeBtnActive,
+            ]}
+            onPress={() => setForm({ ...form, type: t })}
+            activeOpacity={0.8}
           >
-            {/* ── Name ── */}
-            <Text style={formStyles.label}>Name *</Text>
-            <TextInput
-              style={formStyles.input}
-              placeholder="e.g. Baclofen" accessibilityLabel="Name, required"
-              placeholderTextColor="rgba(255,255,255,0.6)"
-              value={form.name}
-              onChangeText={(v) => setForm({ ...form, name: v })}
-              returnKeyType="done"
-            />
+            <MedicationTypeIcon type={t} size={18} color={form.type === t ? "white" : "rgba(255,255,255,0.7)"} />
+            <Text
+              style={[
+                styles.typeBtnLabel,
+                form.type === t && styles.typeBtnLabelActive,
+              ]}
+            >
+              {t.charAt(0).toUpperCase() + t.slice(1)}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
 
-            {/* ── Form ── */}
-            <Text style={formStyles.label}>Form</Text>
-            <View style={styles.typeRow}>
-              {TYPE_OPTIONS.map((t) => (
-                <TouchableOpacity
-                  key={t}
-                  style={[
-                    styles.typeBtn,
-                    form.type === t && styles.typeBtnActive,
-                  ]}
-                  onPress={() => setForm({ ...form, type: t })}
-                  activeOpacity={0.8}
-                >
-                  <MedicationTypeIcon type={t} size={18} color={form.type === t ? "white" : "rgba(255,255,255,0.7)"} />
-                  <Text
-                    style={[
-                      styles.typeBtnLabel,
-                      form.type === t && styles.typeBtnLabelActive,
-                    ]}
-                  >
-                    {t.charAt(0).toUpperCase() + t.slice(1)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+      {/* ── Dosage ── */}
+      <Text style={formStyles.label}>Dosage (optional)</Text>
+      <TextInput
+        style={formStyles.input}
+        placeholder="e.g. 20mg" accessibilityLabel="Dosage (optional)"
+        placeholderTextColor="rgba(255,255,255,0.6)"
+        value={form.dosage}
+        onChangeText={(v) => setForm({ ...form, dosage: v })}
+        returnKeyType="done"
+      />
 
-            {/* ── Dosage ── */}
-            <Text style={formStyles.label}>Dosage (optional)</Text>
-            <TextInput
-              style={formStyles.input}
-              placeholder="e.g. 20mg" accessibilityLabel="Dosage (optional)"
-              placeholderTextColor="rgba(255,255,255,0.6)"
-              value={form.dosage}
-              onChangeText={(v) => setForm({ ...form, dosage: v })}
-              returnKeyType="done"
-            />
+      {/* ── Schedule pattern ── */}
+      <Text style={formStyles.label}>Schedule</Text>
+      <View style={styles.patternRow}>
+        {PATTERN_OPTIONS.map((p) => (
+          <TouchableOpacity
+            key={p.key}
+            style={[
+              styles.patternChip,
+              form.pattern === p.key && styles.patternChipActive,
+            ]}
+            onPress={() => handlePatternChange(p.key)}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={[
+                styles.patternChipText,
+                form.pattern === p.key && styles.patternChipTextActive,
+              ]}
+            >
+              {p.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
 
-            {/* ── Schedule pattern ── */}
-            <Text style={formStyles.label}>Schedule</Text>
-            <View style={styles.patternRow}>
-              {PATTERN_OPTIONS.map((p) => (
-                <TouchableOpacity
-                  key={p.key}
-                  style={[
-                    styles.patternChip,
-                    form.pattern === p.key && styles.patternChipActive,
-                  ]}
-                  onPress={() => handlePatternChange(p.key)}
-                  activeOpacity={0.8}
-                >
-                  <Text
-                    style={[
-                      styles.patternChipText,
-                      form.pattern === p.key && styles.patternChipTextActive,
-                    ]}
-                  >
-                    {p.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* ── Specific days ── */}
-            {form.pattern === "specific_days" && (
-              <>
-                <Text style={formStyles.label}>Which days?</Text>
-                <View style={styles.dayRow}>
-                  {DAY_CHIPS.map(({ d, label }) => (
-                    <TouchableOpacity
-                      key={d}
-                      style={[
-                        styles.dayChip,
-                        form.daysOfWeek.includes(d) && styles.dayChipActive,
-                      ]}
-                      onPress={() => toggleDay(d)}
-                      activeOpacity={0.8}
-                    >
-                      <Text
-                        style={[
-                          styles.dayChipText,
-                          form.daysOfWeek.includes(d) && styles.dayChipTextActive,
-                        ]}
-                      >
-                        {label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                {needsDays && (
-                  <Text style={styles.fieldHint}>Pick at least one day.</Text>
-                )}
-              </>
-            )}
-
-            {/* ── Patch removal ── */}
-            {form.type === "patch" && (
-              <>
-                <Text style={formStyles.label}>Remove after how many hours?</Text>
-                <TextInput
-                  style={formStyles.input}
-                  keyboardType="number-pad"
-                  value={String(form.removalOffsetHours)} accessibilityLabel="Remove after how many hours?"
-                  onChangeText={(v) => {
-                    const n = parseInt(v, 10);
-                    if (!isNaN(n))
-                      setForm({
-                        ...form,
-                        removalOffsetHours: Math.min(168, Math.max(1, n)),
-                      });
-                  }}
-                  returnKeyType="done"
-                />
-                <Text style={styles.fieldHint}>
-                  We'll remind you this long after you log the patch on.
-                </Text>
-              </>
-            )}
-
-            {/* ── Every N days ── */}
-            {form.pattern === "every_n_days" && (
-              <>
-                <Text style={formStyles.label}>Every how many days?</Text>
-                <TextInput
-                  style={formStyles.input}
-                  keyboardType="number-pad"
-                  value={String(form.intervalDays)} accessibilityLabel="Every how many days?"
-                  onChangeText={(v) => {
-                    const n = parseInt(v, 10);
-                    if (!isNaN(n))
-                      setForm({
-                        ...form,
-                        intervalDays: Math.min(90, Math.max(1, n)),
-                      });
-                  }}
-                  returnKeyType="done"
-                />
-              </>
-            )}
-
-            {/* ── Start date (every N days + monthly) ── */}
-            {showStartDate && (
-              <>
-                <Text style={formStyles.label}>
-                  {form.pattern === "monthly" ? "Starts on (sets the day of the month)" : "Starting from"}
-                </Text>
-                <TouchableOpacity
-                  style={[styles.selectField, editingStartDate && styles.selectFieldActive]}
-                  onPress={() => {
-                    setEditingTimeIndex(null);
-                    setEditingStartDate((p) => !p);
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="calendar-outline" size={15} color="rgba(255,255,255,0.5)" />
-                  <Text style={[styles.selectFieldText, { marginLeft: 6, flex: 1 }]}>
-                    {formatYmd(form.startDate)}
-                  </Text>
-                </TouchableOpacity>
-                {editingStartDate && (
-                  <View style={styles.timePickerWrap}>
-                    <DateTimePicker
-                      mode="date"
-                      display={Platform.OS === "ios" ? "spinner" : "default"}
-                      value={form.startDate ? ymdToDate(form.startDate) : new Date()}
-                      onChange={handleStartDateChange}
-                      themeVariant="dark"
-                    />
-                    {Platform.OS === "ios" && (
-                      <TouchableOpacity
-                        style={styles.timePickerDoneBtn}
-                        onPress={() => setEditingStartDate(false)}
-                        activeOpacity={0.8}
-                      >
-                        <Text style={styles.timePickerDoneText}>Done</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                )}
-              </>
-            )}
-
-            {/* ── Times ── */}
-            {showTimes && (
-              <>
-                <Text style={formStyles.label}>
-                  Time{form.scheduledTimes.length === 1 ? "" : "s"} (optional — leave empty for anytime)
-                </Text>
-                {form.scheduledTimes.map((t, i) => (
-                  <View key={i} style={styles.timeRow}>
-                    <TouchableOpacity
-                      style={[
-                        styles.selectField,
-                        { flex: 1, marginBottom: 0 },
-                        editingTimeIndex === i && styles.selectFieldActive,
-                      ]}
-                      onPress={() => {
-                        setEditingStartDate(false);
-                        setEditingTimeIndex(editingTimeIndex === i ? null : i);
-                      }}
-                      activeOpacity={0.8}
-                    >
-                      <Ionicons
-                        name="time-outline"
-                        size={15}
-                        color="rgba(255,255,255,0.5)"
-                      />
-                      <Text style={[styles.selectFieldText, { marginLeft: 6, flex: 1 }]}>
-                        {formatTime(t || "08:00")}
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.timeRemoveBtn}
-                      onPress={() => removeTime(i)}
-                      activeOpacity={0.7}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove ${formatTime(t || "08:00")}`}
-                    >
-                      <Ionicons name="close" size={16} color="rgba(255,255,255,0.5)" />
-                    </TouchableOpacity>
-                  </View>
-                ))}
-
-                {form.scheduledTimes.length < MAX_TIMES && (
-                  <TouchableOpacity
-                    style={styles.addTimeBtn}
-                    onPress={addTime}
-                    activeOpacity={0.75}
-                  >
-                    <Ionicons name="add" size={14} color="rgba(255,255,255,0.75)" />
-                    <Text style={styles.addTimeBtnText}>Add time</Text>
-                  </TouchableOpacity>
-                )}
-
-                {/* Time picker — inline, only shown when a slot is being edited */}
-                {editingTimeIndex !== null && (
-                  <View style={styles.timePickerWrap}>
-                    <DateTimePicker
-                      mode="time"
-                      display={Platform.OS === "ios" ? "spinner" : "default"}
-                      value={timeStrToDate(
-                        form.scheduledTimes[editingTimeIndex] || "08:00"
-                      )}
-                      onChange={handleTimeChange}
-                      themeVariant="dark"
-                    />
-                    {Platform.OS === "ios" && (
-                      <TouchableOpacity
-                        style={styles.timePickerDoneBtn}
-                        onPress={() => setEditingTimeIndex(null)}
-                        activeOpacity={0.8}
-                      >
-                        <Text style={styles.timePickerDoneText}>Done</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                )}
-              </>
-            )}
-
-            {/* ── Notes ── */}
-            <Text style={formStyles.label}>Notes (optional)</Text>
-            <TextInput
-              style={[formStyles.input, formStyles.inputMultiline]}
-              placeholder="Any notes about this medication…" accessibilityLabel="Notes (optional)"
-              placeholderTextColor="rgba(255,255,255,0.6)"
-              value={form.notes}
-              onChangeText={(v) => setForm({ ...form, notes: v })}
-              multiline
-              numberOfLines={3}
-              textAlignVertical="top"
-            />
-
-            {/* Track supply — optional, collapsed until asked for. The count is
-                the user's own; nothing here tells them what to do with it. */}
-            {!supplyOpen ? (
+      {/* ── Specific days ── */}
+      {form.pattern === "specific_days" && (
+        <>
+          <Text style={formStyles.label}>Which days?</Text>
+          <View style={styles.dayRow}>
+            {DAY_CHIPS.map(({ d, label }) => (
               <TouchableOpacity
-                onPress={() => setSupplyOpen(true)}
-                style={styles.supplyToggleBtn}
+                key={d}
+                style={[
+                  styles.dayChip,
+                  form.daysOfWeek.includes(d) && styles.dayChipActive,
+                ]}
+                onPress={() => toggleDay(d)}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.dayChipText,
+                    form.daysOfWeek.includes(d) && styles.dayChipTextActive,
+                  ]}
+                >
+                  {label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {needsDays && (
+            <Text style={styles.fieldHint}>Pick at least one day.</Text>
+          )}
+        </>
+      )}
+
+      {/* ── Patch removal ── */}
+      {form.type === "patch" && (
+        <>
+          <Text style={formStyles.label}>Remove after how many hours?</Text>
+          <TextInput
+            style={formStyles.input}
+            keyboardType="number-pad"
+            value={String(form.removalOffsetHours)} accessibilityLabel="Remove after how many hours?"
+            onChangeText={(v) => {
+              const n = parseInt(v, 10);
+              if (!isNaN(n))
+                setForm({
+                  ...form,
+                  removalOffsetHours: Math.min(168, Math.max(1, n)),
+                });
+            }}
+            returnKeyType="done"
+          />
+          <Text style={styles.fieldHint}>
+            We'll remind you this long after you log the patch on.
+          </Text>
+        </>
+      )}
+
+      {/* ── Every N days ── */}
+      {form.pattern === "every_n_days" && (
+        <>
+          <Text style={formStyles.label}>Every how many days?</Text>
+          <TextInput
+            style={formStyles.input}
+            keyboardType="number-pad"
+            value={String(form.intervalDays)} accessibilityLabel="Every how many days?"
+            onChangeText={(v) => {
+              const n = parseInt(v, 10);
+              if (!isNaN(n))
+                setForm({
+                  ...form,
+                  intervalDays: Math.min(90, Math.max(1, n)),
+                });
+            }}
+            returnKeyType="done"
+          />
+        </>
+      )}
+
+      {/* ── Start date (every N days + monthly) ── */}
+      {showStartDate && (
+        <>
+          <Text style={formStyles.label}>
+            {form.pattern === "monthly" ? "Starts on (sets the day of the month)" : "Starting from"}
+          </Text>
+          <TouchableOpacity
+            style={[styles.selectField, editingStartDate && styles.selectFieldActive]}
+            onPress={() => {
+              setEditingTimeIndex(null);
+              setEditingStartDate((p) => !p);
+            }}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="calendar-outline" size={15} color="rgba(255,255,255,0.5)" />
+            <Text style={[styles.selectFieldText, { marginLeft: 6, flex: 1 }]}>
+              {formatYmd(form.startDate)}
+            </Text>
+          </TouchableOpacity>
+          {editingStartDate && (
+            <View style={styles.timePickerWrap}>
+              <DateTimePicker
+                mode="date"
+                display={Platform.OS === "ios" ? "spinner" : "default"}
+                value={form.startDate ? ymdToDate(form.startDate) : new Date()}
+                onChange={handleStartDateChange}
+                themeVariant="dark"
+              />
+              {Platform.OS === "ios" && (
+                <TouchableOpacity
+                  style={styles.timePickerDoneBtn}
+                  onPress={() => setEditingStartDate(false)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.timePickerDoneText}>Done</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+        </>
+      )}
+
+      {/* ── Times ── */}
+      {showTimes && (
+        <>
+          <Text style={formStyles.label}>
+            Time{form.scheduledTimes.length === 1 ? "" : "s"} (optional — leave empty for anytime)
+          </Text>
+          {form.scheduledTimes.map((t, i) => (
+            <View key={i} style={styles.timeRow}>
+              <TouchableOpacity
+                style={[
+                  styles.selectField,
+                  { flex: 1, marginBottom: 0 },
+                  editingTimeIndex === i && styles.selectFieldActive,
+                ]}
+                onPress={() => {
+                  setEditingStartDate(false);
+                  setEditingTimeIndex(editingTimeIndex === i ? null : i);
+                }}
+                activeOpacity={0.8}
+              >
+                <Ionicons
+                  name="time-outline"
+                  size={15}
+                  color="rgba(255,255,255,0.5)"
+                />
+                <Text style={[styles.selectFieldText, { marginLeft: 6, flex: 1 }]}>
+                  {formatTime(t || "08:00")}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.timeRemoveBtn}
+                onPress={() => removeTime(i)}
                 activeOpacity={0.7}
                 accessibilityRole="button"
-                accessibilityLabel="Track supply, optional"
+                accessibilityLabel={`Remove ${formatTime(t || "08:00")}`}
               >
-                <Text style={styles.supplyToggleText}>+ Track supply (optional)</Text>
+                <Ionicons name="close" size={16} color="rgba(255,255,255,0.5)" />
               </TouchableOpacity>
-            ) : (
-              <>
-                <Text style={formStyles.label}>How many on hand</Text>
-                <TextInput
-                  style={formStyles.input}
-                  placeholder="e.g. 60"
-                  placeholderTextColor="rgba(255,255,255,0.6)"
-                  value={form.supplyCount}
-                  onChangeText={(v) => setForm({ ...form, supplyCount: v, supplyDirty: true })}
-                  keyboardType="number-pad"
-                  accessibilityLabel="How many on hand"
-                />
-                <Text style={styles.supplyHint}>
-                  Pills, patches, pens — whatever you count by.
-                </Text>
+            </View>
+          ))}
 
-                <Text style={formStyles.label}>Per dose</Text>
-                <TextInput
-                  style={formStyles.input}
-                  value={form.unitsPerDose}
-                  onChangeText={(v) => setForm({ ...form, unitsPerDose: v })}
-                  keyboardType="decimal-pad"
-                  accessibilityLabel="Units per dose"
-                />
+          {form.scheduledTimes.length < MAX_TIMES && (
+            <TouchableOpacity
+              style={styles.addTimeBtn}
+              onPress={addTime}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="add" size={14} color="rgba(255,255,255,0.75)" />
+              <Text style={styles.addTimeBtnText}>Add time</Text>
+            </TouchableOpacity>
+          )}
 
-                {form.pattern === "as_needed" ? (
-                  <Text style={styles.supplyHint}>
-                    As-needed medications show a count, without an estimate.
-                  </Text>
-                ) : (
-                  <View style={styles.supplyRemindRow}>
-                    <TouchableOpacity
-                      onPress={() => setForm({ ...form, remindRefill: !form.remindRefill })}
-                      style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}
-                      activeOpacity={0.75}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: !!form.remindRefill }}
-                      accessibilityLabel="Remind me when running low"
-                    >
-                      <View style={[styles.checkBox, form.remindRefill && styles.checkBoxOn]}>
-                        {form.remindRefill ? <Text style={styles.checkTick}>✓</Text> : null}
-                      </View>
-                      <Text style={styles.supplyToggleText}>Remind me when about</Text>
-                    </TouchableOpacity>
-                    <TextInput
-                      style={[styles.supplyDaysInput, !form.remindRefill && { opacity: 0.5 }]}
-                      value={form.refillReminderDays}
-                      editable={!!form.remindRefill}
-                      onChangeText={(v) => setForm({ ...form, refillReminderDays: v })}
-                      keyboardType="number-pad"
-                      accessibilityLabel="Days left before reminding"
-                    />
-                    <Text style={styles.supplyToggleText}>days are left</Text>
-                  </View>
+          {/* Time picker — inline, only shown when a slot is being edited */}
+          {editingTimeIndex !== null && (
+            <View style={styles.timePickerWrap}>
+              <DateTimePicker
+                mode="time"
+                display={Platform.OS === "ios" ? "spinner" : "default"}
+                value={timeStrToDate(
+                  form.scheduledTimes[editingTimeIndex] || "08:00"
                 )}
-              </>
-            )}
-          </ScrollView>
+                onChange={handleTimeChange}
+                themeVariant="dark"
+              />
+              {Platform.OS === "ios" && (
+                <TouchableOpacity
+                  style={styles.timePickerDoneBtn}
+                  onPress={() => setEditingTimeIndex(null)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.timePickerDoneText}>Done</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+        </>
+      )}
 
-          {/* ── Footer (pinned) ── */}
-          <SheetFooter
-            onCancel={onCancel}
-            onSave={onSave}
-            saving={saving}
-            canSave={canSave}
-            error={saveError}
+      {/* ── Notes ── */}
+      <Text style={formStyles.label}>Notes (optional)</Text>
+      <TextInput
+        style={[formStyles.input, formStyles.inputMultiline]}
+        placeholder="Any notes about this medication…" accessibilityLabel="Notes (optional)"
+        placeholderTextColor="rgba(255,255,255,0.6)"
+        value={form.notes}
+        onChangeText={(v) => setForm({ ...form, notes: v })}
+        multiline
+        numberOfLines={3}
+        textAlignVertical="top"
+      />
+
+      {/* Track supply — optional, collapsed until asked for. The count is
+          the user's own; nothing here tells them what to do with it. */}
+      {!supplyOpen ? (
+        <TouchableOpacity
+          onPress={() => setSupplyOpen(true)}
+          style={styles.supplyToggleBtn}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Track supply, optional"
+        >
+          <Text style={styles.supplyToggleText}>+ Track supply (optional)</Text>
+        </TouchableOpacity>
+      ) : (
+        <>
+          <Text style={formStyles.label}>How many on hand</Text>
+          <TextInput
+            style={formStyles.input}
+            placeholder="e.g. 60"
+            placeholderTextColor="rgba(255,255,255,0.6)"
+            value={form.supplyCount}
+            onChangeText={(v) => setForm({ ...form, supplyCount: v, supplyDirty: true })}
+            keyboardType="number-pad"
+            accessibilityLabel="How many on hand"
           />
+          <Text style={styles.supplyHint}>
+            Pills, patches, pens — whatever you count by.
+          </Text>
+
+          <Text style={formStyles.label}>Per dose</Text>
+          <TextInput
+            style={formStyles.input}
+            value={form.unitsPerDose}
+            onChangeText={(v) => setForm({ ...form, unitsPerDose: v })}
+            keyboardType="decimal-pad"
+            accessibilityLabel="Units per dose"
+          />
+
+          {form.pattern === "as_needed" ? (
+            <Text style={styles.supplyHint}>
+              As-needed medications show a count, without an estimate.
+            </Text>
+          ) : (
+            <View style={styles.supplyRemindRow}>
+              <TouchableOpacity
+                onPress={() => setForm({ ...form, remindRefill: !form.remindRefill })}
+                style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 }}
+                activeOpacity={0.75}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: !!form.remindRefill }}
+                accessibilityLabel="Remind me when running low"
+              >
+                <View style={[styles.checkBox, form.remindRefill && styles.checkBoxOn]}>
+                  {form.remindRefill ? <Text style={styles.checkTick}>✓</Text> : null}
+                </View>
+                <Text style={styles.supplyToggleText}>Remind me when about</Text>
+              </TouchableOpacity>
+              <TextInput
+                style={[styles.supplyDaysInput, !form.remindRefill && { opacity: 0.5 }]}
+                value={form.refillReminderDays}
+                editable={!!form.remindRefill}
+                onChangeText={(v) => setForm({ ...form, refillReminderDays: v })}
+                keyboardType="number-pad"
+                accessibilityLabel="Days left before reminding"
+              />
+              <Text style={styles.supplyToggleText}>days are left</Text>
+            </View>
+          )}
+        </>
+      )}
     </BottomSheet>
   );
 }
 
 // ── MedicationsScreen ─────────────────────────────────────────────────────────
 
-export default function MedicationsScreen() {
+function MedicationsScreen() {
   const [medications, setMedications] = useState([]);
   const [weekLogs, setWeekLogs] = useState([]); // last 7 days incl. today
   const [loading, setLoading] = useState(true);
@@ -913,6 +911,7 @@ export default function MedicationsScreen() {
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [refillFor, setRefillFor] = useState(null);
   const [historyFor, setHistoryFor] = useState(null);
+  const history = useHeldSheet(historyFor);
   // set when a "did it help?" push brought us here
   const [helpedPrompt, setHelpedPrompt] = useState(null);
   const [refillCount, setRefillCount] = useState("");
@@ -996,6 +995,7 @@ export default function MedicationsScreen() {
       track("medication_logged", { status: "taken" });
       setWeekLogs((prev) => [...prev, res.data.log]);
       applyMedFromLog(res);
+      tapSaved();
     } catch {
       setActionError(doseKey);
     } finally {
@@ -1018,6 +1018,7 @@ export default function MedicationsScreen() {
       track("medication_logged", { status: "skipped" });
       setWeekLogs((prev) => [...prev, res.data.log]);
       applyMedFromLog(res);
+      tapSaved();
     } catch {
       setActionError(doseKey);
     } finally {
@@ -1059,6 +1060,7 @@ export default function MedicationsScreen() {
       track("medication_logged", { status: "taken" });
       setWeekLogs((prev) => [...prev, res.data.log]);
       applyMedFromLog(res);
+      tapSaved();
     } catch {
       setActionError(doseKey);
     } finally {
@@ -1347,6 +1349,8 @@ export default function MedicationsScreen() {
     <ScreenBackground edges={["top", "left", "right"]}>
       <ScrollView
         ref={tipScroll.scrollRef}
+        // iOS: the bar floats over the content, so let the last card scroll clear of it
+        contentInsetAdjustmentBehavior="automatic"
         onScroll={tipScroll.onScroll}
         scrollEventThrottle={16}
         style={{ flex: 1 }}
@@ -1624,11 +1628,18 @@ export default function MedicationsScreen() {
       <BottomSheet
         visible={!!refillFor}
         onClose={() => setRefillFor(null)}
-        scrollable={false}
-        cardStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
+        header={<SheetHeader title={refillFor ? `Refilled ${refillFor.name}` : ""} />}
+        footer={(
+          <SheetFooter
+            onCancel={() => setRefillFor(null)}
+            onSave={handleRefill}
+            saving={refillBusy}
+            canSave={refillCount !== ""}
+            error={refillError}
+          />
+        )}
       >
-        <SheetHeader title={refillFor ? `Refilled ${refillFor.name}` : ""} />
-        <View style={{ paddingHorizontal: 20 }}>
+        <View>
           <Text style={[formStyles.label, { marginTop: 0 }]}>How many now?</Text>
           <TextInput
             style={formStyles.input}
@@ -1638,13 +1649,6 @@ export default function MedicationsScreen() {
             accessibilityLabel="How many now?"
           />
         </View>
-        <SheetFooter
-          onCancel={() => setRefillFor(null)}
-          onSave={handleRefill}
-          saving={refillBusy}
-          canSave={refillCount !== ""}
-          error={refillError}
-        />
       </BottomSheet>
 
       {/* Opened by tapping the "Did it help?" push. One tap answers and closes;
@@ -1652,13 +1656,13 @@ export default function MedicationsScreen() {
       <BottomSheet
         visible={!!helpedPrompt}
         onClose={() => setHelpedPrompt(null)}
-        scrollable={false}
-        cardStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
+        header={(
+          <SheetHeader
+            title={helpedPrompt ? `Did ${helpedPrompt.med.name} help?` : ""}
+            subtitle={helpedPrompt ? `Taken at ${formatTakenAt(helpedPrompt.log.takenAt)}` : undefined}
+          />
+        )}
       >
-        <SheetHeader
-          title={helpedPrompt ? `Did ${helpedPrompt.med.name} help?` : ""}
-          subtitle={helpedPrompt ? `Taken at ${formatTakenAt(helpedPrompt.log.takenAt)}` : undefined}
-        />
         <View style={styles.helpedSheetBody}>
           {HELPED_CHOICES.map((choice) => (
             <TouchableOpacity
@@ -1688,10 +1692,11 @@ export default function MedicationsScreen() {
         </View>
       </BottomSheet>
 
-      {historyFor ? (
+      {history.value ? (
         <MedHistorySheet
-          visible
-          med={historyFor}
+          key={history.key}
+          visible={history.visible}
+          med={history.value}
           onClose={() => setHistoryFor(null)}
         />
       ) : null}
@@ -1958,7 +1963,7 @@ const styles = StyleSheet.create({
   },
 
   // PRN lane
-  helpedSheetBody: { paddingHorizontal: 20, paddingBottom: 20, gap: 10 },
+  helpedSheetBody: { paddingBottom: 8, gap: 10 },
   helpedSheetChip: {
     backgroundColor: "rgba(255,255,255,0.12)",
     borderWidth: 1,
@@ -2386,3 +2391,5 @@ const styles = StyleSheet.create({
     color: "#7C6BAE",
   },
 });
+
+export default lazyTab(MedicationsScreen);

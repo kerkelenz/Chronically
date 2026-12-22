@@ -12,6 +12,7 @@ import { track } from "../lib/analytics";
 import { WELCOME_STEPS, WELCOME_FEATURES, WELCOME_PRIVACY, welcomeStepLabel } from "../theme/tips";
 
 import { TEXT_SECONDARY } from "../theme/surfaces";
+import { useRegisterOverlay } from "../lib/overlayStack";
 const ICONS = {
   checkin: <Ionicons name="checkmark-circle-outline" size={22} color="white" />,
   spoons: <MaterialCommunityIcons name="silverware-spoon" size={22} color="white" />,
@@ -27,6 +28,7 @@ const ICONS = {
  * client/src/components/WelcomeModal.jsx — the copy is shared via theme/tips.js.
  */
 export default function WelcomeModal({ onClose, onTrackingChange, replay = false }) {
+  useRegisterOverlay(true); // shortcuts wait behind it
   const { user, updateUser } = useAuth();
   const [step, setStep] = useState(0);
   // Preselected, and left alone if they skip — nobody is made to answer this

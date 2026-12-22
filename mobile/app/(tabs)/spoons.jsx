@@ -12,7 +12,6 @@ import {
   Platform,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import BottomSheet from "../../components/BottomSheet";
 import { SheetHeader, SheetFooter, formStyles } from "../../components/FormSheet";
 import ConfirmDialog from "../../components/ConfirmDialog";
@@ -20,6 +19,8 @@ import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Circle } from "react-native-svg";
 import ScreenBackground from "../../components/ScreenBackground";
+import lazyTab from "../../components/lazyTab";
+import { useRegisterOverlay } from "../../lib/overlayStack";
 import Card from "../../components/Card";
 import api from "../../lib/api";
 import TipAnchor from "../../components/TipAnchor";
@@ -519,8 +520,7 @@ function LegendItem({ color, label, dot }) {
 
 // ── Main screen ───────────────────────────────────────────────────────────────
 
-export default function SpoonCenterScreen() {
-  const insets = useSafeAreaInsets();
+function SpoonCenterScreen() {
 
   const [selectedDate, setSelectedDate] = useState(todayStr());
   const [day, setDay] = useState(null);
@@ -1002,7 +1002,6 @@ export default function SpoonCenterScreen() {
   const isPast = selectedDate < today;
   const isFuture = selectedDate > today;
   const pinnedActivities = activities.filter((a) => a.pinned);
-  const bottomPad = insets.bottom + 72;
 
   // library sorted routine-first, then alphabetical
   const sortedActivities = [...activities].sort((a, b) => {
@@ -1071,6 +1070,7 @@ export default function SpoonCenterScreen() {
 
   // ── Loading state ──────────────────────────────────────────────────────────
 
+  useRegisterOverlay(showBaseline || showBudget);
   const tips = useScreenTips("spoons", {
     blocked: loading || showBaseline || showAdd || showBudget || showNoteEditor || clearConfirm,
   });
@@ -1094,10 +1094,12 @@ export default function SpoonCenterScreen() {
     <ScreenBackground edges={["top", "left", "right"]}>
       <ScrollView
         ref={tipScroll.scrollRef}
+        // iOS: the bar floats over the content, so let the last card scroll clear of it
+        contentInsetAdjustmentBehavior="automatic"
         onScroll={tipScroll.onScroll}
         scrollEventThrottle={16}
         style={{ flex: 1 }}
-        contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: 32 }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -1480,40 +1482,34 @@ export default function SpoonCenterScreen() {
       <BottomSheet
         visible={showNoteEditor}
         onClose={() => setShowNoteEditor(false)}
-        scrollable={false}
-        cardStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
-      >
-        <SheetHeader title="A note about this day" />
-        <ScrollView
-          style={{ flexShrink: 1 }}
-          contentContainerStyle={styles.reflectSheetBody}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <Text style={formStyles.label}>Note (optional)</Text>
-          <TextInput
-            style={styles.reflectNoteInput}
-            value={noteDraft}
-            onChangeText={setNoteDraft}
-            multiline
-            maxLength={REFLECTION_NOTE_MAX}
-            blurOnSubmit
-            returnKeyType="done"
-            placeholder="What made it lighter or heavier?"
-            placeholderTextColor="rgba(255,255,255,0.6)"
-            accessibilityLabel="Note (optional)"
+        header={<SheetHeader title="A note about this day" />}
+        footer={(
+          <SheetFooter
+            onCancel={() => setShowNoteEditor(false)}
+            onSave={saveReflectionNote}
+            canSave={noteDraft.length <= REFLECTION_NOTE_MAX}
           />
-          {noteDraft.length >= REFLECTION_COUNTER_FROM ? (
-            <Text style={styles.reflectCounter} accessibilityLiveRegion="polite">
-              {noteDraft.length}/{REFLECTION_NOTE_MAX}
-            </Text>
-          ) : null}
-        </ScrollView>
-        <SheetFooter
-          onCancel={() => setShowNoteEditor(false)}
-          onSave={saveReflectionNote}
-          canSave={noteDraft.length <= REFLECTION_NOTE_MAX}
+        )}
+        bodyStyle={styles.reflectSheetBody}
+      >
+        <Text style={formStyles.label}>Note (optional)</Text>
+        <TextInput
+          style={styles.reflectNoteInput}
+          value={noteDraft}
+          onChangeText={setNoteDraft}
+          multiline
+          maxLength={REFLECTION_NOTE_MAX}
+          blurOnSubmit
+          returnKeyType="done"
+          placeholder="What made it lighter or heavier?"
+          placeholderTextColor="rgba(255,255,255,0.6)"
+          accessibilityLabel="Note (optional)"
         />
+        {noteDraft.length >= REFLECTION_COUNTER_FROM ? (
+          <Text style={styles.reflectCounter} accessibilityLiveRegion="polite">
+            {noteDraft.length}/{REFLECTION_NOTE_MAX}
+          </Text>
+        ) : null}
       </BottomSheet>
 
       <ConfirmDialog
@@ -1527,127 +1523,123 @@ export default function SpoonCenterScreen() {
       />
 
       {/* ── Add Activity Sheet ──────────────────────────────────────────────── */}
-      <BottomSheet visible={showAdd} onClose={() => setShowAdd(false)} scrollable={false} cardStyle={{ paddingHorizontal: 0, paddingTop: 0 }}>
-            {/* Sheet header */}
-            <SheetHeader
-              title="Add to day"
-              right={(
-                <View style={styles.sheetHeaderRight}>
+      <BottomSheet
+        visible={showAdd}
+        onClose={() => setShowAdd(false)}
+        header={(
+          <SheetHeader
+            title="Add to day"
+            right={(
+              <View style={styles.sheetHeaderRight}>
+                <TouchableOpacity
+                  onPress={() => setEditingCosts((v) => !v)}
+                  style={[styles.editCostsBtn, editingCosts && styles.editCostsBtnActive]}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.editCostsBtnText}>
+                    {editingCosts ? "Done editing" : "Edit costs"}
+                  </Text>
+                </TouchableOpacity>
+          </View>
+        )}
+            />
+        )}
+        footer={<SheetFooter onSave={() => setShowAdd(false)} saveLabel="Done" />}
+        bodyStyle={{ paddingBottom: 12 }}
+      >
+        {/* Library rows */}
+        {hasPinned && <Text style={styles.routineLabel}>Routine</Text>}
+        {sortedActivities.length === 0 ? (
+          <Text style={[styles.emptyText, { padding: 16 }]}>
+            No activities in library yet.
+          </Text>
+        ) : (
+          sortedActivities.map((act) => (
+            <TouchableOpacity
+              key={act.id}
+              style={styles.libraryRow}
+              onPress={!editingCosts ? () => addFromLibrary(act) : undefined}
+              activeOpacity={editingCosts ? 1 : 0.72}
+            >
+              {!editingCosts ? (
+                <>
+                  <Text style={styles.libraryName}>{act.name}</Text>
+                  <Text style={styles.libraryCost}>{act.cost} {act.cost === 1 ? "spoon" : "spoons"}</Text>
                   <TouchableOpacity
-                    onPress={() => setEditingCosts((v) => !v)}
-                    style={[styles.editCostsBtn, editingCosts && styles.editCostsBtnActive]}
+                    onPress={() => togglePin(act)}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      act.pinned
+                        ? `Unpin ${act.name} from routine`
+                        : `Pin ${act.name} to routine`
+                    }
+                  >
+                    <Ionicons
+                      name={act.pinned ? "pin" : "pin-outline"}
+                      size={16}
+                      color={act.pinned ? "#B7A6D9" : "rgba(255,255,255,0.4)"}
+                    />
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <>
+                  <Text style={[styles.libraryName, { flex: 1 }]}>{act.name}</Text>
+                  <TextInput
+                    key={`cost-${act.id}-${act.cost}`}
+                    style={styles.costInput}
+                    keyboardType="number-pad"
+                    defaultValue={String(act.cost)} accessibilityLabel={`Spoon cost for ${act.name}`}
+                    onEndEditing={(e) => updateActivityCost(act.id, e.nativeEvent.text)}
+                    selectTextOnFocus
+                  />
+                  <TouchableOpacity
+                    onPress={() => archiveActivity(act.id)}
+                    style={styles.hideBtn}
                     activeOpacity={0.8}
                   >
-                    <Text style={styles.editCostsBtnText}>
-                      {editingCosts ? "Done editing" : "Edit costs"}
-                    </Text>
+                    <Text style={styles.hideBtnText}>Hide</Text>
                   </TouchableOpacity>
-                </View>
+                </>
               )}
+            </TouchableOpacity>
+          ))
+        )}
+
+        {/* Custom activity form */}
+        <View style={styles.customSection}>
+          <Text style={styles.sectionLabel}>Add a custom activity</Text>
+          <View style={styles.customRow}>
+            <TextInput
+              style={styles.customNameInput}
+              placeholder="Activity name" accessibilityLabel="Activity name"
+              placeholderTextColor="rgba(255,255,255,0.6)"
+              value={customName}
+              onChangeText={setCustomName}
+              returnKeyType="done"
             />
-
-            <ScrollView
-              contentContainerStyle={{ paddingBottom: 12 }}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-            >
-              {/* Library rows */}
-              {hasPinned && <Text style={styles.routineLabel}>Routine</Text>}
-              {sortedActivities.length === 0 ? (
-                <Text style={[styles.emptyText, { padding: 16 }]}>
-                  No activities in library yet.
-                </Text>
-              ) : (
-                sortedActivities.map((act) => (
-                  <TouchableOpacity
-                    key={act.id}
-                    style={styles.libraryRow}
-                    onPress={!editingCosts ? () => addFromLibrary(act) : undefined}
-                    activeOpacity={editingCosts ? 1 : 0.72}
-                  >
-                    {!editingCosts ? (
-                      <>
-                        <Text style={styles.libraryName}>{act.name}</Text>
-                        <Text style={styles.libraryCost}>{act.cost} {act.cost === 1 ? "spoon" : "spoons"}</Text>
-                        <TouchableOpacity
-                          onPress={() => togglePin(act)}
-                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                          activeOpacity={0.7}
-                          accessibilityRole="button"
-                          accessibilityLabel={
-                            act.pinned
-                              ? `Unpin ${act.name} from routine`
-                              : `Pin ${act.name} to routine`
-                          }
-                        >
-                          <Ionicons
-                            name={act.pinned ? "pin" : "pin-outline"}
-                            size={16}
-                            color={act.pinned ? "#B7A6D9" : "rgba(255,255,255,0.4)"}
-                          />
-                        </TouchableOpacity>
-                      </>
-                    ) : (
-                      <>
-                        <Text style={[styles.libraryName, { flex: 1 }]}>{act.name}</Text>
-                        <TextInput
-                          key={`cost-${act.id}-${act.cost}`}
-                          style={styles.costInput}
-                          keyboardType="number-pad"
-                          defaultValue={String(act.cost)} accessibilityLabel={`Spoon cost for ${act.name}`}
-                          onEndEditing={(e) => updateActivityCost(act.id, e.nativeEvent.text)}
-                          selectTextOnFocus
-                        />
-                        <TouchableOpacity
-                          onPress={() => archiveActivity(act.id)}
-                          style={styles.hideBtn}
-                          activeOpacity={0.8}
-                        >
-                          <Text style={styles.hideBtnText}>Hide</Text>
-                        </TouchableOpacity>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                ))
-              )}
-
-              {/* Custom activity form */}
-              <View style={styles.customSection}>
-                <Text style={styles.sectionLabel}>Add a custom activity</Text>
-                <View style={styles.customRow}>
-                  <TextInput
-                    style={styles.customNameInput}
-                    placeholder="Activity name" accessibilityLabel="Activity name"
-                    placeholderTextColor="rgba(255,255,255,0.6)"
-                    value={customName}
-                    onChangeText={setCustomName}
-                    returnKeyType="done"
-                  />
-                  <TextInput
-                    style={styles.customCostInput}
-                    placeholder="Cost" accessibilityLabel="Spoon cost"
-                    placeholderTextColor="rgba(255,255,255,0.6)"
-                    keyboardType="number-pad"
-                    value={customCost}
-                    onChangeText={setCustomCost}
-                  />
-                </View>
-                <TouchableOpacity
-                  style={[
-                    styles.primaryBtn,
-                    (!customName.trim() || !customCost) && styles.btnDisabled,
-                  ]}
-                  onPress={addCustomActivity}
-                  disabled={!customName.trim() || !customCost}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.primaryBtnText}>Add &amp; save to library</Text>
-                </TouchableOpacity>
-              </View>
-            </ScrollView>
-
-            {/* Single-action footer — taps apply immediately, nothing to cancel */}
-            <SheetFooter onSave={() => setShowAdd(false)} saveLabel="Done" />
+            <TextInput
+              style={styles.customCostInput}
+              placeholder="Cost" accessibilityLabel="Spoon cost"
+              placeholderTextColor="rgba(255,255,255,0.6)"
+              keyboardType="number-pad"
+              value={customCost}
+              onChangeText={setCustomCost}
+            />
+          </View>
+          <TouchableOpacity
+            style={[
+              styles.primaryBtn,
+              (!customName.trim() || !customCost) && styles.btnDisabled,
+            ]}
+            onPress={addCustomActivity}
+            disabled={!customName.trim() || !customCost}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.primaryBtnText}>Add &amp; save to library</Text>
+          </TouchableOpacity>
+        </View>
       </BottomSheet>
 
       {/* ── Baseline Modal ──────────────────────────────────────────────────── */}
@@ -2490,3 +2482,5 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 });
+
+export default lazyTab(SpoonCenterScreen);

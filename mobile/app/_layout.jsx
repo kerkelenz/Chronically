@@ -15,6 +15,11 @@ import * as Sentry from "@sentry/react-native";
 import * as Notifications from "expo-notifications";
 import { AuthProvider, useAuth } from "../context/AuthContext";
 import ErrorBoundary from "../components/ErrorBoundary";
+import { useOverlayCount } from "../lib/overlayStack";
+import {
+  clearShortcut, listenForQuickActions, requestShortcut, resolveShortcut, syncQuickActions,
+  usePendingShortcut,
+} from "../lib/shortcuts";
 
 // Errors-only and env-gated — a silent no-op when EXPO_PUBLIC_SENTRY_DSN is
 // absent, so local dev needs nothing. tracesSampleRate 0 = errors only.
@@ -101,6 +106,41 @@ function NotificationRouter() {
   return null;
 }
 
+/**
+ * Opens what a widget or the app icon's long-press menu asked for, once there
+ * is a session and nothing half-finished on screen (see resolveShortcut).
+ */
+function ShortcutRouter() {
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+  const segment = useSegments()[0];
+  const overlays = useOverlayCount();
+  const pending = usePendingShortcut();
+  const signedIn = !!user;
+
+  useEffect(() => {
+    const sub = listenForQuickActions(requestShortcut);
+    return () => sub?.remove?.();
+  }, []);
+
+  useEffect(() => {
+    if (!isLoading) syncQuickActions(signedIn);
+  }, [isLoading, signedIn]);
+
+  useEffect(() => {
+    const next = resolveShortcut(pending, { loading: isLoading, signedIn, segment, overlays });
+    if (next === "wait") return;
+    clearShortcut();
+    if (next === "drop") return;
+    // from Profile and the like, go back to the tabs rather than stacking a second set
+    if (segment === "(tabs)") router.navigate(next);
+    else router.dismissTo(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, isLoading, signedIn, segment, overlays]);
+
+  return null;
+}
+
 export const unstable_settings = {
   initialRouteName: "(tabs)",
 };
@@ -130,6 +170,7 @@ export default function RootLayout() {
         <ErrorBoundary>
           <AuthGate />
           <NotificationRouter />
+          <ShortcutRouter />
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen
               name="checkin"

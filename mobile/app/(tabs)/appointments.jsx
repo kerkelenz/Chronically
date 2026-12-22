@@ -21,6 +21,7 @@ import DoctorsSheet from "../../components/DoctorsSheet";
 import { isAlreadySaved, visitSummaryRange } from "../../theme/doctorHelpers";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import ScreenBackground from "../../components/ScreenBackground";
+import lazyTab from "../../components/lazyTab";
 import api from "../../lib/api";
 import { useDoctorReport } from "../../lib/useDoctorReport";
 import { prefsSummary } from "../../theme/reportOptions";
@@ -52,7 +53,7 @@ const STATUS_OPTIONS = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
-export default function AppointmentsScreen() {
+function AppointmentsScreen() {
   const { user } = useAuth();
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -551,10 +552,23 @@ export default function AppointmentsScreen() {
 
   // ── Render ────────────────────────────────────────────────────────────────
 
+  const deleteDialog = (
+    <ConfirmDialog
+      visible={!!deleteConfirmId}
+      title="Delete appointment?"
+      message="This cannot be undone."
+      confirmLabel="Delete"
+      onCancel={() => setDeleteConfirmId(null)}
+      onConfirm={() => handleDelete(deleteConfirmId)}
+    />
+  );
+
   return (
     <ScreenBackground edges={["top", "left", "right"]}>
       <ScrollView
         ref={tipScroll.scrollRef}
+        // iOS: the bar floats over the content, so let the last card scroll clear of it
+        contentInsetAdjustmentBehavior="automatic"
         onScroll={tipScroll.onScroll}
         scrollEventThrottle={16}
         style={{ flex: 1 }}
@@ -1122,237 +1136,244 @@ export default function AppointmentsScreen() {
       </ScrollView>
 
       {/* ── Add / Edit modal ─────────────────────────────────────────────────── */}
-      <BottomSheet visible={showModal} onClose={closeModal} scrollable={false} cardStyle={{ paddingHorizontal: 0, paddingTop: 0 }}>
-            {/* Modal header (delete lives here, never in the footer) */}
-            <SheetHeader
-              title={editingId ? "Edit Appointment" : "Add Appointment"}
-              right={editingId ? (
-                <TouchableOpacity
-                  style={styles.headerDeleteBtn}
-                  onPress={() => setDeleteConfirmId(editingId)}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Delete appointment"
-                >
-                  <Ionicons name="trash-outline" size={16} color="white" />
-                </TouchableOpacity>
-              ) : null}
-            />
-
-            {/* Scrollable form */}
-            <ScrollView
-              style={{ flexShrink: 1 }}
-              contentContainerStyle={[styles.formContent, { paddingBottom: 12 }]}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-            >
-              {/* Doctor name */}
-              <Text style={formStyles.label}>Doctor name *</Text>
-              <TextInput
-                style={formStyles.input}
-                value={form.doctorName}
-                onChangeText={(v) => setForm((f) => ({ ...f, doctorName: v }))}
-                placeholder="Dr. Smith" accessibilityLabel="Doctor name, required"
-                placeholderTextColor="rgba(255,255,255,0.6)"
-                autoCapitalize="words"
-                returnKeyType="next"
-              />
-              <DoctorPicker
-                doctors={doctors}
-                name={form.doctorName}
-                onPick={(d) => setForm((f) => ({
-                  ...f,
-                  doctorName: d.name,
-                  specialty: d.specialty || "",
-                  location: d.location || "",
-                }))}
-                showSaveOption={!editingId}
-                saveChecked={saveDoctorChecked}
-                onSaveCheckedChange={setSaveDoctorChecked}
-              />
-
-              {/* Specialty */}
-              <Text style={formStyles.label}>Specialty</Text>
-              <TextInput
-                style={formStyles.input}
-                value={form.specialty}
-                onChangeText={(v) => setForm((f) => ({ ...f, specialty: v }))}
-                placeholder="Neurology" accessibilityLabel="Specialty"
-                placeholderTextColor="rgba(255,255,255,0.6)"
-                autoCapitalize="words"
-                returnKeyType="next"
-              />
-
-              {/* Date & time */}
-              <Text style={formStyles.label}>Date & time *</Text>
+      <BottomSheet
+        visible={showModal}
+        onClose={closeModal}
+        header={(
+          <SheetHeader
+            title={editingId ? "Edit Appointment" : "Add Appointment"}
+            right={editingId ? (
               <TouchableOpacity
-                style={[formStyles.input, styles.pickerField]}
-                onPress={openDateTimePickerFn}
+                style={styles.headerDeleteBtn}
+                onPress={() => setDeleteConfirmId(editingId)}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Delete appointment"
               >
-                <Text style={form.date ? styles.pickerFieldText : styles.pickerFieldPlaceholder}>
-                  {form.date
-                    ? `${formatApptDate(form.date)} at ${formatApptTime(form.date)}`
-                    : "Select date & time"}
-                </Text>
-                <Ionicons name="calendar-outline" size={16} color="rgba(255,255,255,0.5)" />
+                <Ionicons name="trash-outline" size={16} color="white" />
               </TouchableOpacity>
-              {showDateTimePicker && Platform.OS === "ios" && (
-                <View style={styles.inlinePicker}>
-                  <DateTimePicker
-                    value={tempDateTime}
-                    mode="datetime"
-                    display="spinner"
-                    textColor="white"
-                    onChange={(e, d) => { if (d) setTempDateTime(d); }}
-                    style={{ width: "100%" }}
-                  />
-                  <TouchableOpacity
-                    style={styles.pickerDoneBtn}
-                    onPress={() => {
-                      setForm((f) => ({ ...f, date: toDateTimeLocal(tempDateTime) }));
-                      setShowDateTimePicker(false);
-                    }}
-                  >
-                    <Text style={styles.pickerDoneText}>Done</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
+            ) : null}
+          />
+        )}
+        footer={(
+          <SheetFooter
+            onCancel={closeModal}
+            onSave={handleSave}
+            saving={saving}
+            canSave={!saveDisabled}
+          />
+        )}
+        dialog={showModal ? deleteDialog : null}
+        bodyStyle={[styles.formContent, { paddingBottom: 12 }]}
+      >
+        {/* Doctor name */}
+        <Text style={formStyles.label}>Doctor name *</Text>
+        <TextInput
+          style={formStyles.input}
+          value={form.doctorName}
+          onChangeText={(v) => setForm((f) => ({ ...f, doctorName: v }))}
+          placeholder="Dr. Smith" accessibilityLabel="Doctor name, required"
+          placeholderTextColor="rgba(255,255,255,0.6)"
+          autoCapitalize="words"
+          returnKeyType="next"
+        />
+        <DoctorPicker
+          doctors={doctors}
+          name={form.doctorName}
+          onPick={(d) => setForm((f) => ({
+            ...f,
+            doctorName: d.name,
+            specialty: d.specialty || "",
+            location: d.location || "",
+          }))}
+          showSaveOption={!editingId}
+          saveChecked={saveDoctorChecked}
+          onSaveCheckedChange={setSaveDoctorChecked}
+        />
 
-              {/* Location */}
-              <Text style={formStyles.label}>Location</Text>
-              <TextInput
-                style={formStyles.input}
-                value={form.location}
-                onChangeText={(v) => setForm((f) => ({ ...f, location: v }))}
-                placeholder="Hospital or clinic name" accessibilityLabel="Location"
-                placeholderTextColor="rgba(255,255,255,0.6)"
-                autoCapitalize="words"
-                returnKeyType="next"
-              />
+        {/* Specialty */}
+        <Text style={formStyles.label}>Specialty</Text>
+        <TextInput
+          style={formStyles.input}
+          value={form.specialty}
+          onChangeText={(v) => setForm((f) => ({ ...f, specialty: v }))}
+          placeholder="Neurology" accessibilityLabel="Specialty"
+          placeholderTextColor="rgba(255,255,255,0.6)"
+          autoCapitalize="words"
+          returnKeyType="next"
+        />
 
-              {/* Reason */}
-              <Text style={formStyles.label}>Reason for visit</Text>
-              <TextInput
-                style={formStyles.input}
-                value={form.reason}
-                onChangeText={(v) => setForm((f) => ({ ...f, reason: v }))}
-                placeholder="Annual checkup, follow-up, etc." accessibilityLabel="Reason for visit"
-                placeholderTextColor="rgba(255,255,255,0.6)"
-                autoCapitalize="sentences"
-                returnKeyType="next"
-              />
-
-              {/* Notes before */}
-              <Text style={formStyles.label}>Notes before</Text>
-              <TextInput
-                style={[formStyles.input, formStyles.inputMultiline]}
-                value={form.notesBefore}
-                onChangeText={(v) => setForm((f) => ({ ...f, notesBefore: v }))}
-                placeholder="Questions to ask, things to mention..." accessibilityLabel="Notes before"
-                placeholderTextColor="rgba(255,255,255,0.6)"
-                multiline
-                numberOfLines={2}
-                autoCapitalize="sentences"
-                textAlignVertical="top"
-              />
-
-              {/* Status segmented */}
-              <Text style={formStyles.label}>Status</Text>
-              <View style={styles.segmented}>
-                {STATUS_OPTIONS.map(({ value, label }) => (
-                  <TouchableOpacity
-                    key={value}
-                    style={[
-                      styles.segmentedBtn,
-                      form.status === value && styles.segmentedBtnActive,
-                    ]}
-                    onPress={() => setForm((f) => ({ ...f, status: value }))}
-                    activeOpacity={0.8}
-                  >
-                    <Text
-                      style={[
-                        styles.segmentedBtnText,
-                        form.status === value && styles.segmentedBtnTextActive,
-                      ]}
-                    >
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              {/* Completed-only fields */}
-              {form.status === "completed" && (
-                <>
-                  <Text style={formStyles.label}>Notes after</Text>
-                  <TextInput
-                    style={[formStyles.input, formStyles.inputMultiline]}
-                    value={form.notesAfter}
-                    onChangeText={(v) => setForm((f) => ({ ...f, notesAfter: v }))}
-                    placeholder="What was discussed, next steps..." accessibilityLabel="Notes after"
-                    placeholderTextColor="rgba(255,255,255,0.6)"
-                    multiline
-                    numberOfLines={2}
-                    autoCapitalize="sentences"
-                    textAlignVertical="top"
-                  />
-
-                  <Text style={formStyles.label}>Follow-up date</Text>
-                  <TouchableOpacity
-                    style={[formStyles.input, styles.pickerField]}
-                    onPress={openFollowUpPickerFn}
-                    activeOpacity={0.8}
-                  >
-                    <Text
-                      style={form.followUpDate ? styles.pickerFieldText : styles.pickerFieldPlaceholder}
-                    >
-                      {form.followUpDate ? formatApptDate(form.followUpDate) : "Select date"}
-                    </Text>
-                    <Ionicons name="calendar-outline" size={16} color="rgba(255,255,255,0.5)" />
-                  </TouchableOpacity>
-                  {showFollowUpPicker && Platform.OS === "ios" && (
-                    <View style={styles.inlinePicker}>
-                      <DateTimePicker
-                        value={tempFollowUp}
-                        mode="date"
-                        display="spinner"
-                        textColor="white"
-                        onChange={(e, d) => { if (d) setTempFollowUp(d); }}
-                        style={{ width: "100%" }}
-                      />
-                      <TouchableOpacity
-                        style={styles.pickerDoneBtn}
-                        onPress={() => {
-                          setForm((f) => ({ ...f, followUpDate: toDateOnly(tempFollowUp) }));
-                          setShowFollowUpPicker(false);
-                        }}
-                      >
-                        <Text style={styles.pickerDoneText}>Done</Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                </>
-              )}
-
-            </ScrollView>
-
-            {/* Footer (pinned) */}
-            <SheetFooter
-              onCancel={closeModal}
-              onSave={handleSave}
-              saving={saving}
-              canSave={!saveDisabled}
+        {/* Date & time */}
+        <Text style={formStyles.label}>Date & time *</Text>
+        <TouchableOpacity
+          style={[formStyles.input, styles.pickerField]}
+          onPress={openDateTimePickerFn}
+          activeOpacity={0.8}
+        >
+          <Text style={form.date ? styles.pickerFieldText : styles.pickerFieldPlaceholder}>
+            {form.date
+              ? `${formatApptDate(form.date)} at ${formatApptTime(form.date)}`
+              : "Select date & time"}
+          </Text>
+          <Ionicons name="calendar-outline" size={16} color="rgba(255,255,255,0.5)" />
+        </TouchableOpacity>
+        {showDateTimePicker && Platform.OS === "ios" && (
+          <View style={styles.inlinePicker}>
+            <DateTimePicker
+              value={tempDateTime}
+              mode="datetime"
+              display="spinner"
+              textColor="white"
+              onChange={(e, d) => { if (d) setTempDateTime(d); }}
+              style={{ width: "100%" }}
             />
+            <TouchableOpacity
+              style={styles.pickerDoneBtn}
+              onPress={() => {
+                setForm((f) => ({ ...f, date: toDateTimeLocal(tempDateTime) }));
+                setShowDateTimePicker(false);
+              }}
+            >
+              <Text style={styles.pickerDoneText}>Done</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Location */}
+        <Text style={formStyles.label}>Location</Text>
+        <TextInput
+          style={formStyles.input}
+          value={form.location}
+          onChangeText={(v) => setForm((f) => ({ ...f, location: v }))}
+          placeholder="Hospital or clinic name" accessibilityLabel="Location"
+          placeholderTextColor="rgba(255,255,255,0.6)"
+          autoCapitalize="words"
+          returnKeyType="next"
+        />
+
+        {/* Reason */}
+        <Text style={formStyles.label}>Reason for visit</Text>
+        <TextInput
+          style={formStyles.input}
+          value={form.reason}
+          onChangeText={(v) => setForm((f) => ({ ...f, reason: v }))}
+          placeholder="Annual checkup, follow-up, etc." accessibilityLabel="Reason for visit"
+          placeholderTextColor="rgba(255,255,255,0.6)"
+          autoCapitalize="sentences"
+          returnKeyType="next"
+        />
+
+        {/* Notes before */}
+        <Text style={formStyles.label}>Notes before</Text>
+        <TextInput
+          style={[formStyles.input, formStyles.inputMultiline]}
+          value={form.notesBefore}
+          onChangeText={(v) => setForm((f) => ({ ...f, notesBefore: v }))}
+          placeholder="Questions to ask, things to mention..." accessibilityLabel="Notes before"
+          placeholderTextColor="rgba(255,255,255,0.6)"
+          multiline
+          numberOfLines={2}
+          autoCapitalize="sentences"
+          textAlignVertical="top"
+        />
+
+        {/* Status segmented */}
+        <Text style={formStyles.label}>Status</Text>
+        <View style={styles.segmented}>
+          {STATUS_OPTIONS.map(({ value, label }) => (
+            <TouchableOpacity
+              key={value}
+              style={[
+                styles.segmentedBtn,
+                form.status === value && styles.segmentedBtnActive,
+              ]}
+              onPress={() => setForm((f) => ({ ...f, status: value }))}
+              activeOpacity={0.8}
+            >
+              <Text
+                style={[
+                  styles.segmentedBtnText,
+                  form.status === value && styles.segmentedBtnTextActive,
+                ]}
+              >
+                {label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Completed-only fields */}
+        {form.status === "completed" && (
+          <>
+            <Text style={formStyles.label}>Notes after</Text>
+            <TextInput
+              style={[formStyles.input, formStyles.inputMultiline]}
+              value={form.notesAfter}
+              onChangeText={(v) => setForm((f) => ({ ...f, notesAfter: v }))}
+              placeholder="What was discussed, next steps..." accessibilityLabel="Notes after"
+              placeholderTextColor="rgba(255,255,255,0.6)"
+              multiline
+              numberOfLines={2}
+              autoCapitalize="sentences"
+              textAlignVertical="top"
+            />
+
+            <Text style={formStyles.label}>Follow-up date</Text>
+            <TouchableOpacity
+              style={[formStyles.input, styles.pickerField]}
+              onPress={openFollowUpPickerFn}
+              activeOpacity={0.8}
+            >
+              <Text
+                style={form.followUpDate ? styles.pickerFieldText : styles.pickerFieldPlaceholder}
+              >
+                {form.followUpDate ? formatApptDate(form.followUpDate) : "Select date"}
+              </Text>
+              <Ionicons name="calendar-outline" size={16} color="rgba(255,255,255,0.5)" />
+            </TouchableOpacity>
+            {showFollowUpPicker && Platform.OS === "ios" && (
+              <View style={styles.inlinePicker}>
+                <DateTimePicker
+                  value={tempFollowUp}
+                  mode="date"
+                  display="spinner"
+                  textColor="white"
+                  onChange={(e, d) => { if (d) setTempFollowUp(d); }}
+                  style={{ width: "100%" }}
+                />
+                <TouchableOpacity
+                  style={styles.pickerDoneBtn}
+                  onPress={() => {
+                    setForm((f) => ({ ...f, followUpDate: toDateOnly(tempFollowUp) }));
+                    setShowFollowUpPicker(false);
+                  }}
+                >
+                  <Text style={styles.pickerDoneText}>Done</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </>
+        )}
       </BottomSheet>
 
       {/* ── Prepare-for-visit sheet ──────────────────────────────────────────── */}
-      <BottomSheet visible={!!prepFor} onClose={() => setPrepFor(null)}>
-        <SheetHeader
-          title="Prepare for this visit"
-          subtitle={prepFor ? `${prepFor.doctorName}${prepFor.specialty ? ` — ${prepFor.specialty}` : ""}` : undefined}
-          style={{ paddingHorizontal: 0, paddingTop: 0 }}
-        />
+      <BottomSheet
+        visible={!!prepFor}
+        onClose={() => setPrepFor(null)}
+        header={(
+          <SheetHeader
+            title="Prepare for this visit"
+            subtitle={prepFor ? `${prepFor.doctorName}${prepFor.specialty ? ` — ${prepFor.specialty}` : ""}` : undefined}
+          />
+        )}
+        footer={(
+          <SheetFooter
+            onCancel={() => setPrepFor(null)}
+            onSave={savePrep}
+            saving={savingLifecycle}
+          />
+        )}
+      >
         <TextInput
           style={[formStyles.input, formStyles.inputMultiline]}
           value={prepText}
@@ -1364,21 +1385,27 @@ export default function AppointmentsScreen() {
           autoCapitalize="sentences"
           textAlignVertical="top"
         />
-        <SheetFooter
-          onCancel={() => setPrepFor(null)}
-          onSave={savePrep}
-          saving={savingLifecycle}
-          style={{ paddingHorizontal: 0, marginTop: 16 }}
-        />
       </BottomSheet>
 
       {/* ── How-did-it-go sheet ──────────────────────────────────────────────── */}
-      <BottomSheet visible={!!outcomeFor} onClose={() => setOutcomeFor(null)}>
-        <SheetHeader
-          title="How did it go?"
-          subtitle={outcomeFor ? `${outcomeFor.doctorName}${outcomeFor.specialty ? ` — ${outcomeFor.specialty}` : ""}` : undefined}
-          style={{ paddingHorizontal: 0, paddingTop: 0 }}
-        />
+      <BottomSheet
+        visible={!!outcomeFor}
+        onClose={() => setOutcomeFor(null)}
+        header={(
+          <SheetHeader
+            title="How did it go?"
+            subtitle={outcomeFor ? `${outcomeFor.doctorName}${outcomeFor.specialty ? ` — ${outcomeFor.specialty}` : ""}` : undefined}
+          />
+        )}
+        footer={(
+          <SheetFooter
+            onCancel={() => setOutcomeFor(null)}
+            onSave={saveOutcome}
+            saving={savingLifecycle}
+            cancelLabel="Skip"
+          />
+        )}
+      >
         {outcomeFor?.status === "upcoming" ? (
           <Text style={styles.outcomeMarksDone}>Saving marks this visit as done.</Text>
         ) : null}
@@ -1426,13 +1453,6 @@ export default function AppointmentsScreen() {
             </TouchableOpacity>
           </View>
         )}
-        <SheetFooter
-          onCancel={() => setOutcomeFor(null)}
-          onSave={saveOutcome}
-          saving={savingLifecycle}
-          cancelLabel="Skip"
-          style={{ paddingHorizontal: 0, marginTop: 16 }}
-        />
       </BottomSheet>
 
       {/* ── My doctors ────────────────────────────────────────────────────────── */}
@@ -1455,14 +1475,8 @@ export default function AppointmentsScreen() {
       />
 
       {/* ── Delete confirm modal ──────────────────────────────────────────────── */}
-      <ConfirmDialog
-        visible={!!deleteConfirmId}
-        title="Delete appointment?"
-        message="This cannot be undone."
-        confirmLabel="Delete"
-        onCancel={() => setDeleteConfirmId(null)}
-        onConfirm={() => handleDelete(deleteConfirmId)}
-      />
+      {/* raised by the edit sheet when that is open, by a card otherwise */}
+      {showModal ? null : deleteDialog}
       {tips.show && (
         <TipsOverlay screen="appointments" tipsSeen={tips.tipsSeen} onDone={tips.done} scroll={tipScroll} />
       )}
@@ -2264,3 +2278,5 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.85)",
   },
 });
+
+export default lazyTab(AppointmentsScreen);

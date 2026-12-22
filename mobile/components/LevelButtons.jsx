@@ -1,12 +1,13 @@
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import TipAnchor from "./TipAnchor";
+import { tapChoice } from "../lib/haptics";
 
 function LevelBtn({ level, labels, selected, onSelect, style }) {
   const active = selected === level;
   return (
     <TouchableOpacity
       style={[styles.btn, style, active && styles.btnActive]}
-      onPress={() => onSelect(level)}
+      onPress={() => { tapChoice(); onSelect(level); }}
       activeOpacity={0.8}
     >
       <Text style={[styles.label, active && styles.labelActive]}>

@@ -6,6 +6,7 @@ import { setPushDeclined } from "../lib/storage";
 import { track } from "../lib/analytics";
 
 import { TEXT_SECONDARY } from "../theme/surfaces";
+import { useRegisterOverlay } from "../lib/overlayStack";
 const REASONS = [
   {
     icon: <Ionicons name="medical" size={22} color="white" />,
@@ -30,6 +31,7 @@ const REASONS = [
  * prompt once, and a cold "Don't Allow" can't be undone inside the app).
  */
 export default function NotificationPrimer({ onDone }) {
+  useRegisterOverlay(true); // shortcuts wait behind it
   const [busy, setBusy] = useState(false);
 
   const enable = async () => {

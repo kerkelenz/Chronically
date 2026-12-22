@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import DashboardScreen from "../app/(tabs)/index";
 
 // ── a fake API: just the reads the dashboard makes on load ──────────────────
@@ -204,5 +204,39 @@ describe("notification primer waits for a first check-in", () => {
     mockApi.checkIns = [checkInAgo(30 * HOUR)];
     await open();
     expect(await screen.findByText("Want a nudge?")).toBeTruthy();
+  });
+});
+
+describe("shortcuts and Profile", () => {
+  afterEach(() => useLocalSearchParams.mockReturnValue({}));
+  const checkInPushes = () => router.push.mock.calls.map(([to]) => to).filter((to) => to?.pathname === "/checkin");
+
+  beforeEach(() => { router.push.mockClear(); router.setParams.mockClear(); });
+
+  it("a widget's Check in opens the check-in once, and asks about sleep on the day's first", async () => {
+    useLocalSearchParams.mockReturnValue({ quick: "checkin" });
+    await open();
+    await waitFor(() => expect(checkInPushes()).toHaveLength(1));
+    expect(checkInPushes()[0].params.askSleep).toBe("true");
+    expect(router.setParams).toHaveBeenCalledWith({ quick: undefined });
+  });
+
+  it("doesn't ask about sleep twice in a day when it comes from a widget", async () => {
+    mockApi.checkIns = [{ ...checkInAgo(2 * HOUR), date: "2026-10-09" }];
+    useLocalSearchParams.mockReturnValue({ quick: "checkin" });
+    await open();
+    await waitFor(() => expect(checkInPushes()).toHaveLength(1));
+    expect(checkInPushes()[0].params.askSleep).toBe("false");
+  });
+
+  it("opening Home normally doesn't start a check-in", async () => {
+    await open();
+    expect(checkInPushes()).toHaveLength(0);
+  });
+
+  it("Profile is one tap from Home", async () => {
+    await open();
+    fireEvent.press(screen.getByRole("button", { name: "Profile" }));
+    expect(router.push).toHaveBeenCalledWith("/profile");
   });
 });

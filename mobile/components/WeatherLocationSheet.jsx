@@ -73,12 +73,16 @@ export default function WeatherLocationSheet({ visible, current, onClose, onSave
   };
 
   return (
-    <BottomSheet visible={visible} onClose={close}>
-      <SheetHeader
-        title="Weather"
-        subtitle="Used to look for patterns between the weather and how you feel. Your city only — never your exact location."
-      />
-
+    <BottomSheet
+      visible={visible}
+      onClose={close}
+      header={(
+        <SheetHeader
+          title="Weather"
+          subtitle="Used to look for patterns between the weather and how you feel. Your city only — never your exact location."
+        />
+      )}
+    >
       {current ? (
         <View style={styles.currentWrap}>
           <Text style={formStyles.label}>Current</Text>

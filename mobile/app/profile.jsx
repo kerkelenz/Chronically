@@ -15,33 +15,33 @@ import {
 import { useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
-import ScreenBackground from "../../components/ScreenBackground";
-import { PLUM_TINT, SOFT_ERROR } from "../../components/FormSheet";
-import Avatar from "../../components/Avatar";
-import { useAuth } from "../../context/AuthContext";
-import api from "../../lib/api";
-import { track } from "../../lib/analytics";
-import MilestoneBadges from "../../components/MilestoneBadges";
-import BottomSheet from "../../components/BottomSheet";
-import ConfirmDialog from "../../components/ConfirmDialog";
-import WeatherLocationSheet from "../../components/WeatherLocationSheet";
-import { SUPPORT_ROW_LABEL } from "../../theme/supportResources";
-import TrackingFocusSheet, { trackingLabel } from "../../components/TrackingFocusSheet";
-import { openLink } from "../../lib/openLink";
+import ScreenBackground from "../components/ScreenBackground";
+import { PLUM_TINT, SOFT_ERROR } from "../components/FormSheet";
+import Avatar from "../components/Avatar";
+import { useAuth } from "../context/AuthContext";
+import api from "../lib/api";
+import { track } from "../lib/analytics";
+import MilestoneBadges from "../components/MilestoneBadges";
+import BottomSheet from "../components/BottomSheet";
+import ConfirmDialog from "../components/ConfirmDialog";
+import WeatherLocationSheet from "../components/WeatherLocationSheet";
+import { SUPPORT_ROW_LABEL } from "../theme/supportResources";
+import TrackingFocusSheet, { trackingLabel } from "../components/TrackingFocusSheet";
+import { openLink } from "../lib/openLink";
 import { Ionicons } from "@expo/vector-icons";
 import {
   registerForPushNotifications,
   getPermissionState,
-} from "../../lib/pushNotifications";
-import { setPushDeclined } from "../../lib/storage";
-import TipAnchor from "../../components/TipAnchor";
-import WelcomeModal from "../../components/WelcomeModal";
-import TipsOverlay from "../../components/TipsOverlay";
-import { useScreenTips, useTipsState, resetTips } from "../../lib/tipsStore";
-import { useTipScroll } from "../../lib/tipAnchors";
-import { tipsRowLabel } from "../../theme/tips";
+} from "../lib/pushNotifications";
+import { setPushDeclined } from "../lib/storage";
+import TipAnchor from "../components/TipAnchor";
+import WelcomeModal from "../components/WelcomeModal";
+import TipsOverlay from "../components/TipsOverlay";
+import { useScreenTips, useTipsState, resetTips } from "../lib/tipsStore";
+import { useTipScroll } from "../lib/tipAnchors";
+import { tipsRowLabel } from "../theme/tips";
 
-import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
+import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../theme/surfaces";
 export default function ProfileScreen() {
   const { user, signOut, updateUser } = useAuth();
   const router = useRouter();
@@ -302,7 +302,7 @@ export default function ProfileScreen() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <ScreenBackground edges={["top", "left", "right"]}>
+    <ScreenBackground>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -316,6 +316,21 @@ export default function ProfileScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          <View style={styles.pageHeader}>
+            <TouchableOpacity
+              onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
+              <Ionicons name="chevron-back" size={24} color="white" />
+            </TouchableOpacity>
+            <Text style={styles.pageTitle}>Profile</Text>
+            {/* balances the back chevron so the title stays optically centred */}
+            <View style={styles.headerSpacer} />
+          </View>
+
           {/* ── Avatar section ─────────────────────────────────────────────── */}
           <View style={styles.avatarSection}>
             {savingAvatar ? (
@@ -694,7 +709,10 @@ export default function ProfileScreen() {
       </KeyboardAvoidingView>
 
       {/* ── Send feedback sheet ──────────────────────────────────────────── */}
-      <BottomSheet visible={showReport} onClose={() => setShowReport(false)}>
+      <BottomSheet
+        visible={showReport}
+        onClose={() => setShowReport(false)}
+      >
         <View style={{ gap: 12 }}>
           {reportSent ? (
             <View style={{ alignItems: "center", gap: 10 }}>
@@ -786,6 +804,9 @@ export default function ProfileScreen() {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  pageHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  pageTitle: { fontFamily: "PlayfairDisplay_500Medium", fontSize: 28, color: "white" },
+  headerSpacer: { width: 24 },
   scroll: {
     paddingHorizontal: 20,
     paddingTop: 8,
