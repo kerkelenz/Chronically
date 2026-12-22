@@ -1055,6 +1055,7 @@ const styles = StyleSheet.create({
   },
   checkInPrompt: {
     alignItems: "center",
+    marginBottom: 12,
     paddingVertical: 20,
     paddingHorizontal: 20,
     gap: 12,
@@ -1389,6 +1390,7 @@ const styles = StyleSheet.create({
   editSaveText: { fontFamily: "Lato_700Bold", fontSize: 14, color: "white" },
   recheckPrompt: {
     alignItems: "center",
+    marginBottom: 12,
     paddingVertical: 16,
     paddingHorizontal: 20,
     gap: 8,

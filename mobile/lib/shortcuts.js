@@ -45,13 +45,13 @@ export function shortcutFromUrl(url) {
  * half-finished comes first — an open form or a check-in in progress is never
  * thrown away by a tap on the home screen.
  */
-export function resolveShortcut(name, { loading, signedIn, segment, overlays }) {
+export function resolveShortcut(name, { loading, signedIn, segment, overlays, settled }) {
   if (!name) return "wait";
   if (loading) return "wait";
   if (!signedIn) return "drop"; // the sign-in screen is what they see instead
   if (segment === "(auth)" || segment === undefined) return "wait";
   if (segment === "checkin") return name === "checkin" ? "drop" : "wait"; // already there
-  if (overlays > 0) return "wait";
+  if (overlays > 0 || !settled) return "wait";
   return name === "checkin"
     ? { pathname: "/(tabs)", params: { quick: "checkin" } }
     : { pathname: "/(tabs)/medications" };
@@ -75,12 +75,15 @@ export function syncQuickActions(signedIn) {
 
 let launchUsed = false;
 
-/**
- * Calls back for the action that launched the app, then for each later one.
- * `initial` never clears, so it counts once, however often this is mounted.
- */
-export function listenForQuickActions(fn) {
-  if (!launchUsed && QuickActions.initial?.id) fn(QuickActions.initial.id);
+/** The menu action that launched the app, once; it never clears by itself. */
+export function takeLaunchAction() {
+  if (launchUsed) return null;
   launchUsed = true;
+  const id = QuickActions.initial?.id;
+  return SHORTCUTS.includes(id) ? id : null;
+}
+
+/** Calls back for each menu action chosen while the app is running. */
+export function listenForQuickActions(fn) {
   return QuickActions.addListener((action) => { if (action?.id) fn(action.id); });
 }

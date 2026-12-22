@@ -1,5 +1,5 @@
 import "../global.css";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
@@ -16,6 +16,8 @@ import * as Notifications from "expo-notifications";
 import { AuthProvider, useAuth } from "../context/AuthContext";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { useOverlayCount } from "../lib/overlayStack";
+import { takeNotificationTarget } from "../lib/notificationRoute";
+import { useTabsSettled } from "../lib/useTabsSettled";
 import {
   clearShortcut, listenForQuickActions, requestShortcut, resolveShortcut, syncQuickActions,
   usePendingShortcut,
@@ -59,48 +61,44 @@ function AuthGate() {
  * it can wait for a session: routing a cold start before auth resolves would
  * push a tab the AuthGate is about to replace with the login screen.
  *
- * Two sources, because they cover different cases: useLastNotificationResponse
- * reports the tap that launched a killed app, while the listener covers taps
- * while it is running. Both can report the same response, so ids are
- * remembered and handled once.
+ * The tap that launched a killed app is normally used up before this mounts
+ * (app/+native-intent.js starts on its screen); useLastNotificationResponse
+ * catches it if it wasn't ready that early. The listener covers taps while the
+ * app is running. All three can report the same one, so each is used once.
  */
 function NotificationRouter() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
   const lastResponse = Notifications.useLastNotificationResponse();
-  const handled = useRef(new Set());
+  const [tapped, setTapped] = useState(null);
+  const segment = useSegments()[0];
+  const settled = useTabsSettled();
+
+  // From Profile and the like, go back to the tabs instead of stacking a second
+  // set on top. An open check-in stays underneath, so nothing in it is lost.
+  const go = (to) => {
+    if (segment === "(tabs)") router.navigate(to);
+    else if (segment === "checkin") router.push(to);
+    else router.dismissTo(to);
+  };
 
   const route = (response) => {
-    if (!response) return;
-    const id = response.notification?.request?.identifier;
-    if (id) {
-      if (handled.current.has(id)) return;
-      handled.current.add(id);
-    }
-    const data = response.notification?.request?.content?.data || {};
-    if (data.kind === "prn_followup" && data.logId != null) {
-      router.push({ pathname: "/(tabs)/medications", params: { helpedLogId: String(data.logId) } });
-    } else if (data.kind === "refill" && data.medicationId != null) {
-      router.push({ pathname: "/(tabs)/medications", params: { medId: String(data.medicationId) } });
-    } else if (data.kind === "appt_reminder" && data.appointmentId != null) {
-      router.push({ pathname: "/(tabs)/appointments", params: { prepApptId: String(data.appointmentId) } });
-    } else if (data.kind === "appt_followup" && data.appointmentId != null) {
-      router.push({ pathname: "/(tabs)/appointments", params: { outcomeApptId: String(data.appointmentId) } });
-    }
+    const to = takeNotificationTarget(response);
+    if (to) go(to);
     // every other kind keeps today's behaviour: the app simply opens
   };
 
   useEffect(() => {
-    if (isLoading || !user) return;
+    if (isLoading || !user || !settled || segment === "(auth)") return;
     route(lastResponse);
+    route(tapped);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastResponse, user, isLoading]);
+  }, [lastResponse, tapped, user, isLoading, settled, segment]);
 
   useEffect(() => {
     if (isLoading || !user) return undefined;
-    const sub = Notifications.addNotificationResponseReceivedListener(route);
+    const sub = Notifications.addNotificationResponseReceivedListener(setTapped);
     return () => sub.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, isLoading]);
 
   return null;
@@ -116,6 +114,7 @@ function ShortcutRouter() {
   const segment = useSegments()[0];
   const overlays = useOverlayCount();
   const pending = usePendingShortcut();
+  const settled = useTabsSettled();
   const signedIn = !!user;
 
   useEffect(() => {
@@ -128,7 +127,7 @@ function ShortcutRouter() {
   }, [isLoading, signedIn]);
 
   useEffect(() => {
-    const next = resolveShortcut(pending, { loading: isLoading, signedIn, segment, overlays });
+    const next = resolveShortcut(pending, { loading: isLoading, signedIn, segment, overlays, settled });
     if (next === "wait") return;
     clearShortcut();
     if (next === "drop") return;
@@ -136,7 +135,7 @@ function ShortcutRouter() {
     if (segment === "(tabs)") router.navigate(next);
     else router.dismissTo(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending, isLoading, signedIn, segment, overlays]);
+  }, [pending, isLoading, signedIn, segment, overlays, settled]);
 
   return null;
 }
