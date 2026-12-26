@@ -133,6 +133,23 @@ Each exists once per platform, in `client/src/ui/` and `mobile/components/ui/`.
 - **Sidebar (web).** Wordmark at top, the same five destinations with full names, the user at the bottom. Active row: `accentSoft` fill, `accentSoftInk` text.
 - **Status text.** "Taken" is a `success` tick plus `successInk` text. "Due now" and "Later" are `ink2`. Low supply is `caution` at 600.
 
+### Platform-only props
+
+The components have the same names and props on both platforms. These are the
+deliberate exceptions, each because one platform has no equivalent:
+
+- `Screen` (mobile): `scrollRef`, `onScroll` and `refreshControl` reach the
+  ScrollView, for first-visit tips and pull to refresh; `footer` pins a footer
+  above the safe area and keeps it clear of the keyboard. The web page scrolls
+  as a document and pins nothing.
+- `Button` (mobile): `accessibilityRole`, for a button that opens a link.
+  The web renders a real `<a>` instead.
+- `ListRow` (web): `href`, a row that is a link. Mobile navigates with `onPress`.
+- `OptionList` (web): `onPreview`, so arrow keys move the choice without
+  committing it. Mobile has no arrow keys.
+- `useModal` (web only): the focus trap, Escape and focus return behind
+  `Sheet` and `ConfirmDialog`. Mobile gets these from the native `Modal`.
+
 ## Voice in the interface
 
 - Screen titles are one word where possible.

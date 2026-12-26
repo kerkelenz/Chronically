@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Modal, TextInput } from "react-native";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
-import { Button, SegmentedControl, OptionList, MetricTile, Sheet, ConfirmDialog } from "../components/ui";
+import { Button, SegmentedControl, OptionList, MetricTile, Sheet, ConfirmDialog, ListRow } from "../components/ui";
+import { colors } from "../theme/tokens";
 
 // a host element sits inside something pressable when an ancestor has onPress
 const insidePressable = (node) => {
@@ -161,5 +162,33 @@ describe("ConfirmDialog", () => {
     await screen.findByRole("header", { name: "Remove this?" }, { timeout: 10000 });
     act(() => screen.UNSAFE_getByType(Modal).props.onRequestClose());
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ListRow", () => {
+  const colorOf = (el) => [].concat(el.props.style).flat().reduce((acc, s) => ({ ...acc, ...(s || {}) }), {}).color;
+
+  test("disabled: not pressable, exposed as disabled, label in ink2", async () => {
+    const onPress = jest.fn();
+    render(<ListRow label="Doctor report" value="Preparing…" onPress={onPress} disabled first />);
+    const row = await screen.findByRole("button", { name: /Doctor report/ }, { timeout: 10000 });
+    expect(row.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    fireEvent.press(row);
+    expect(onPress).not.toHaveBeenCalled();
+    expect(colorOf(screen.getByText("Doctor report"))).toBe(colors.light.ink2);
+  });
+
+  test("an enabled row presses and keeps its label in ink", async () => {
+    const onPress = jest.fn();
+    render(<ListRow label="History" onPress={onPress} first />);
+    fireEvent.press(await screen.findByRole("button", { name: "History" }, { timeout: 10000 }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(colorOf(screen.getByText("History"))).toBe(colors.light.ink);
+  });
+
+  test("a labelled row with nothing to press is one element with that name", async () => {
+    render(<ListRow label="Energy" value="3.7 vs 2.8" accessibilityLabel="Energy averaged 3.7" first />);
+    const el = await screen.findByLabelText("Energy averaged 3.7", {}, { timeout: 10000 });
+    expect(el.props.accessible).toBe(true);
   });
 });

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Button, SegmentedControl, OptionList, MetricTile, Sheet, ConfirmDialog, Chip } from ".";
+import { Button, SegmentedControl, OptionList, MetricTile, Sheet, ConfirmDialog, Chip, ListRow } from ".";
 
 describe("Button", () => {
   it("busy disables it and changes its label", () => {
@@ -196,5 +196,31 @@ describe("Chip as a toggle", () => {
     render(<Chip label="Sample tag" />);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByText("Sample tag")).toBeTruthy();
+  });
+});
+
+describe("ListRow", () => {
+  it("disabled: not pressable, exposed as disabled, label in ink2", async () => {
+    const onPress = vi.fn();
+    render(<ListRow label="Doctor report" value="Preparing…" onPress={onPress} disabled first />);
+    const row = screen.getByRole("button", { name: /Doctor report/ });
+    expect(row.disabled).toBe(true);
+    await userEvent.click(row);
+    expect(onPress).not.toHaveBeenCalled();
+    expect(screen.getByText("Doctor report").style.color).toBe("var(--c-ink2)");
+  });
+
+  it("an enabled row presses and keeps its label in ink", async () => {
+    const onPress = vi.fn();
+    render(<ListRow label="History" onPress={onPress} first />);
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("History").style.color).toBe("var(--c-ink)");
+  });
+
+  it("a labelled row with nothing to press is one element with that name", () => {
+    render(<ListRow label="Energy" value="3.7 vs 2.8" accessibilityLabel="Energy averaged 3.7" first />);
+    const group = screen.getByRole("group", { name: "Energy averaged 3.7" });
+    expect(group.firstElementChild.getAttribute("aria-hidden")).toBe("true");
   });
 });

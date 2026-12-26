@@ -18,7 +18,7 @@ import { useTheme, textStyle } from "../../theme/useTheme";
  * `ink` text and a short line swatch in `swatchColor`; unselected with a 1px
  * `line` border, `ink2` text and no swatch. Hit slop takes it to 44.
  */
-export default function Chip({ label, onRemove, onPress, selected = false, variant, removeLabel, swatchColor }) {
+export default function Chip({ label, onRemove, onPress, selected = false, variant = "filled", removeLabel, swatchColor }) {
   const { c, radius, size, space } = useTheme();
 
   if (onPress && variant === "metric") {

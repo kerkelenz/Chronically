@@ -13,19 +13,22 @@ export function Chevron() {
  * One row of a ListGroup. With onPress or href the whole row is a single
  * button or link; its minimum height (50, or 60 with a sublabel) is above the
  * 44 target. `accessibilityLabel` replaces the row's accessible name when the
- * visible text alone would be ambiguous ("Edit the 9:40 AM check-in"). `leading`
- * sits before the label (a metric dot on the check-in review). `disabled` keeps
- * a pressable row a button but turns it off (a report being prepared).
+ * visible text alone would be ambiguous ("Edit the 9:40 AM check-in"); a row
+ * with one and no onPress or href is a single element (role="group", its
+ * visible parts hidden from assistive tech). `leading` sits before the label
+ * (a metric dot on the check-in review). `disabled` turns the row off: not
+ * pressable, exposed as disabled, label and value in ink2.
  */
 export default function ListRow({
   label, value, sublabel, onPress, href, chevron, trailing, destructive, first, accessibilityLabel, leading,
   disabled = false,
 }) {
+  const labelColor = disabled ? c("ink2") : destructive ? c("destructive") : c("ink");
   const body = (
     <>
       {leading ?? null}
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-        <span style={{ ...textStyle("body"), color: destructive ? c("destructive") : c("ink") }}>{label}</span>
+        <span style={{ ...textStyle("body"), color: labelColor }}>{label}</span>
         {sublabel ? <span style={{ ...textStyle("caption"), color: c("ink2") }}>{sublabel}</span> : null}
       </span>
       {value != null && value !== "" ? (
@@ -53,7 +56,7 @@ export default function ListRow({
     textDecoration: "none",
     boxSizing: "border-box",
   };
-  if (href) return <a href={href} aria-label={accessibilityLabel} style={style}>{body}</a>;
+  if (href && !disabled) return <a href={href} aria-label={accessibilityLabel} style={style}>{body}</a>;
   if (onPress) {
     return (
       <button
@@ -65,6 +68,14 @@ export default function ListRow({
       >
         {body}
       </button>
+    );
+  }
+  // a row that only shows something can still have one accessible name
+  if (accessibilityLabel) {
+    return (
+      <div role="group" aria-label={accessibilityLabel} aria-disabled={disabled || undefined} style={style}>
+        <span aria-hidden="true" style={{ display: "contents" }}>{body}</span>
+      </div>
     );
   }
   return <div style={style}>{body}</div>;

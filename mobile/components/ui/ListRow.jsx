@@ -7,18 +7,22 @@ import { useTheme, textStyle } from "../../theme/useTheme";
  * minimum height (50, or 60 with a sublabel) is above the 44 target, and it
  * grows with the system text size. `href` is web only and ignored here.
  * `accessibilityLabel` replaces the row's spoken name when the visible text
- * alone would be ambiguous ("Edit the 9:40 AM check-in"). `leading` sits
- * before the label (a metric dot on the check-in review).
+ * alone would be ambiguous ("Edit the 9:40 AM check-in"); a row with one and
+ * no onPress is a single accessible element. `leading` sits before the label
+ * (a metric dot on the check-in review). `disabled` turns the row off: not
+ * pressable, exposed as disabled, label and value in ink2.
  */
 export default function ListRow({
   label, value, sublabel, onPress, chevron, trailing, destructive, first, accessibilityLabel, leading,
+  disabled = false,
 }) {
   const { c, size, space } = useTheme();
+  const labelColor = disabled ? c.ink2 : destructive ? c.destructive : c.ink;
   const body = (
     <>
       {leading ?? null}
       <View style={{ flex: 1 }}>
-        <Text style={[textStyle("body"), { color: destructive ? c.destructive : c.ink }]}>{label}</Text>
+        <Text style={[textStyle("body"), { color: labelColor }]}>{label}</Text>
         {sublabel ? <Text style={[textStyle("caption"), { color: c.ink2 }]}>{sublabel}</Text> : null}
       </View>
       {value != null && value !== "" ? (
@@ -41,15 +45,21 @@ export default function ListRow({
   // a row that only shows something can still have one spoken name
   if (!onPress) {
     return accessibilityLabel
-      ? <View accessible accessibilityLabel={accessibilityLabel} style={style}>{body}</View>
+      ? (
+        <View accessible accessibilityLabel={accessibilityLabel} accessibilityState={disabled ? { disabled: true } : undefined} style={style}>
+          {body}
+        </View>
+      )
       : <View style={style}>{body}</View>;
   }
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
       onPress={onPress}
-      style={({ pressed }) => [style, pressed && { backgroundColor: c.bg }]}
+      disabled={disabled}
+      style={({ pressed }) => [style, pressed && !disabled && { backgroundColor: c.bg }]}
     >
       {body}
     </Pressable>
