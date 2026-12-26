@@ -11,6 +11,9 @@
 
 export const TODAY_METRICS = ["pain", "mood", "energy", "anxiety", "appetite", "sleep"];
 
+// the order a check-in row names its answers in: mood first, as the check-in asks it
+export const SUMMARY_ORDER = ["mood", "pain", "energy", "anxiety", "appetite", "sleep"];
+
 const levelOf = (checkIn, metric) => {
   const v = checkIn?.[`${metric}Level`];
   return typeof v === "number" ? v : null;
@@ -35,6 +38,22 @@ export function latestValues(checkIns, todayYmd) {
   const values = {};
   for (const metric of TODAY_METRICS) values[metric] = latest ? levelOf(latest, metric) : null;
   return { checkIn: latest, isToday: !!latest && latest.date === todayYmd, values };
+}
+
+/**
+ * Which metric tiles Today shows, in TODAY_METRICS order. Pain is left out for
+ * a mind-only tracking focus ("mental") unless the latest check-in answered it
+ * anyway; sleep appears once it has ever been answered (it is asked only on a
+ * day's first check-in).
+ */
+export function todayTiles(checkIns, todayYmd, trackingMode) {
+  const { values } = latestValues(checkIns, todayYmd);
+  const everSlept = (checkIns || []).some((c) => levelOf(c, "sleep") != null);
+  return TODAY_METRICS.filter((m) => {
+    if (m === "pain") return trackingMode !== "mental" || values.pain != null;
+    if (m === "sleep") return everSlept;
+    return true;
+  });
 }
 
 /**
@@ -92,9 +111,10 @@ export function latestFromLabel(checkIn, todayYmd) {
 /**
  * A short line for a check-in row, from the label words: "Mood good, pain
  * light, energy low". `labels` is METRIC_LABELS; `metrics` the tracked metrics
- * in display order. Skipped metrics are left out; at most `max` are named.
+ * in display order. Skipped metrics are left out; at most `max` are named. A
+ * check-in with a note says so (", with a note"); the note itself is not shown.
  */
-export function checkInSummary(checkIn, labels, metrics = TODAY_METRICS, max = 3) {
+export function checkInSummary(checkIn, labels, metrics = SUMMARY_ORDER, max = 3) {
   const parts = [];
   for (const metric of metrics) {
     const v = levelOf(checkIn, metric);
@@ -102,6 +122,7 @@ export function checkInSummary(checkIn, labels, metrics = TODAY_METRICS, max = 3
     if (word) parts.push(`${metric} ${word.toLowerCase()}`);
     if (parts.length === max) break;
   }
+  if (checkIn?.note && String(checkIn.note).trim()) parts.push("with a note");
   if (!parts.length) return "No answers";
   const line = parts.join(", ");
   return line.charAt(0).toUpperCase() + line.slice(1);

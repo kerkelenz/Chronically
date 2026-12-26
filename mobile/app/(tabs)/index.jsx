@@ -14,7 +14,7 @@ import api from "../../lib/api";
 import { openCheckIn } from "../../lib/checkinNav";
 import { METRIC_LABELS } from "../../theme/metrics";
 import {
-  TODAY_METRICS, latestValues, weekSeries, daypartLabel, latestFromLabel, checkInSummary,
+  latestValues, weekSeries, daypartLabel, latestFromLabel, checkInSummary, todayTiles,
 } from "../../theme/todayHelpers";
 import { buildTodayDoses, logDoseTaken } from "../../lib/todayDoses";
 import { formatTime } from "../../theme/medications";
@@ -129,21 +129,23 @@ function DoseRow({ dose, primary, busy, failed, onTake }) {
   const { med, slot, log } = dose;
   const name = med.dosage ? `${med.name} ${med.dosage}` : med.name;
   const when = slot ? `Due at ${formatTime(slot)}` : "Any time today";
+  // the same three states, words and order as the web Today
+  const status = log?.status === "taken" ? (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+      <Ionicons name="checkmark-circle" size={16} color={c.success} />
+      <Text style={[textStyle("caption"), { color: c.successInk }]}>{log.takenAt ? `Taken at ${timeOf(log.takenAt)}` : "Taken"}</Text>
+    </View>
+  ) : (
+    <Text style={[textStyle("caption"), { color: c.ink2 }]}>{log ? "Skipped" : when}</Text>
+  );
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: space[7], paddingVertical: space[3] }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space[5], minHeight: size.rowTwoLine - space[3] * 2 }}>
         <View style={{ flex: 1 }}>
           <Text style={[textStyle("bodyStrong"), { color: c.ink }]}>{name}</Text>
-          <Text style={[textStyle("caption"), { color: c.ink2 }]}>{when}</Text>
+          {status}
         </View>
-        {log?.status === "taken" ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
-            <Ionicons name="checkmark-circle" size={20} color={c.success} />
-            <Text style={[textStyle("secondary"), { color: c.successInk, fontWeight: "600" }]}>Taken</Text>
-          </View>
-        ) : log ? (
-          <Text style={[textStyle("secondary"), { color: c.ink2 }]}>Logged</Text>
-        ) : (
+        {log ? null : (
           <PillButton
             label={busy ? "Taking…" : "Take"}
             kind={primary ? "primary" : "soft"}
@@ -153,7 +155,7 @@ function DoseRow({ dose, primary, busy, failed, onTake }) {
         )}
       </View>
       {failed ? (
-        <Text accessibilityRole="alert" style={[textStyle("caption"), { color: c.caution, fontWeight: "600" }]}>
+        <Text accessibilityRole="alert" style={[textStyle("caption"), { color: c.caution, fontWeight: "600", marginTop: space[1] }]}>
           Couldn&apos;t log that dose. Please try again.
         </Text>
       ) : null}
@@ -419,8 +421,8 @@ export default function TodayScreen() {
   const latest = latestValues(checkIns, today);
   const latestTodayLine = latest.isToday ? `Last check-in at ${timeOf(latest.checkIn.createdAt)}.` : "No check-in yet today.";
   const series = weekSeries(checkIns, today);
-  // sleep is only asked on a day's first check-in, so it has a tile once it has ever been answered
-  const tileMetrics = TODAY_METRICS.filter((m) => m !== "sleep" || checkIns.some((ci) => ci.sleepLevel != null));
+  // pain by tracking focus, sleep once ever answered (todayHelpers, shared with the web)
+  const tileMetrics = todayTiles(checkIns, today, user?.trackingMode || "both");
 
   const weatherToday = (weather || []).find((w) => w.date === today);
   const weatherLine = weatherToday ? formatWeatherLine(weatherToday, deviceLocale()) : null;
@@ -631,7 +633,7 @@ export default function TodayScreen() {
                       key={ci.id}
                       first={i === 0}
                       label={timeOf(ci.createdAt)}
-                      sublabel={checkInSummary(ci, METRIC_LABELS, TODAY_METRICS)}
+                      sublabel={checkInSummary(ci, METRIC_LABELS)}
                       chevron
                       accessibilityLabel={`Edit the ${timeOf(ci.createdAt)} check-in`}
                       onPress={() => openEdit(ci)}

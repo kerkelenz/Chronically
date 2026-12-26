@@ -24,19 +24,15 @@ import { METRIC_LABELS } from "../utils/metricLabels";
 import { formatTime } from "../utils/medicationHelpers";
 import { formatWeatherLine, deviceLocale } from "../utils/weatherFormat";
 import { MILESTONES, totalCheckInDays } from "../utils/milestones";
-import { latestValues, weekSeries, daypartLabel, latestFromLabel, checkInSummary } from "../utils/todayHelpers";
+import { latestValues, weekSeries, daypartLabel, latestFromLabel, checkInSummary, todayTiles } from "../utils/todayHelpers";
 import { fetchMedsAndLogs, buildTodayDoses, logTakenDose } from "../lib/todayDoses";
 import { useScreenTips } from "../lib/tipsStore";
 
 const API = import.meta.env.VITE_API_URL;
 const HOUR = 60 * 60 * 1000;
 const MED_ROWS = 3;
-// the tiles' order; sleep joins once it has ever been answered
-const TILE_METRICS = ["pain", "mood", "energy", "anxiety", "appetite", "sleep"];
-// the order a check-in's summary names its answers in
-const SUMMARY_ORDER = ["mood", "pain", "energy", "anxiety", "appetite", "sleep"];
 
-const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const timeOf = (iso) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 const nowHHMM = () => {
   const d = new Date();
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -78,7 +74,7 @@ function Tick() {
   );
 }
 
-function DoseRow({ dose, primary, onTake, error, first }) {
+function DoseRow({ dose, primary, busy, onTake, error, first }) {
   const { med, slot, log } = dose;
   const name = med.dosage ? `${med.name} ${med.dosage}` : med.name;
   return (
@@ -88,14 +84,19 @@ function DoseRow({ dose, primary, onTake, error, first }) {
           <p style={textP("bodyStrong")}>{name}</p>
           {log?.status === "taken" ? (
             <p style={{ ...textP("caption", "successInk"), display: "flex", alignItems: "center", gap: space[2] }}>
-              <Tick /> Taken at {timeOf(log.takenAt)}
+              <Tick /> {log.takenAt ? `Taken at ${timeOf(log.takenAt)}` : "Taken"}
             </p>
           ) : (
-            <p style={textP("caption", "ink2")}>{slot ? `Due at ${formatTime(slot)}` : "Any time today"}</p>
+            <p style={textP("caption", "ink2")}>{log ? "Skipped" : slot ? `Due at ${formatTime(slot)}` : "Any time today"}</p>
           )}
         </div>
         {log ? null : (
-          <PillButton label="Take" kind={primary ? "primary" : "soft"} accessibilityLabel={`Take ${med.name}`} onPress={() => onTake(dose)} />
+          <PillButton
+            label={busy ? "Taking…" : "Take"}
+            kind={primary ? "primary" : "soft"}
+            accessibilityLabel={`Take ${name}${slot ? `, due at ${formatTime(slot)}` : ""}`}
+            onPress={busy ? undefined : () => onTake(dose)}
+          />
         )}
       </div>
       {error ? (
@@ -128,6 +129,7 @@ function DashboardPage() {
   const [medLogs, setMedLogs] = useState([]);
   const [takenHere, setTakenHere] = useState(() => new Set()); // doses taken from this screen keep their row
   const [doseError, setDoseError] = useState(null);
+  const [doseBusy, setDoseBusy] = useState(null); // the dose a Take is in flight for
   const [spoonDay, setSpoonDay] = useState(null);
   const [appointments, setAppointments] = useState([]);
   const [announcement, setAnnouncement] = useState(null);
@@ -287,6 +289,7 @@ function DashboardPage() {
   // ── doses ───────────────────────────────────────────────────────────────────
 
   const take = async (dose) => {
+    setDoseBusy(dose.doseKey);
     setDoseError(null);
     try {
       const res = await logTakenDose({ token, dose, today });
@@ -298,6 +301,8 @@ function DashboardPage() {
     } catch (err) {
       console.error("Error logging take:", err);
       setDoseError(dose.doseKey);
+    } finally {
+      setDoseBusy(null);
     }
   };
 
@@ -324,8 +329,8 @@ function DashboardPage() {
 
   const latest = latestValues(checkIns, today);
   const week = weekSeries(checkIns, today);
-  const everSlept = checkIns.some((ci) => ci.sleepLevel != null);
-  const tileMetrics = TILE_METRICS.filter((m) => m !== "sleep" || everSlept);
+  // pain by tracking focus, sleep once ever answered (todayHelpers, shared with mobile)
+  const tileMetrics = todayTiles(checkIns, today, user?.trackingMode || "both");
 
   const doses = buildTodayDoses(medications, medLogs, today);
   const loggedCount = doses.filter((d) => d.log).length;
@@ -453,7 +458,7 @@ function DashboardPage() {
           {doses.length > 0 && (
             <ListGroup>
               <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: space[5], padding: `${space[6]}px ${space[7]}px ${space[3]}px` }}>
-                <p style={textP("cardTitle")}>Medications</p>
+                <h2 style={textP("cardTitle")}>Medications</h2>
                 <p style={textP("footnote", "ink2")}>{loggedCount} of {doses.length} today</p>
               </div>
               {medRows.map((dose) => (
@@ -461,6 +466,7 @@ function DashboardPage() {
                   key={dose.doseKey}
                   dose={dose}
                   primary={dose.doseKey === firstDueKey}
+                  busy={doseBusy === dose.doseKey}
                   error={doseError === dose.doseKey}
                   onTake={take}
                 />
@@ -529,7 +535,7 @@ function DashboardPage() {
           ) : (
             <ListGroup>
               {recent.map((ci, i) => {
-                const summary = checkInSummary(ci, METRIC_LABELS, SUMMARY_ORDER);
+                const summary = checkInSummary(ci, METRIC_LABELS);
                 const row = (
                   <ListRow
                     key={ci.id}

@@ -1,4 +1,4 @@
-import { latestValues, weekSeries, daypartLabel, latestFromLabel, checkInSummary } from "../theme/todayHelpers";
+import { latestValues, weekSeries, daypartLabel, latestFromLabel, checkInSummary, todayTiles } from "../theme/todayHelpers";
 
 const LABELS = {
   pain: { 1: "Very Severe", 2: "Severe", 3: "Moderate", 4: "Light", 5: "Very Light" },
@@ -94,5 +94,33 @@ describe("checkInSummary", () => {
     expect(checkInSummary(c, LABELS, ["mood", "pain", "energy"])).toBe("Mood good, pain light, energy low");
     expect(checkInSummary({ ...c, painLevel: null }, LABELS, ["mood", "pain", "energy"])).toBe("Mood good, energy low");
     expect(checkInSummary(ci(TODAY, at(2026, 12, 26, 9)), LABELS)).toBe("No answers");
+  });
+});
+
+describe("todayTiles", () => {
+  const latest = (levels) => [ci(TODAY, at(2026, 12, 26, 9), { moodLevel: 3, ...levels })];
+  test("pain is left out for a mind-only focus unless the latest check-in answered it", () => {
+    expect(todayTiles(latest({}), TODAY, "mental")).not.toContain("pain");
+    expect(todayTiles(latest({ painLevel: 2 }), TODAY, "mental")).toContain("pain");
+    expect(todayTiles(latest({}), TODAY, "both")).toContain("pain");
+    expect(todayTiles(latest({}), TODAY, "physical")).toContain("pain");
+  });
+  test("sleep appears once it has ever been answered", () => {
+    expect(todayTiles(latest({}), TODAY, "both")).not.toContain("sleep");
+    const list = [...latest({}), ci("2026-12-20", at(2026, 12, 20, 8), { sleepLevel: 4 })];
+    expect(todayTiles(list, TODAY, "both")).toEqual(["pain", "mood", "energy", "anxiety", "appetite", "sleep"]);
+  });
+});
+
+describe("checkInSummary and notes", () => {
+  test("a note is mentioned, never quoted", () => {
+    const c = ci(TODAY, at(2026, 12, 26, 9), { moodLevel: 4, painLevel: 4 });
+    expect(checkInSummary({ ...c, note: "Foggy" }, LABELS)).toBe("Mood good, pain light, with a note");
+    expect(checkInSummary({ ...c, note: "   " }, LABELS)).toBe("Mood good, pain light");
+    expect(checkInSummary({ ...ci(TODAY, at(2026, 12, 26, 9)), note: "x" }, LABELS)).toBe("With a note");
+  });
+  test("the default order is mood first", () => {
+    const c = ci(TODAY, at(2026, 12, 26, 9), { moodLevel: 4, painLevel: 4, energyLevel: 3 });
+    expect(checkInSummary(c, LABELS)).toBe("Mood good, pain light, energy low");
   });
 });

@@ -25,7 +25,7 @@ export const TIPS = {
   dashboard: [
     { id: "dashboard.checkin", anchor: "dashboard.checkin", text: "This is where today's check-in lives. Thirty seconds is plenty — and skipping a day is completely fine." },
     { id: "dashboard.flare", anchor: "dashboard.flare", text: "While a flare's going, it lives here. Tell me when it eases — there's no rush." },
-    { id: "dashboard.dials", anchor: "dashboard.dials", text: "Your last two weeks gather here as you check in. Just averages — no grades, no judgement." },
+    { id: "dashboard.dials", anchor: "dashboard.dials", text: "Your latest answers sit here, each with the last seven days beside it." },
     { id: "dashboard.history", anchor: "dashboard.history", text: "Your recent check-ins land here. Tap the pencil to adjust one — second thoughts are welcome." },
   ],
   checkin: [

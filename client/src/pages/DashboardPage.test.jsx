@@ -242,6 +242,28 @@ describe("Today: title, check-in card, tiles and edit", () => {
     expect(screen.queryByText("0.0")).toBeNull();
   });
 
+  it("a mind-only focus with no pain answer has no Pain tile", async () => {
+    auth.user = { ...auth.user, trackingMode: "mental" };
+    api.checkIns = [withDate({ ...checkInAgo(1 * HOUR), painLevel: null })];
+    await open();
+    expect(await screen.findByRole("img", { name: /^Mood today/ })).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /^Pain today/ })).toBeNull();
+  });
+
+  it("a mind-only focus still shows pain when the latest check-in answered it", async () => {
+    auth.user = { ...auth.user, trackingMode: "mental" };
+    api.checkIns = [withDate({ ...checkInAgo(1 * HOUR), painLevel: 3 })];
+    await open();
+    expect(await screen.findByRole("img", { name: "Pain today: Moderate" })).toBeTruthy();
+  });
+
+  it("a check-in with a note says so in Last 24 hours, without the note", async () => {
+    api.checkIns = [withDate({ ...checkInAgo(1 * HOUR), note: "Foggy after lunch" })];
+    await open();
+    expect(await screen.findByText(/, with a note$/)).toBeTruthy();
+    expect(screen.queryByText("Foggy after lunch")).toBeNull();
+  });
+
   it("no check-in today: the section is Latest, said when, and the card says none yet", async () => {
     api.checkIns = [withDate({ ...checkInAgo(18 * HOUR) }, "2026-10-08")]; // 6 PM yesterday
     await open();
@@ -373,7 +395,7 @@ describe("Today: medications and spoons", () => {
     expect(await screen.findByText("2 of 4 today")).toBeTruthy();
     expect(screen.getByText("Due at 4:00 PM")).toBeTruthy();
 
-    const takes = screen.getAllByRole("button", { name: "Take Tecfidera" });
+    const takes = screen.getAllByRole("button", { name: /^Take Tecfidera/ });
     expect(takes).toHaveLength(2);
     await userEvent.click(takes[0]);
     expect(await screen.findByText("3 of 4 today")).toBeTruthy();
@@ -382,7 +404,7 @@ describe("Today: medications and spoons", () => {
     expect(logCalls[0][1]).toMatchObject({ medicationId: 10, date: TODAY, scheduledTime: "16:00", status: "taken" });
     // the row stays, now saying it was taken
     expect(screen.getByText(/^Taken at/)).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Take Tecfidera" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Take Tecfidera/ })).toHaveLength(1);
     axios.post.mockReset();
     axios.post.mockImplementation(async () => ({ data: {} }));
   });
@@ -392,7 +414,7 @@ describe("Today: medications and spoons", () => {
     axios.post.mockImplementationOnce(async () => { throw new Error("offline"); });
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     await open();
-    await userEvent.click((await screen.findAllByRole("button", { name: "Take Tecfidera" }))[0]);
+    await userEvent.click((await screen.findAllByRole("button", { name: /^Take Tecfidera/ }))[0]);
     expect((await screen.findByRole("alert")).textContent).toBe("Couldn't log that dose. Please try again.");
     expect(screen.getByText("0 of 4 today")).toBeTruthy();
     logged.mockRestore();
@@ -401,7 +423,7 @@ describe("Today: medications and spoons", () => {
   it("more than three doses left: three rows and All medications", async () => {
     api.medications = [MED];
     await open();
-    expect(await screen.findAllByRole("button", { name: "Take Tecfidera" })).toHaveLength(3);
+    expect(await screen.findAllByRole("button", { name: /^Take Tecfidera/ })).toHaveLength(3);
     expect(screen.getByRole("button", { name: "All medications" })).toBeTruthy();
   });
 

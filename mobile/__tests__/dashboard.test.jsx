@@ -192,6 +192,28 @@ describe("the check-in card, tiles and edit (phone)", () => {
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(3);
   });
 
+  test("a mind-only focus with no pain answer has no Pain tile", async () => {
+    mockAuth.user = { ...baseUser(), trackingMode: "mental" };
+    mockApi.checkIns = [recent({ painLevel: null })];
+    await open();
+    expect(screen.getByLabelText("Mood today: Okay")).toBeTruthy();
+    expect(screen.queryByLabelText(/^Pain today/)).toBeNull();
+  });
+
+  test("a mind-only focus still shows pain when the latest check-in answered it", async () => {
+    mockAuth.user = { ...baseUser(), trackingMode: "mental" };
+    mockApi.checkIns = [recent({ painLevel: 3 })];
+    await open();
+    expect(screen.getByLabelText("Pain today: Moderate")).toBeTruthy();
+  });
+
+  test("a check-in with a note says so in Last 24 hours, without the note", async () => {
+    mockApi.checkIns = [recent({ note: "Foggy after lunch" })];
+    await open();
+    expect(screen.getByText(/, with a note$/)).toBeTruthy();
+    expect(screen.queryByText("Foggy after lunch")).toBeNull();
+  });
+
   test("a new account: no tiles, no medications or spoons", async () => {
     await open();
     expect(screen.queryAllByLabelText(/ today: /)).toHaveLength(0);
@@ -264,8 +286,17 @@ describe("medications and spoons on Today", () => {
     const posts = mockApi.posts.filter(([u]) => u === "/api/medications/logs");
     expect(posts).toHaveLength(1);
     expect(posts[0][1]).toMatchObject({ medicationId: 1, date: "2026-10-09", scheduledTime: "20:00", status: "taken" });
-    // the row stays where it was, now taken
-    expect(screen.getByText("Taken")).toBeTruthy();
+    // the row stays where it was, now taken at a time
+    expect(screen.getByText(/^Taken at \d{1,2}:\d{2} [AP]M$/)).toBeTruthy();
+  });
+
+  test("a skipped dose counts as logged and is not offered for Take", async () => {
+    mockApi.medications = [daily(1, "Alpha", ["08:00", "20:00"])];
+    mockApi.logs = [{ id: 11, medicationId: 1, date: "2026-10-09", scheduledTime: "20:00", status: "skipped" }];
+    await open();
+    expect(screen.getByText("1 of 2 today")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Take Alpha/ })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Take Alpha 10 mg, due at 8:00 AM" })).toBeTruthy();
   });
 
   test("a failed Take says so under the row, and the count stays", async () => {
