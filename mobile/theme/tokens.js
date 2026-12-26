@@ -27,6 +27,8 @@ export const colors = {
     successInk: "#0B6B52",
     caution: "#8A4208",
     scrim: "rgba(28,27,34,0.55)",
+    onBg2: "#3B3846", // secondary text directly on the background, not in a card
+    onBgLink: "#4A3B85", // links, text buttons and the logo mark directly on the background
   },
   dark: {
     bg: "#100E15",
@@ -47,6 +49,8 @@ export const colors = {
     successInk: "#5FD0A8",
     caution: "#F0A860",
     scrim: "rgba(0,0,0,0.6)",
+    onBg2: "#D0CCDA",
+    onBgLink: "#D6CCF5",
   },
 };
 
@@ -123,13 +127,40 @@ export const size = {
   radio: 24,
 };
 
+// The wash: the brand gradient across the top of a main screen, under a veil of
+// the background colour that thickens until the gradient is gone.
+export const wash = {
+  stops: ["#7C6BAE", "#9B8EC4", "#C4A8C0"], // left to right
+  stopAt: [0, 0.55, 1],
+  angle: 105, // degrees, CSS convention
+  height: 430, // px from the top of the screen
+  veil: { // how much of `bg` covers the gradient
+    light: [{ at: 0, alpha: 0.42 }, { at: 170, alpha: 0.62 }, { at: 430, alpha: 1 }],
+    dark: [{ at: 0, alpha: 0.85 }, { at: 170, alpha: 0.93 }, { at: 430, alpha: 1 }],
+  },
+  // The darkest and a mid point of the result, for the contrast test: stops[0]
+  // under the veil at 0 and at 170 (dark mid computed: blue 31.7 rounds to 0x20).
+  sample: {
+    light: { top: "#AEA4CD", mid: "#C6BFDC" },
+    dark: { top: "#201C2C", mid: "#181520" },
+  },
+};
+
 // "Measured contrast", as [foregroundToken, backgroundToken, minimum] per theme.
 // A token is looked up in colors, then in metricColors. The minimum is the WCAG
 // requirement the pair has to meet — 4.5 for text, 3.0 for a shape — not the
 // measured value, which the table records. Rows marked "—" for a theme are not
-// listed for it; "Lowest metric colour" is every metric colour on card.
+// listed for it; "Lowest metric colour" is every metric colour on card. The
+// wash samples are named "washTop" and "washMid" (see wash.sample).
 const textPairs = (pairs) => pairs.map(([fg, bg]) => [fg, bg, 4.5]);
 const metricsOnCard = ["pain", "mood", "energy", "anxiety", "appetite", "sleep"].map((m) => [m, "card", 4.5]);
+// text on the wash: the title, secondary text and links; the logo mark is a shape
+const washPairs = [
+  ["ink", "washTop", 4.5],
+  ["onBg2", "washTop", 4.5],
+  ["onBgLink", "washMid", 4.5],
+  ["onBgLink", "washTop", 3.0],
+];
 
 export const contrastPairs = {
   light: [
@@ -147,6 +178,7 @@ export const contrastPairs = {
     ]),
     ...metricsOnCard,
     ["control", "card", 3.0],
+    ...washPairs,
   ],
   dark: [
     ...textPairs([
@@ -161,5 +193,6 @@ export const contrastPairs = {
       ["caution", "card"],
     ]),
     ...metricsOnCard,
+    ...washPairs,
   ],
 };

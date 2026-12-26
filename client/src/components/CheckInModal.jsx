@@ -55,7 +55,7 @@ function uniqByLower(arr) {
   return out;
 }
 
-const groupLabel = (label) => <p style={text("overline", "ink2")}>{label}</p>;
+const groupLabel = (label) => <p style={text("overline", "onBg2")}>{label}</p>;
 
 // Personal symptom picker: the user's recents lead, then a condition-neutral
 // default set, with search + add-your-own. Shared by the step-6 flow and the
@@ -146,7 +146,7 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: space[8] }}>
       <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
-        <label htmlFor={searchId} style={text("caption", "ink2")}>Search or add a symptom</label>
+        <label htmlFor={searchId} style={text("caption", "onBg2")}>Search or add a symptom</label>
         <input
           id={searchId}
           type="text"
@@ -180,7 +180,7 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
         </>
       )}
       {truncatedFrom > 0 && (
-        <p style={text("caption", "ink2")}>
+        <p style={text("caption", "onBg2")}>
           Showing {commonShown.length} of {truncatedFrom} — keep typing to narrow
         </p>
       )}
@@ -568,7 +568,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
         ) : null}
       </div>
       <span data-tip="checkin.cancel" style={{ flexShrink: 0 }}>
-        <Button kind="text" label="Close" onPress={onClose} />
+        <Button kind="text" tone="onBackground" label="Close" onPress={onClose} />
       </span>
     </div>
   );
@@ -596,7 +596,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
               onPreview={(level) => setDraft({ step, value: level })}
             />
           </div>
-          {key === "mood" ? <p style={text("caption", "ink2")}>{MOOD_NOTE}</p> : null}
+          {key === "mood" ? <p style={text("caption", "onBg2")}>{MOOD_NOTE}</p> : null}
         </div>
       ),
       footer: (
@@ -607,6 +607,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
               {/* pain's best answer is "Very Light", so a pain-free moment is "No pain" (null), not a skip */}
               <Button
                 kind="text"
+                tone="onBackground"
                 label={key === "pain" ? "No pain" : "Skip"}
                 accessibilityLabel={key === "pain" ? "No pain" : `Skip ${key}`}
                 onPress={SKIPS[key]}
@@ -614,7 +615,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
             </span>
           ) : null}
           {laterStep && moodLevel != null && !prefilled && !returnToReview ? (
-            <Button kind="text" label="Skip the rest and review" onPress={skipToReview} />
+            <Button kind="text" tone="onBackground" label="Skip the rest and review" onPress={skipToReview} />
           ) : null}
         </>
       ),
@@ -634,7 +635,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
     <div style={{ display: "flex", flexDirection: "column", gap: space.gap }}>
       <div style={{ display: "flex", flexDirection: "column", gap: space[2], marginBottom: space[2] }}>
         {heading("title", "Does this look right?")}
-        <p style={text("secondary", "ink2")}>
+        <p style={text("secondary", "onBg2")}>
           {prefilled ? "Copied from your last check-in — change anything that's different." : "Tap any line to change it."}
         </p>
       </div>
@@ -810,7 +811,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
     body = (
       <div style={{ display: "flex", flexDirection: "column", gap: space[5], textAlign: "center", justifyContent: "center", minHeight: "60dvh" }}>
         {heading("title", affirmation.title)}
-        <p style={text("secondary", "ink3")}>{affirmation.message}</p>
+        <p style={text("secondary", "onBg2")}>{affirmation.message}</p>
       </div>
     );
     footer = <Button kind="primary" footer label="Done" onPress={() => onComplete()} />;

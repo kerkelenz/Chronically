@@ -13,7 +13,7 @@ export default function SectionHeading({ title, action, onAction }) {
           onPress={onAction}
           style={{ minHeight: size.touch, minWidth: size.touch, justifyContent: "center", paddingHorizontal: space[1] }}
         >
-          <Text style={[textStyle("secondary"), { color: c.accent, fontWeight: "600" }]}>{action}</Text>
+          <Text style={[textStyle("secondary"), { color: c.onBgLink, fontWeight: "600" }]}>{action}</Text>
         </Pressable>
       ) : null}
     </View>

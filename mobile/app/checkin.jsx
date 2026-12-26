@@ -154,7 +154,7 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
   );
   const section = (title, chips) => (
     <View style={{ gap: space[3] }}>
-      <Text style={[textStyle("overline"), { color: c.ink2 }]}>{title}</Text>
+      <Text style={[textStyle("overline"), { color: c.onBg2 }]}>{title}</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3] }}>{chips}</View>
     </View>
   );
@@ -162,7 +162,7 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
   return (
     <View style={{ gap: space[8] }}>
       <View style={{ gap: space[2] }}>
-        <Text style={[textStyle("caption"), { color: c.ink2 }]}>Search or add a symptom</Text>
+        <Text style={[textStyle("caption"), { color: c.onBg2 }]}>Search or add a symptom</Text>
         <TextInput
           style={{
             minHeight: size.button,
@@ -193,7 +193,7 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
         </>
       )}
       {truncatedFrom > 0 && (
-        <Text style={[textStyle("caption"), { color: c.ink2 }]}>
+        <Text style={[textStyle("caption"), { color: c.onBg2 }]}>
           Showing {commonShown.length} of {truncatedFrom} — keep typing to narrow
         </Text>
       )}
@@ -249,7 +249,7 @@ function TopBar({ showBack, onBack, progress, onClose }) {
         ) : null}
       </View>
       <TipAnchor id="checkin.cancel">
-        <Button kind="text" label="Close" onPress={onClose} />
+        <Button kind="text" tone="onBackground" label="Close" onPress={onClose} />
       </TipAnchor>
     </View>
   );
@@ -708,7 +708,7 @@ export default function CheckInScreen() {
           />
         </TipAnchor>
         {key === "mood" ? (
-          <Text style={[textStyle("caption"), { color: c.ink2 }]}>{MOOD_NOTE}</Text>
+          <Text style={[textStyle("caption"), { color: c.onBg2 }]}>{MOOD_NOTE}</Text>
         ) : null}
       </>
     );
@@ -716,6 +716,7 @@ export default function CheckInScreen() {
     const skip = key !== "mood" ? (
       <Button
         kind="text"
+        tone="onBackground"
         fill
         label={key === "pain" ? "No pain" : "Skip"}
         accessibilityLabel={key === "pain" ? "No pain" : `Skip ${key}`}
@@ -730,7 +731,7 @@ export default function CheckInScreen() {
         ) : null}
         {skip && key === "sleep" ? <TipAnchor id="checkin.skip">{skip}</TipAnchor> : skip}
         {showSkipRest ? (
-          <Button kind="text" fill label="Skip the rest and review" onPress={skipToReview} />
+          <Button kind="text" tone="onBackground" fill label="Skip the rest and review" onPress={skipToReview} />
         ) : null}
       </>
     );
@@ -767,7 +768,7 @@ export default function CheckInScreen() {
         {topBar}
         <View style={{ marginTop: 36 - space.gap, gap: space[2] }}>
           <Text accessibilityRole="header" style={[textStyle("title"), { color: c.ink }]}>Does this look right?</Text>
-          <Text style={[textStyle("secondary"), { color: c.ink2 }]}>
+          <Text style={[textStyle("secondary"), { color: c.onBg2 }]}>
             {prefilled
               ? "Copied from your last check-in — change anything that's different."
               : "Tap any line to change it."}
@@ -966,7 +967,7 @@ export default function CheckInScreen() {
         <Text accessibilityRole="header" style={[textStyle("title"), { color: c.ink, textAlign: "center" }]}>
           {affirmation.title}
         </Text>
-        <Text style={[textStyle("secondary"), { color: c.ink3, textAlign: "center" }]}>{affirmation.message}</Text>
+        <Text style={[textStyle("secondary"), { color: c.onBg2, textAlign: "center" }]}>{affirmation.message}</Text>
       </View>
     );
     footer = <Button kind="primary" footer label="Done" onPress={dismiss} />;

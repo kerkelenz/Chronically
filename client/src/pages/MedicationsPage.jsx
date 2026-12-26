@@ -581,7 +581,7 @@ function MedicationsPage() {
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <Screen>
+    <Screen wash>
       <LargeTitle
         title="Medications"
         trailing={<span data-tip="meds.add"><AddButton onPress={openAdd} /></span>}
@@ -636,14 +636,14 @@ function MedicationsPage() {
             ) : (
               <>
                 <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
-                  <p style={text("caption", "ink2")}>
+                  <p style={text("caption", "onBg2")}>
                     {todayLogged} of {todayExpected} {todayExpected === 1 ? "dose" : "doses"} logged
                   </p>
                   <ProgressBar value={todayLogged} max={todayExpected}
                     label={`${todayLogged} of ${todayExpected} ${todayExpected === 1 ? "dose" : "doses"} logged`} />
                 </div>
                 <ListGroup>{doses.map(renderDoseRow)}</ListGroup>
-                {allLogged ? <p style={text("footnote", "ink2", { paddingInline: space[7] })}>All logged for today</p> : null}
+                {allLogged ? <p style={text("footnote", "onBg2", { paddingInline: space[7] })}>All logged for today</p> : null}
               </>
             )}
           </div>

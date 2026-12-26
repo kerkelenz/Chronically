@@ -13,7 +13,7 @@ export default function SectionHeading({ title, action, onAction }) {
           style={{
             ...textStyle("secondary"),
             fontWeight: 600,
-            color: c("accent"),
+            color: c("onBgLink"),
             background: "none",
             border: "none",
             minHeight: size.touch,

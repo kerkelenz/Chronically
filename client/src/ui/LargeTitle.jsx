@@ -15,7 +15,7 @@ export default function LargeTitle({ title, overline, leading, trailing }) {
     >
       {leading ?? null}
       <div style={{ flex: 1, minWidth: 0 }}>
-        {overline ? <p style={{ ...textStyle("overline"), color: c("ink2"), margin: 0 }}>{overline}</p> : null}
+        {overline ? <p style={{ ...textStyle("overline"), color: c("onBg2"), margin: 0 }}>{overline}</p> : null}
         <h1 style={{ ...textStyle("largeTitle"), color: c("ink"), margin: 0 }}>{title}</h1>
       </div>
       {trailing ?? null}

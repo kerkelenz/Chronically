@@ -53,6 +53,8 @@ function Gallery() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  // the gallery starts plain; this shows the wash the main screens use
+  const [background, setBackground] = useState("plain");
 
   const save = () => {
     setBusy(true);
@@ -60,8 +62,15 @@ function Gallery() {
   };
 
   return (
-    <Screen>
+    <Screen wash={background === "wash"}>
       <LargeTitle overline="Sample overline" title="Gallery" trailing={<Initials />} />
+
+      <SegmentedControl
+        label="Background"
+        options={[{ value: "plain", label: "Plain" }, { value: "wash", label: "Wash" }]}
+        value={background}
+        onChange={setBackground}
+      />
 
       <Card>
         <Text style={[textStyle("cardTitle"), { color: c.ink, marginBottom: space[5] }]}>Sample card</Text>

@@ -816,7 +816,7 @@ export default function MedicationsScreen() {
         ) : (
           <View style={{ gap: space[2] }}>
             <View style={{ gap: space[2] }}>
-              <Text style={[textStyle("caption"), { color: c.ink2 }]}>
+              <Text style={[textStyle("caption"), { color: c.onBg2 }]}>
                 {`${todayLogged} of ${todayExpected} ${todayExpected === 1 ? "dose" : "doses"} logged`}
               </Text>
               <ProgressBar
@@ -847,7 +847,7 @@ export default function MedicationsScreen() {
               </ListGroup>
             </TipAnchor>
             {allLogged ? (
-              <Text style={[textStyle("footnote"), { color: c.ink2, paddingHorizontal: space[7] }]}>All logged for today</Text>
+              <Text style={[textStyle("footnote"), { color: c.onBg2, paddingHorizontal: space[7] }]}>All logged for today</Text>
             ) : null}
           </View>
         )}
@@ -939,9 +939,10 @@ export default function MedicationsScreen() {
   return (
     <>
       <Screen
+        wash
         scrollRef={tipScroll.scrollRef}
         onScroll={tipScroll.onScroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.accent} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.onBgLink} colors={[c.onBgLink]} />}
       >
         {title}
         {content}

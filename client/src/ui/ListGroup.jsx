@@ -9,7 +9,7 @@ export default function ListGroup({ children, label }) {
   return (
     <section aria-labelledby={label ? id : undefined} style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
       {label ? (
-        <p id={id} style={{ ...textStyle("overline"), color: c("ink2"), margin: 0, paddingInline: space[7] }}>
+        <p id={id} style={{ ...textStyle("overline"), color: c("onBg2"), margin: 0, paddingInline: space[7] }}>
           {label}
         </p>
       ) : null}

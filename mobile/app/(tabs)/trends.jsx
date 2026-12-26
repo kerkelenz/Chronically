@@ -215,6 +215,10 @@ export default function TrendsScreen() {
   const footnote = (text) => (
     <Text style={[textStyle("footnote"), { color: c.ink2 }]}>{text}</Text>
   );
+  // a footnote sitting directly on the screen background, not in a card (docs/DESIGN.md)
+  const bgFootnote = (text) => (
+    <Text style={[textStyle("footnote"), { color: c.onBg2 }]}>{text}</Text>
+  );
   const dot = (metric) => (
     <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: metric ? m[metric] : c.accent }} />
   );
@@ -223,11 +227,11 @@ export default function TrendsScreen() {
 
   if (loading) {
     return (
-      <Screen scroll={false}>
+      <Screen scroll={false} wash>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space[5] }}>
-          <ActivityIndicator size="large" color={c.accent} />
+          <ActivityIndicator size="large" color={c.onBgLink} />
           <Text style={[textStyle("body"), { color: c.ink }]}>Loading your trends…</Text>
-          <Text style={[textStyle("footnote"), { color: c.ink2, textAlign: "center" }]}>
+          <Text style={[textStyle("footnote"), { color: c.onBg2, textAlign: "center" }]}>
             The server may take a moment to wake up.
           </Text>
         </View>
@@ -240,9 +244,10 @@ export default function TrendsScreen() {
   return (
     <>
       <Screen
+        wash
         scrollRef={tipScroll.scrollRef}
         onScroll={tipScroll.onScroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.accent} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.onBgLink} colors={[c.onBgLink]} />}
       >
         <LargeTitle title="Trends" />
 
@@ -407,8 +412,8 @@ export default function TrendsScreen() {
                   <Text style={[textStyle("secondary"), { color: c.ink3 }]}>{insights.meta.message}</Text>
                 </Card>
               )}
-              {insights.cards.length > 0 ? footnote("Patterns from your own check-ins, not medical advice.") : null}
-              {insights.meta.sleepHint ? footnote("Answering the sleep question unlocks sleep insights.") : null}
+              {insights.cards.length > 0 ? bgFootnote("Patterns from your own check-ins, not medical advice.") : null}
+              {insights.meta.sleepHint ? bgFootnote("Answering the sleep question unlocks sleep insights.") : null}
             </View>
           </TipAnchor>
         ) : null}
@@ -424,7 +429,7 @@ export default function TrendsScreen() {
                 ))}
               </ListGroup>
               <View style={{ paddingHorizontal: space[7] }}>
-                {footnote("Counted once per day, in the selected range.")}
+                {bgFootnote("Counted once per day, in the selected range.")}
               </View>
             </View>
           </View>

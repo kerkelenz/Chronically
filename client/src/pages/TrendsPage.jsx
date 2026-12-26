@@ -209,7 +209,7 @@ function TrendsPage() {
   const dim = { opacity: refreshing ? 0.55 : 1, transition: "opacity 150ms" };
 
   return (
-    <Screen>
+    <Screen wash>
       <LargeTitle title="Trends" />
 
       {loading ? (
@@ -312,7 +312,7 @@ function TrendsPage() {
                 )}
               </ListGroup>
               {comparable.length > 0 && notComparable.length > 0 ? (
-                <p style={text("footnote", "ink2", { marginTop: space[3], paddingInline: space[7] })}>
+                <p style={text("footnote", "onBg2", { marginTop: space[3], paddingInline: space[7] })}>
                   {comparisonFootnote(notComparable)}
                 </p>
               ) : null}
@@ -375,12 +375,12 @@ function TrendsPage() {
                 </Card>
               )}
               {insights.cards.length > 0 ? (
-                <p style={text("footnote", "ink2", { paddingInline: space[7] })}>
+                <p style={text("footnote", "onBg2", { paddingInline: space[7] })}>
                   Patterns from your own check-ins, not medical advice.
                 </p>
               ) : null}
               {insights.meta.sleepHint ? (
-                <p style={text("footnote", "ink2", { paddingInline: space[7] })}>
+                <p style={text("footnote", "onBg2", { paddingInline: space[7] })}>
                   Answering the sleep question unlocks sleep insights.
                 </p>
               ) : null}
@@ -396,7 +396,7 @@ function TrendsPage() {
                   <ListRow key={s.name} first={i === 0} label={s.name} value={`on ${plural(s.days, "day")}`} />
                 ))}
               </ListGroup>
-              <p style={text("footnote", "ink2", { paddingInline: space[7] })}>
+              <p style={text("footnote", "onBg2", { paddingInline: space[7] })}>
                 Counted once per day, in the selected range.
               </p>
             </section>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Modal, TextInput } from "react-native";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
-import { Button, SegmentedControl, OptionList, MetricTile, Sheet, ConfirmDialog, ListRow } from "../components/ui";
+import { Button, SegmentedControl, OptionList, MetricTile, Sheet, ConfirmDialog, ListRow, Screen, SectionHeading, LargeTitle } from "../components/ui";
 import { colors } from "../theme/tokens";
 
 // a host element sits inside something pressable when an ancestor has onPress
@@ -190,5 +190,48 @@ describe("ListRow", () => {
     render(<ListRow label="Energy" value="3.7 vs 2.8" accessibilityLabel="Energy averaged 3.7" first />);
     const el = await screen.findByLabelText("Energy averaged 3.7", {}, { timeout: 10000 });
     expect(el.props.accessible).toBe(true);
+  });
+});
+
+describe("the wash and text on the background", () => {
+  const flat = (el) => [].concat(el.props.style).flat(Infinity).reduce((acc, st) => ({ ...acc, ...(st || {}) }), {});
+
+  test("Screen wash renders the wash layer, hidden from assistive tech and touches", async () => {
+    render(<Screen wash><LargeTitle title="Today" /></Screen>);
+    // hidden from assistive tech, so only a query that includes hidden elements finds it
+    const layer = await screen.findByTestId("screen-wash", { includeHiddenElements: true }, { timeout: 10000 });
+    expect(screen.queryByTestId("screen-wash")).toBeNull();
+    expect(layer.props.accessibilityElementsHidden).toBe(true);
+    expect(layer.props.importantForAccessibility).toBe("no-hide-descendants");
+    expect(layer.props.pointerEvents).toBe("none");
+    expect(screen.getByRole("header", { name: "Today" })).toBeTruthy();
+  });
+
+  test("Screen without wash renders none", async () => {
+    render(<Screen><LargeTitle title="Today" /></Screen>);
+    await screen.findByRole("header", { name: "Today" }, { timeout: 10000 });
+    expect(screen.queryByTestId("screen-wash", { includeHiddenElements: true })).toBeNull();
+  });
+
+  test("a SectionHeading action uses onBgLink; a LargeTitle overline uses onBg2", async () => {
+    render(
+      <Screen>
+        <LargeTitle title="Today" overline="Saturday, Dec 26" />
+        <SectionHeading title="This morning" action="Trends" onAction={() => {}} />
+      </Screen>,
+    );
+    expect(flat(await screen.findByText("Trends", {}, { timeout: 10000 })).color).toBe(colors.light.onBgLink);
+    expect(flat(screen.getByText("Saturday, Dec 26")).color).toBe(colors.light.onBg2);
+  });
+
+  test("a text Button on the background takes onBgLink with tone=\"onBackground\"; otherwise accent", async () => {
+    render(
+      <>
+        <Button kind="text" tone="onBackground" label="Close" onPress={() => {}} />
+        <Button kind="text" label="Edit" onPress={() => {}} />
+      </>,
+    );
+    expect(flat(await screen.findByText("Close", {}, { timeout: 10000 })).color).toBe(colors.light.onBgLink);
+    expect(flat(screen.getByText("Edit")).color).toBe(colors.light.accent);
   });
 });

@@ -92,7 +92,7 @@ function Logo() {
       accessibilityRole="image"
       accessibilityLabel="Chronically"
       resizeMode="contain"
-      style={{ width: 42, height: 44, tintColor: c.accent }}
+      style={{ width: 42, height: 44, tintColor: c.onBgLink }}
     />
   );
 }
@@ -377,11 +377,11 @@ export default function TodayScreen() {
 
   if (loading) {
     return (
-      <Screen scroll={false}>
+      <Screen scroll={false} wash>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space[5] }}>
-          <ActivityIndicator size="large" color={c.accent} />
+          <ActivityIndicator size="large" color={c.onBgLink} />
           <Text style={[textStyle("body"), { color: c.ink }]}>Loading your data…</Text>
-          <Text style={[textStyle("footnote"), { color: c.ink2, textAlign: "center" }]}>
+          <Text style={[textStyle("footnote"), { color: c.onBg2, textAlign: "center" }]}>
             The server may take a moment to wake up.
           </Text>
         </View>
@@ -458,9 +458,10 @@ export default function TodayScreen() {
   return (
     <>
       <Screen
+        wash
         scrollRef={tipScroll.scrollRef}
         onScroll={tipScroll.onScroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload({ pull: true })} tintColor={c.accent} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload({ pull: true })} tintColor={c.onBgLink} colors={[c.onBgLink]} />}
       >
         <View>
           <LargeTitle
@@ -470,7 +471,7 @@ export default function TodayScreen() {
             trailing={<ProfileButton user={user} onPress={() => router.push("/(tabs)/profile")} />}
           />
           {weatherLine && !error ? (
-            <Text style={[textStyle("caption"), { color: c.ink2, marginTop: space[2] }]}>{weatherLine}</Text>
+            <Text style={[textStyle("caption"), { color: c.onBg2, marginTop: space[2] }]}>{weatherLine}</Text>
           ) : null}
         </View>
 
@@ -537,7 +538,7 @@ export default function TodayScreen() {
                     onAction={() => router.push("/(tabs)/trends")}
                   />
                   {!latest.isToday ? (
-                    <Text style={[textStyle("caption"), { color: c.ink2 }]}>{latestFromLabel(latest.checkIn, today)}</Text>
+                    <Text style={[textStyle("caption"), { color: c.onBg2 }]}>{latestFromLabel(latest.checkIn, today)}</Text>
                   ) : null}
                 </View>
                 <TipAnchor id="dashboard.dials">

@@ -48,6 +48,7 @@ export default function DevUiPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [background, setBackground] = useState("plain");
 
   const save = () => {
     setBusy(true);
@@ -55,8 +56,14 @@ export default function DevUiPage() {
   };
 
   return (
-    <Screen>
+    <Screen wash={background === "wash"}>
       <LargeTitle overline="Sample overline" title="Gallery" trailing={<Initials />} />
+      <SegmentedControl
+        label="Background"
+        options={[{ value: "plain", label: "Plain" }, { value: "wash", label: "Wash" }]}
+        value={background}
+        onChange={setBackground}
+      />
 
       <Card>
         <p style={{ ...textStyle("cardTitle"), color: c("ink"), margin: `0 0 ${space[5]}px` }}>Sample card</p>

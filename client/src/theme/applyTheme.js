@@ -1,7 +1,25 @@
 // How the web app exposes the design tokens (docs/DESIGN.md): every colour
 // and metric colour becomes a CSS custom property on <html>, so components
 // write var(--c-ink2) or var(--m-pain) and never a hex value.
-import { colors, metricColors, type } from "./tokens";
+import { colors, metricColors, type, wash } from "./tokens";
+
+/** A hex token at an alpha, as rgba(): so no colour is ever written by hand. */
+export function withAlpha(hex, alpha) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+
+/** The wash as two CSS gradients, from the tokens: the veil over the brand stops. */
+export function washCss(scheme = "light") {
+  const bg = colors[scheme].bg;
+  const veil = wash.veil[scheme].map((v) => `${withAlpha(bg, v.alpha)} ${v.at}px`).join(", ");
+  const stops = wash.stops.map((s, i) => `${s} ${wash.stopAt[i] * 100}%`).join(", ");
+  return {
+    veil: `linear-gradient(180deg, ${veil})`,
+    stops: `linear-gradient(${wash.angle}deg, ${stops})`,
+    height: `${wash.height}px`,
+  };
+}
 
 export function applyTheme(scheme = "light", root = document.documentElement) {
   for (const [name, value] of Object.entries(colors[scheme])) {
@@ -10,6 +28,10 @@ export function applyTheme(scheme = "light", root = document.documentElement) {
   for (const [name, value] of Object.entries(metricColors[scheme])) {
     root.style.setProperty(`--m-${name}`, value);
   }
+  const w = washCss(scheme);
+  root.style.setProperty("--wash-veil", w.veil);
+  root.style.setProperty("--wash-stops", w.stops);
+  root.style.setProperty("--wash-height", w.height);
   root.dataset.scheme = scheme;
 }
 

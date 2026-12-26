@@ -8,7 +8,7 @@ export default function ListGroup({ children, label }) {
   return (
     <View style={{ gap: space[2] }}>
       {label ? (
-        <Text style={[textStyle("overline"), { color: c.ink2, paddingHorizontal: space[7] }]}>{label}</Text>
+        <Text style={[textStyle("overline"), { color: c.onBg2, paddingHorizontal: space[7] }]}>{label}</Text>
       ) : null}
       <Card padded={false}>{children}</Card>
     </View>

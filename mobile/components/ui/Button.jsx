@@ -13,7 +13,7 @@ import { useTheme } from "../../theme/useTheme";
  */
 export default function Button({
   kind = "primary", label, onPress, busy = false, busyLabel, disabled = false, footer = false,
-  fill = false, accessibilityLabel, accessibilityRole = "button",
+  fill = false, accessibilityLabel, accessibilityRole = "button", tone,
 }) {
   const { c, radius, size, space } = useTheme();
   const kinds = {
@@ -22,7 +22,9 @@ export default function Button({
     text: { bg: "transparent", fg: c.accent },
     destructive: { bg: "transparent", fg: c.destructive },
   };
-  const { bg, fg } = kinds[kind];
+  const { bg } = kinds[kind];
+  // a text button directly on the screen background uses onBgLink (docs/DESIGN.md)
+  const fg = tone === "onBackground" && kind === "text" ? c.onBgLink : kinds[kind].fg;
   const off = disabled || busy;
   const text = busy && busyLabel ? busyLabel : label;
   return (

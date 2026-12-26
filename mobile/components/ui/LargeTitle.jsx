@@ -16,7 +16,7 @@ export default function LargeTitle({ title, overline, leading, trailing }) {
     >
       {leading ?? null}
       <View style={{ flex: 1 }}>
-        {overline ? <Text style={[textStyle("overline"), { color: c.ink2 }]}>{overline}</Text> : null}
+        {overline ? <Text style={[textStyle("overline"), { color: c.onBg2 }]}>{overline}</Text> : null}
         <Text accessibilityRole="header" style={[textStyle("largeTitle"), { color: c.ink }]}>
           {title}
         </Text>

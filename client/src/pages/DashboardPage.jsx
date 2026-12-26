@@ -359,11 +359,11 @@ function DashboardPage() {
   const openCheckIn = (prefill) => { setCheckInPrefill(prefill); setShowCheckIn(true); };
 
   return (
-    <Screen>
+    <Screen wash>
       <LargeTitle
         overline={new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
         title="Today"
-        leading={<LogoMark width={42} height={44} label="Chronically" />}
+        leading={<LogoMark width={42} height={44} color="onBgLink" label="Chronically" />}
         trailing={
           <button
             type="button"
@@ -375,10 +375,10 @@ function DashboardPage() {
           </button>
         }
       />
-      {weatherToday ? <p style={textP("caption", "ink2", { marginTop: -space[5] })}>{weatherToday}</p> : null}
+      {weatherToday ? <p style={textP("caption", "onBg2", { marginTop: -space[5] })}>{weatherToday}</p> : null}
 
       {loading ? (
-        <p role="status" style={textP("secondary", "ink2")}>Loading…</p>
+        <p role="status" style={textP("secondary", "onBg2")}>Loading…</p>
       ) : loadError ? (
         <Card>
           <p style={textP("secondary", "ink3", { marginBottom: space[7] })}>
@@ -444,7 +444,7 @@ function DashboardPage() {
                   onAction={() => navigate("/trends")}
                 />
                 {!latest.isToday && latest.checkIn ? (
-                  <p style={textP("caption", "ink2")}>{latestFromLabel(latest.checkIn, today)}</p>
+                  <p style={textP("caption", "onBg2")}>{latestFromLabel(latest.checkIn, today)}</p>
                 ) : null}
               </div>
               <div data-tip="dashboard.dials" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: space[5] }}>

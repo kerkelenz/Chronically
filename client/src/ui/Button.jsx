@@ -18,7 +18,7 @@ const KINDS = {
  */
 export default function Button({
   kind = "primary", label, onPress, busy = false, busyLabel, disabled = false, footer = false,
-  fill = false, accessibilityLabel,
+  fill = false, accessibilityLabel, tone,
 }) {
   const off = disabled || busy;
   const height = kind === "text" ? size.touch : footer ? size.footerButton : size.button;
@@ -31,6 +31,8 @@ export default function Button({
       aria-label={busy && busyLabel ? undefined : accessibilityLabel}
       style={{
         ...KINDS[kind],
+        // a text button directly on the screen background uses onBgLink (docs/DESIGN.md)
+        ...(tone === "onBackground" && kind === "text" ? { color: c("onBgLink") } : null),
         height,
         width: footer || fill ? "100%" : undefined,
         padding: `0 ${space[8]}px`,

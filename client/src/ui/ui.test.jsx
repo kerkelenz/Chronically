@@ -2,7 +2,10 @@ import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Button, SegmentedControl, OptionList, MetricTile, Sheet, ConfirmDialog, Chip, ListRow } from ".";
+import {
+  Button, SegmentedControl, OptionList, MetricTile, Sheet, ConfirmDialog, Chip, ListRow,
+  Screen, LargeTitle, SectionHeading,
+} from ".";
 
 describe("Button", () => {
   it("busy disables it and changes its label", () => {
@@ -222,5 +225,45 @@ describe("ListRow", () => {
     render(<ListRow label="Energy" value="3.7 vs 2.8" accessibilityLabel="Energy averaged 3.7" first />);
     const group = screen.getByRole("group", { name: "Energy averaged 3.7" });
     expect(group.firstElementChild.getAttribute("aria-hidden")).toBe("true");
+  });
+});
+
+describe("Screen wash", () => {
+  it("with wash: the wash is a CSS background on the page, so nothing is added for assistive tech", () => {
+    const { container } = render(<Screen wash><p>Body</p></Screen>);
+    const page = container.firstElementChild;
+    expect(page.getAttribute("data-wash")).toBe("true");
+    expect(page.style.backgroundImage).toContain("var(--wash-veil)");
+    expect(page.style.backgroundImage).toContain("var(--wash-stops)");
+    expect(page.style.backgroundRepeat).toBe("no-repeat");
+    // no extra element: the page holds only its main column
+    expect(page.children).toHaveLength(1);
+    expect(page.firstElementChild.tagName).toBe("MAIN");
+  });
+
+  it("without wash: no wash styles at all", () => {
+    const { container } = render(<Screen><p>Body</p></Screen>);
+    const page = container.firstElementChild;
+    expect(page.getAttribute("data-wash")).toBeNull();
+    expect(page.style.backgroundImage).toBe("");
+    expect(page.style.backgroundColor).toBe("var(--c-bg)");
+  });
+});
+
+describe("text that sits on the background", () => {
+  it("a LargeTitle overline uses onBg2", () => {
+    render(<LargeTitle overline="Saturday, Dec 26" title="Today" />);
+    expect(screen.getByText("Saturday, Dec 26").style.color).toBe("var(--c-onBg2)");
+  });
+
+  it("a SectionHeading action uses onBgLink", () => {
+    render(<SectionHeading title="Latest" action="Trends" onAction={() => {}} />);
+    expect(screen.getByRole("button", { name: "Trends" }).style.color).toBe("var(--c-onBgLink)");
+  });
+
+  it("a text Button with tone=\"onBackground\" uses onBgLink; without it, accent", () => {
+    render(<><Button kind="text" tone="onBackground" label="Skip" /><Button kind="text" label="Close" /></>);
+    expect(screen.getByRole("button", { name: "Skip" }).style.color).toBe("var(--c-onBgLink)");
+    expect(screen.getByRole("button", { name: "Close" }).style.color).toBe("var(--c-accent)");
   });
 });

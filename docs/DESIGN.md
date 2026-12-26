@@ -6,7 +6,7 @@ This file describes the look of every screen **inside** the app. The front door 
 
 ## Principles
 
-1. **Calm and flat.** A plain, faintly lavender-grey background with solid cards. No gradient, no frosted glass, no blur, no shadows on cards.
+1. **Calm, with one soft wash.** Main screens have the brand gradient as a wash across the top 430px, fading into a plain, faintly lavender-grey background. Cards are solid. No frosted glass, no blur, no shadows on cards.
 2. **Lavender is the accent, not the surface.** It marks the one primary action on a screen, links, and the selected state.
 3. **One sans-serif family, the platform's own.** Hierarchy comes from size and weight.
 4. **Every colour is a named token** with a light and a dark value. No hex values in screen files.
@@ -39,6 +39,23 @@ Unchanged from before: copy is warm, brief, never salesy, never guilt-driven; no
 | `successInk` | `#0B6B52` | `#5FD0A8` | "Taken" text |
 | `caution` | `#8A4208` | `#F0A860` | Low supply, things worth a look. Never an error colour |
 | `scrim` | `rgba(28,27,34,0.55)` | `rgba(0,0,0,0.6)` | Behind sheets and dialogs |
+| `onBg2` | `#3B3846` | `#D0CCDA` | Secondary text sitting directly on the background (not in a card) |
+| `onBgLink` | `#4A3B85` | `#D6CCF5` | Links, text buttons and the logo mark sitting directly on the background |
+
+### The wash
+
+The brand gradient `#7C6BAE` → `#9B8EC4` → `#C4A8C0` (left to right, at 0, 55% and 100%, angled 105°) across the top 430px of a main screen, under a veil of `bg` that thickens until the gradient is gone: 42% at the top, 62% at 170px, 100% at 430px in light; 85%, 93% and 100% in dark. It scrolls away with the content and is decorative only. Main destinations have it; the check-in, sheets and dialogs do not. Every value is `wash` in `theme/tokens.js`.
+
+Measured against the darkest point (`#AEA4CD` light, `#201C2C` dark) and the 170px point (`#C6BFDC`, `#181520`):
+
+| Pair | Light | Dark | Needs |
+|---|---|---|---|
+| `ink` on the top | 7.3 | 14.8 | 4.5 |
+| `onBg2` on the top | 4.9 | 10.5 | 4.5 |
+| `onBgLink` on the 170px point | 5.3 | 11.8 | 4.5 |
+| `onBgLink` on the top (the logo mark, a shape) | 4.0 | 10.9 | 3.0 |
+
+**Text on the background.** Anything rendered directly on a screen's background, not inside a card, list group or sheet, uses the on-background tokens, washed or not, so there is one rule: secondary text, captions and footnotes are `onBg2`; links, text buttons and the logo mark are `onBgLink` (`Button` `tone="onBackground"`). The `LargeTitle` overline and the `SectionHeading` action follow it. Inside a card nothing changes: `ink2` and `accent` are right there.
 
 ### Metric colours
 
