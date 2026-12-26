@@ -1,0 +1,47 @@
+import { View, Text, Pressable } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useTheme, textStyle } from "../../theme/useTheme";
+
+/**
+ * One row of a ListGroup. With onPress the whole row is a single button; its
+ * minimum height (50, or 60 with a sublabel) is above the 44 target, and it
+ * grows with the system text size. `href` is web only and ignored here.
+ */
+export default function ListRow({
+  label, value, sublabel, onPress, chevron, trailing, destructive, first,
+}) {
+  const { c, size, space } = useTheme();
+  const body = (
+    <>
+      <View style={{ flex: 1 }}>
+        <Text style={[textStyle("body"), { color: destructive ? c.destructive : c.ink }]}>{label}</Text>
+        {sublabel ? <Text style={[textStyle("caption"), { color: c.ink2 }]}>{sublabel}</Text> : null}
+      </View>
+      {value != null && value !== "" ? (
+        <Text style={[textStyle("secondary"), { color: c.ink2, textAlign: "right" }]}>{value}</Text>
+      ) : null}
+      {trailing ?? null}
+      {chevron ? <Ionicons name="chevron-forward" size={18} color={c.control} /> : null}
+    </>
+  );
+  const style = {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[5],
+    minHeight: sublabel ? size.rowTwoLine : size.row,
+    paddingVertical: space[3],
+    paddingHorizontal: space[7],
+    borderTopWidth: first ? 0 : 1,
+    borderTopColor: c.line,
+  };
+  if (!onPress) return <View style={style}>{body}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [style, pressed && { backgroundColor: c.bg }]}
+    >
+      {body}
+    </Pressable>
+  );
+}

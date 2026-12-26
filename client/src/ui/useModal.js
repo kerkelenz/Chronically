@@ -1,0 +1,59 @@
+import { useEffect, useRef } from "react";
+import { useRegisterOverlay } from "../lib/overlayStack";
+
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * The modal rules Sheet and ConfirmDialog share: focus moves into the dialog
+ * when it opens, Tab and Shift+Tab stay inside it, Escape or a press on its own
+ * scrim cancels, and focus goes back to whatever opened it when it closes.
+ * While open it counts as an overlay, so first-visit tips wait.
+ *
+ * The scrim is the dialog's parent element. Only a press that lands on it
+ * cancels — not one inside a dialog stacked on top.
+ */
+export function useModal(visible, onCancel) {
+  const ref = useRef(null);
+  const cancel = useRef(onCancel);
+  useEffect(() => { cancel.current = onCancel; });
+  useRegisterOverlay(!!visible);
+
+  useEffect(() => {
+    if (!visible) return undefined;
+    const opener = document.activeElement;
+    const node = ref.current;
+    const focusables = () => [...(node?.querySelectorAll(FOCUSABLE) ?? [])];
+    (focusables()[0] ?? node)?.focus();
+
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        cancel.current?.();
+      } else if (e.key === "Tab") {
+        const items = focusables();
+        if (!items.length) { e.preventDefault(); return; }
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !node.contains(document.activeElement))) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || !node.contains(document.activeElement))) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    const onScrim = (e) => {
+      if (node && e.target === node.parentElement) cancel.current?.();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onScrim);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onScrim);
+      if (opener && typeof opener.focus === "function" && document.contains(opener)) opener.focus();
+    };
+  }, [visible]);
+
+  return ref;
+}

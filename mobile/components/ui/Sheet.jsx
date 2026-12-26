@@ -1,0 +1,98 @@
+import {
+  Modal, View, Text, Pressable, ScrollView, KeyboardAvoidingView, Platform, StyleSheet, useWindowDimensions,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTheme, textStyle } from "../../theme/useTheme";
+import { useRegisterOverlay } from "../../lib/overlayStack";
+
+/**
+ * An add/edit form that slides up over the scrim. Cancel left, the title
+ * centred, Save right — in the header, so Save stays in view above the
+ * keyboard. Android back cancels. The scrim is a sibling of the card and not
+ * accessible, so a screen reader stays inside the card
+ * (accessibilityViewIsModal). `error` is an alert above the body, in caution.
+ */
+export default function Sheet({
+  visible, title, onCancel, onSave, saveLabel = "Save", busy = false, error, children,
+}) {
+  const { c, radius, size, space } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  useRegisterOverlay(!!visible);
+
+  const headerButton = { minHeight: size.touch, minWidth: size.touch, justifyContent: "center", paddingHorizontal: space[1] };
+
+  return (
+    <Modal
+      visible={!!visible}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      onRequestClose={onCancel}
+    >
+      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+        <Pressable
+          accessible={false}
+          importantForAccessibility="no"
+          onPress={onCancel}
+          style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}
+        />
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} pointerEvents="box-none">
+          <View
+            accessibilityViewIsModal
+            style={{
+              // a share of the window, so the header (and Save) never leaves the screen
+              maxHeight: height * 0.92 - insets.top,
+              backgroundColor: c.bg,
+              borderTopLeftRadius: radius.sheet,
+              borderTopRightRadius: radius.sheet,
+              overflow: "hidden",
+            }}
+          >
+            <View style={{ alignItems: "center", paddingTop: space[3] }}>
+              <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: c.control }} />
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: space[5], paddingVertical: space[1] }}>
+              <View style={{ flex: 1, alignItems: "flex-start" }}>
+                <Pressable accessibilityRole="button" onPress={onCancel} disabled={busy} style={headerButton}>
+                  <Text style={{ color: c.accent, fontSize: 16, lineHeight: 21 }}>Cancel</Text>
+                </Pressable>
+              </View>
+              <Text accessibilityRole="header" style={[textStyle("cardTitle"), { color: c.ink, textAlign: "center", flexShrink: 1 }]}>
+                {title}
+              </Text>
+              <View style={{ flex: 1, alignItems: "flex-end" }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: busy, busy }}
+                  onPress={onSave}
+                  disabled={busy}
+                  style={[headerButton, { opacity: busy ? 0.55 : 1 }]}
+                >
+                  <Text style={{ color: c.accent, fontSize: 16, lineHeight: 21, fontWeight: "700" }}>
+                    {busy ? "Saving…" : saveLabel}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+            {error ? (
+              <Text
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+                style={[textStyle("secondary"), { color: c.caution, fontWeight: "600", paddingHorizontal: space[7], paddingBottom: space[5] }]}
+              >
+                {error}
+              </Text>
+            ) : null}
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingHorizontal: space[7], paddingBottom: insets.bottom + space[7], gap: space.gap }}
+            >
+              {children}
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
+}

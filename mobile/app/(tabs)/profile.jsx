@@ -689,6 +689,11 @@ export default function ProfileScreen() {
             >
               <Text style={styles.deleteBtnText}>Delete account</Text>
             </TouchableOpacity>
+            {__DEV__ ? (
+              <TouchableOpacity style={styles.legalRow} onPress={() => router.push("/dev-ui")} accessibilityRole="link">
+                <Text style={styles.legalText}>UI gallery (development only)</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

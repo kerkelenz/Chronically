@@ -190,3 +190,38 @@ body {
     opacity: 1;
   }
 }
+
+/* ── Redesign (docs/DESIGN.md) ─────────────────────────────────────────────
+   New screens wrap themselves in .ui: the system font, and colours from the
+   tokens applyTheme() writes on <html>. The body font rule above stays, so
+   screens outside .ui (auth, public pages, not-yet-migrated) are unchanged. */
+.ui {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--c-ink);
+  background: var(--c-bg);
+}
+
+/* the white focus ring above is for the gradient; on the light surfaces it
+   would vanish, so inside .ui it takes the accent */
+.ui :focus-visible {
+  outline-color: var(--c-accent);
+}
+
+/* a native control kept for assistive tech and keyboards, drawn by its label */
+.ui-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* an option row draws its own ring, since its radio input is visually hidden */
+.ui-option:has(:focus-visible) {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}

@@ -1,0 +1,165 @@
+import { useState } from "react";
+import { Modal, TextInput } from "react-native";
+import { render, screen, fireEvent, act } from "@testing-library/react-native";
+import { Button, SegmentedControl, OptionList, MetricTile, Sheet, ConfirmDialog } from "../components/ui";
+
+// a host element sits inside something pressable when an ancestor has onPress
+const insidePressable = (node) => {
+  for (let p = node.parent; p; p = p.parent) if (typeof p.props?.onPress === "function") return true;
+  return false;
+};
+
+describe("Button", () => {
+  test("busy disables it and changes its label", async () => {
+    const onPress = jest.fn();
+    render(<Button label="Save" busyLabel="Saving…" onPress={onPress} />);
+    expect(await screen.findByRole("button", { name: "Save", disabled: false }, { timeout: 10000 })).toBeTruthy();
+
+    screen.rerender(<Button label="Save" busyLabel="Saving…" busy onPress={onPress} />);
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    const busy = await screen.findByRole("button", { name: "Saving…" }, { timeout: 10000 });
+    expect(busy.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true, busy: true }));
+    fireEvent.press(busy);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+});
+
+const RANGES = [{ value: "week", label: "Week" }, { value: "month", label: "Month" }, { value: "year", label: "Year" }];
+function Segments() {
+  const [value, setValue] = useState("week");
+  return <SegmentedControl label="Range" options={RANGES} value={value} onChange={setValue} />;
+}
+
+describe("SegmentedControl", () => {
+  test("reports the selected segment and changes on press", async () => {
+    render(<Segments />);
+    expect(await screen.findByRole("button", { name: "Week", selected: true }, { timeout: 10000 })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Month", selected: false })).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Month" }));
+    expect(await screen.findByRole("button", { name: "Month", selected: true }, { timeout: 10000 })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Week", selected: false })).toBeTruthy();
+  });
+});
+
+const ANSWERS = [
+  { value: 1, label: "Very Severe", level: 1 },
+  { value: 2, label: "Severe", level: 2 },
+  { value: 3, label: "Moderate", level: 3 },
+];
+function Answers() {
+  const [value, setValue] = useState(null);
+  return <OptionList label="How is your pain?" options={ANSWERS} value={value} onChange={setValue} />;
+}
+
+describe("OptionList", () => {
+  test("rows are radios in a radiogroup, and one is checked at a time", async () => {
+    render(<Answers />);
+    // the group itself isn't `accessible` (that would merge its rows into one
+    // element for VoiceOver), so role queries skip it: find it by its label
+    const group = await screen.findByLabelText("How is your pain?", {}, { timeout: 10000 });
+    expect(group.props.accessibilityRole).toBe("radiogroup");
+    expect(screen.getAllByRole("radio", { checked: false })).toHaveLength(3);
+
+    fireEvent.press(screen.getByRole("radio", { name: "Severe" }));
+    expect(await screen.findByRole("radio", { name: "Severe", checked: true }, { timeout: 10000 })).toBeTruthy();
+
+    fireEvent.press(screen.getByRole("radio", { name: "Moderate" }));
+    expect(await screen.findByRole("radio", { name: "Moderate", checked: true }, { timeout: 10000 })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Severe", checked: false })).toBeTruthy();
+    expect(screen.getAllByRole("radio", { checked: true })).toHaveLength(1);
+  });
+});
+
+describe("MetricTile", () => {
+  test("renders — for an absent value, never 0", async () => {
+    render(<MetricTile metric="appetite" value={null} week={[3, null, 0, 2, 4, null, null]} />);
+    expect(await screen.findByText("—", {}, { timeout: 10000 })).toBeTruthy();
+    expect(screen.queryByText("0")).toBeNull();
+    expect(screen.getByLabelText("Appetite today: not logged")).toBeTruthy();
+  });
+
+  test("names today's value in words, on the 5 = best scale", async () => {
+    render(<MetricTile metric="pain" value={1} week={[1, 2, 3, 4, 5, 2, 1]} />);
+    expect(await screen.findByLabelText("Pain today: Very Severe", {}, { timeout: 10000 })).toBeTruthy();
+  });
+});
+
+describe("Sheet", () => {
+  const open = (props = {}) =>
+    render(
+      <Sheet visible title="Sample sheet" onCancel={props.onCancel ?? jest.fn()} onSave={props.onSave ?? jest.fn()} {...props}>
+        <TextInput accessibilityLabel="Note" />
+      </Sheet>,
+    );
+
+  test("a modal card with its title as a header, Cancel and Save", async () => {
+    const onCancel = jest.fn();
+    const onSave = jest.fn();
+    open({ onCancel, onSave });
+    expect(await screen.findByRole("header", { name: "Sample sheet" }, { timeout: 10000 })).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  test("Android back cancels it", async () => {
+    const onCancel = jest.fn();
+    open({ onCancel });
+    await screen.findByRole("header", { name: "Sample sheet" }, { timeout: 10000 });
+    act(() => screen.UNSAFE_getByType(Modal).props.onRequestClose());
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  test("the card is modal for screen readers and the scrim is a sibling, not its parent", async () => {
+    open();
+    await screen.findByRole("header", { name: "Sample sheet" }, { timeout: 10000 });
+    const cards = screen.UNSAFE_root.findAll((n) => n.props?.accessibilityViewIsModal === true && typeof n.type === "string");
+    expect(cards).toHaveLength(1);
+    expect(insidePressable(cards[0])).toBe(false);
+    const scrims = screen.UNSAFE_root.findAll((n) => n.props?.accessible === false && typeof n.props?.onPress === "function");
+    expect(scrims.length).toBeGreaterThan(0);
+  });
+
+  test("busy relabels Save and disables it", async () => {
+    open({ busy: true });
+    const save = await screen.findByRole("button", { name: "Saving…" }, { timeout: 10000 });
+    expect(save.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+  });
+
+  test("an error is an alert above the body", async () => {
+    open({ error: "That didn't save." });
+    expect(await screen.findByRole("alert", { name: "That didn't save." }, { timeout: 10000 })).toBeTruthy();
+  });
+});
+
+describe("ConfirmDialog", () => {
+  test("confirm and cancel are two separate buttons that call the right handler", async () => {
+    const onConfirm = jest.fn();
+    const onCancel = jest.fn();
+    render(
+      <ConfirmDialog visible title="Remove this?" message="Sample message." confirmLabel="Remove" destructive
+        onConfirm={onConfirm} onCancel={onCancel} />,
+    );
+    const remove = await screen.findByRole("button", { name: "Remove" }, { timeout: 10000 });
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(remove).not.toBe(cancel);
+    fireEvent.press(remove);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onCancel).not.toHaveBeenCalled();
+    fireEvent.press(cancel);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    const cards = screen.UNSAFE_root.findAll((n) => n.props?.accessibilityViewIsModal === true && typeof n.type === "string");
+    expect(cards).toHaveLength(1);
+    expect(insidePressable(cards[0])).toBe(false);
+  });
+
+  test("Android back cancels it", async () => {
+    const onCancel = jest.fn();
+    render(<ConfirmDialog visible title="Remove this?" confirmLabel="Remove" onConfirm={jest.fn()} onCancel={onCancel} />);
+    await screen.findByRole("header", { name: "Remove this?" }, { timeout: 10000 });
+    act(() => screen.UNSAFE_getByType(Modal).props.onRequestClose());
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+});

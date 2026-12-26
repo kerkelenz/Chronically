@@ -42,7 +42,7 @@ that has run anywhere but your machine — write a new one.
 
 ## Workflow
 
-- **Never commit or push.** Implement, verify, then report: files changed (path
+- **Commit locally when asked; never push.** Implement, verify, then report: files changed (path
   - one-line purpose), verification results, and anything that didn't land.
     The developer tests on web + Android + iOS and commits himself.
 - Verification means observable outcomes, not "it builds". Say plainly when
@@ -98,6 +98,15 @@ that has run anywhere but your machine — write a new one.
 
 Fix spacing, behaviour or layout **in the kit**, never as a per-screen override.
 If one screen needs an exception, that's a signal the kit is wrong.
+
+## Redesign (in progress)
+
+The 2.0 redesign lives on the `redesign` branch and is specified in
+`docs/DESIGN.md`. New and migrated screens use the tokens in `theme/tokens.js`
+(paired) and the components in `client/src/ui/` and `mobile/components/ui/`,
+and follow `docs/DESIGN.md` where it differs from the Brand section below.
+Screens not yet migrated, and the auth screens permanently, follow the Brand
+section. Never mix the two on one screen.
 
 ## Brand
 

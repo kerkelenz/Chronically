@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
@@ -19,6 +20,10 @@ import AdminAnnouncementsPage from "./pages/AdminAnnouncementsPage";
 import ChroniclePage from "./pages/ChroniclePage";
 import SupportPage from "./pages/SupportPage";
 import NotFoundPage from "./pages/NotFoundPage";
+
+// The redesign component gallery, for development only. import.meta.env.DEV is
+// false in a production build, so the import below is dropped from the bundle.
+const DevUiPage = import.meta.env.DEV ? lazy(() => import("./pages/DevUiPage")) : null;
 
 function App() {
   return (
@@ -99,6 +104,16 @@ function App() {
             </ProtectedRoute>
           }
         />
+        {DevUiPage && (
+          <Route
+            path="/dev/ui"
+            element={
+              <Suspense fallback={null}>
+                <DevUiPage />
+              </Suspense>
+            }
+          />
+        )}
         {/* last, so it only catches what nothing above matched */}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

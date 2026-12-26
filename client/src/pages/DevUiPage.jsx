@@ -1,0 +1,133 @@
+import { useState } from "react";
+import {
+  Screen, LargeTitle, Card, ListGroup, ListRow, SectionHeading, Button, PillButton,
+  SegmentedControl, OptionList, MetricTile, ProgressBar, Chip, Sheet, ConfirmDialog,
+} from "../ui";
+import { c, textStyle } from "../theme/applyTheme";
+import { radius, size, space } from "../theme/tokens";
+
+// Development only: App.jsx routes /dev/ui only when import.meta.env.DEV, so
+// this page is never part of a production build. Sample text is fake on purpose.
+const SAMPLE_TILES = [
+  { metric: "pain", value: 3, week: [2, 3, 3, null, 4, 3, 3] },
+  { metric: "mood", value: 4, week: [3, 3, 4, 4, null, 3, 4] },
+  { metric: "energy", value: 2, week: [2, 2, 3, 2, 1, 2, 2] },
+  { metric: "anxiety", value: 5, week: [4, 4, 5, 3, 4, 5, 5] },
+  { metric: "appetite", value: null, week: [3, 4, 3, 3, null, 4, null] },
+  { metric: "sleep", value: 3, week: [3, null, 2, 3, 4, 3, 3] },
+];
+const RANGES = [{ value: "week", label: "Week" }, { value: "month", label: "Month" }, { value: "year", label: "Year" }];
+const OPTIONS = [
+  { value: 1, label: "Sample answer one", level: 1 },
+  { value: 2, label: "Sample answer two", level: 2 },
+  { value: 3, label: "Sample answer three", level: 3 },
+  { value: 4, label: "Sample answer four", level: 4 },
+  { value: 5, label: "Sample answer five", level: 5 },
+];
+
+function Initials() {
+  return (
+    <button
+      type="button"
+      aria-label="Sample profile"
+      style={{
+        width: size.iconButton, height: size.iconButton, borderRadius: radius.round, border: "none",
+        background: c("accentSoft"), color: c("accentSoftInk"), fontWeight: 700, fontSize: 15, cursor: "pointer",
+      }}
+    >
+      AB
+    </button>
+  );
+}
+
+export default function DevUiPage() {
+  const [range, setRange] = useState("week");
+  const [answer, setAnswer] = useState(3);
+  const [chips, setChips] = useState(["Sample tag", "Another tag", "Third tag"]);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+
+  const save = () => {
+    setBusy(true);
+    setTimeout(() => { setBusy(false); setSheetOpen(false); }, 900);
+  };
+
+  return (
+    <Screen>
+      <LargeTitle overline="Sample overline" title="Gallery" trailing={<Initials />} />
+
+      <Card>
+        <p style={{ ...textStyle("cardTitle"), color: c("ink"), margin: `0 0 ${space[5]}px` }}>Sample card</p>
+        <p style={{ ...textStyle("secondary"), color: c("ink3"), margin: `0 0 ${space[7]}px` }}>
+          Placeholder body text for the card. Nothing here is real.
+        </p>
+        <div style={{ display: "flex", gap: space[5], flexWrap: "wrap" }}>
+          <Button kind="primary" label="Primary action" onPress={() => {}} />
+          <Button kind="soft" label="Soft action" onPress={() => {}} />
+        </div>
+      </Card>
+
+      <SectionHeading title="Metric tiles" action="Sample link" onAction={() => {}} />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: space[5] }}>
+        {SAMPLE_TILES.map((t) => <MetricTile key={t.metric} {...t} />)}
+      </div>
+
+      <ListGroup label="Sample group">
+        <ListRow first label="Plain row" onPress={() => {}} chevron />
+        <ListRow label="Row with value" value="Sample value" onPress={() => {}} chevron />
+        <ListRow label="Row with sublabel" sublabel="A second, smaller line" trailing={<PillButton label="Open" kind="soft" onPress={() => {}} />} />
+        <ListRow label="Destructive row" destructive onPress={() => setConfirmOpen(true)} />
+      </ListGroup>
+
+      <SegmentedControl label="Sample range" options={RANGES} value={range} onChange={setRange} />
+
+      <OptionList label="Sample question" options={OPTIONS} value={answer} onChange={setAnswer} />
+
+      <Card>
+        <p style={{ ...textStyle("caption"), color: c("ink2"), margin: `0 0 ${space[3]}px` }}>3 of 5 sample steps</p>
+        <ProgressBar value={3} max={5} label="3 of 5 sample steps" />
+      </Card>
+
+      <div style={{ display: "flex", gap: space[3], flexWrap: "wrap" }}>
+        {chips.map((label) => (
+          <Chip key={label} label={label} onRemove={() => setChips((cs) => cs.filter((x) => x !== label))} />
+        ))}
+      </div>
+
+      <div style={{ display: "flex", gap: space[5], flexWrap: "wrap" }}>
+        <Button kind="primary" label="Open sheet" onPress={() => setSheetOpen(true)} />
+        <Button kind="destructive" label="Open confirm" onPress={() => setConfirmOpen(true)} />
+      </div>
+      <Button kind="primary" footer label="Footer button" onPress={() => {}} />
+
+      <Sheet visible={sheetOpen} title="Sample sheet" onCancel={() => setSheetOpen(false)} onSave={save} busy={busy}>
+        <ListGroup label="Sample fields">
+          <label style={{ display: "block", padding: space[7] }}>
+            <span style={{ ...textStyle("caption"), color: c("ink2"), display: "block", marginBottom: space[2] }}>Sample note</span>
+            <input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Type anything"
+              style={{
+                width: "100%", boxSizing: "border-box", minHeight: size.touch, padding: `0 ${space[5]}px`,
+                borderRadius: radius.button, border: `1px solid ${c("line")}`, background: c("bg"), color: c("ink"), fontSize: 16,
+              }}
+            />
+          </label>
+        </ListGroup>
+      </Sheet>
+
+      <ConfirmDialog
+        visible={confirmOpen}
+        title="Remove the sample?"
+        message="This is placeholder text for a confirmation."
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() => setConfirmOpen(false)}
+        onCancel={() => setConfirmOpen(false)}
+      />
+    </Screen>
+  );
+}

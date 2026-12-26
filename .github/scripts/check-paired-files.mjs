@@ -27,6 +27,7 @@ const PAIRS = [
   ["mobile/theme/reportOptions.js", "client/src/utils/reportOptions.js"],
   ["mobile/theme/trendHelpers.js", "client/src/utils/trendHelpers.js"],
   ["mobile/theme/tips.js", "client/src/utils/tips.js"],
+  ["mobile/theme/tokens.js", "client/src/theme/tokens.js"],
   ["mobile/theme/checkinCopy.js", "client/src/utils/checkinCopy.js"],
 ];
 
