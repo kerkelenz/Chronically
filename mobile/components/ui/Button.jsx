@@ -8,10 +8,12 @@ import { useTheme } from "../../theme/useTheme";
  * stretches an ordinary 48 button to its container (two side by side).
  * `accessibilityLabel` replaces the spoken name when the visible label alone
  * would be unclear ("It's eased" → "End this flare").
+ * `accessibilityRole` is "button" unless the press opens somewhere else
+ * ("link", as the support link on a check-in toast does).
  */
 export default function Button({
   kind = "primary", label, onPress, busy = false, busyLabel, disabled = false, footer = false,
-  fill = false, accessibilityLabel,
+  fill = false, accessibilityLabel, accessibilityRole = "button",
 }) {
   const { c, radius, size, space } = useTheme();
   const kinds = {
@@ -25,7 +27,7 @@ export default function Button({
   const text = busy && busyLabel ? busyLabel : label;
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={accessibilityRole}
       accessibilityLabel={busy && busyLabel ? busyLabel : accessibilityLabel ?? text}
       accessibilityState={{ disabled: off, busy }}
       onPress={onPress}

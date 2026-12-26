@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { c, textStyle } from "../theme/applyTheme";
 import { size, space } from "../theme/tokens";
 
@@ -45,9 +45,17 @@ function Radio({ checked }) {
 /**
  * The check-in answer list: real radio inputs, one name per list, drawn as
  * rows. The inputs stay in the page for keyboards and screen readers.
+ *
+ * `onPreview` is for lists where choosing commits at once (the check-in moves
+ * on as soon as an answer is picked). With it, the arrow keys only move the
+ * selection, reported through onPreview, so a keyboard user can look through
+ * the answers without being carried past them; a click, Space or Enter
+ * commits through onChange. Without it, every change is onChange, as before.
  */
-export default function OptionList({ options, value, onChange, label }) {
+export default function OptionList({ options, value, onChange, onPreview, label }) {
   const name = useId();
+  // set by an arrow key, read by the change event the browser fires for it
+  const arrowed = useRef(false);
   return (
     <fieldset style={{ border: "none", margin: 0, padding: 0, minWidth: 0 }}>
       <legend className="ui-visually-hidden">{label}</legend>
@@ -75,7 +83,19 @@ export default function OptionList({ options, value, onChange, label }) {
                 name={name}
                 value={String(o.value)}
                 checked={checked}
-                onChange={() => onChange?.(o.value)}
+                onKeyDown={(e) => {
+                  if (!onPreview) return;
+                  if (e.key.startsWith("Arrow")) arrowed.current = true;
+                  else if (e.key === "Enter") { e.preventDefault(); onChange?.(o.value); }
+                }}
+                onClick={() => {
+                  // Space on, or a click of, the already-checked answer fires no change
+                  if (onPreview && checked && !arrowed.current) onChange?.(o.value);
+                }}
+                onChange={() => {
+                  if (onPreview && arrowed.current) { arrowed.current = false; onPreview(o.value); return; }
+                  onChange?.(o.value);
+                }}
               />
               <LevelGlyph level={o.level} />
               <span style={{ ...textStyle("body"), fontWeight: checked ? 700 : 500, color: c("ink"), flex: 1 }}>{o.label}</span>

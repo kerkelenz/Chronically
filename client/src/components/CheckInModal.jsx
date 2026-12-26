@@ -1,16 +1,18 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useId } from "react";
 import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
 import { track } from "../lib/analytics";
 import LavenderConfetti from "./LavenderConfetti";
-import { FiEdit2 } from "react-icons/fi";
 import { COMMON_SYMPTOMS, COMMON_MENTAL_SYMPTOMS, SYMPTOM_CATALOG } from "../utils/symptomCatalog";
-import { SymptomIcon } from "./SymptomIcon";
 import { SUPPORT_TOAST_LINK } from "../utils/supportResources";
 import { METRIC_LABELS } from "../utils/metricLabels";
 import TipsOverlay from "./TipsOverlay";
 import { useScreenTips } from "../lib/tipsStore";
 import { AFFIRMATIONS, getTier, getIndividualToast, getComboToast } from "../utils/checkinCopy";
+import { Button, Card, Chip, ListGroup, ListRow, OptionList } from "../ui";
+import { useModal } from "../ui/useModal";
+import { c, m, textStyle } from "../theme/applyTheme";
+import { radius, size, space } from "../theme/tokens";
 
 // Mirrors NOTE_MAX in server/lib/checkInNote.js, which is the authority and has
 // the test. Both maxLength counts and the server measure the same UTF-16 units,
@@ -19,6 +21,25 @@ const NOTE_MAX = 280;
 // The counter stays hidden until the limit is close; shown from the first
 // keystroke it would turn a note into a word budget.
 const NOTE_COUNTER_FROM = 240;
+
+// Steps are indexed in this order, so a metric's step === its index here.
+const ORDER = ["sleep", "pain", "mood", "energy", "anxiety", "appetite"];
+const NAMES = { sleep: "Sleep", pain: "Pain", mood: "Mood", energy: "Energy", anxiety: "Anxiety", appetite: "Appetite" };
+const QUESTIONS = {
+  sleep: "How did you sleep?",
+  pain: "How is your pain right now?",
+  mood: "How is your mood right now?",
+  energy: "How is your energy right now?",
+  anxiety: "How is your anxiety right now?",
+  appetite: "How is your appetite right now?",
+};
+const MOOD_NOTE = "Mood is the one question every check-in needs. Everything after it can be skipped.";
+
+// best (5) first; the level drives the five-bar glyph
+const optionsFor = (metric) =>
+  [5, 4, 3, 2, 1].map((level) => ({ value: level, label: METRIC_LABELS[metric][level], level }));
+
+const text = (name, color = "ink", extra) => ({ ...textStyle(name), color: c(color), margin: 0, ...extra });
 
 // dedupe a name list case-insensitively, preserving first-seen order + casing
 function uniqByLower(arr) {
@@ -34,10 +55,13 @@ function uniqByLower(arr) {
   return out;
 }
 
+const groupLabel = (label) => <p style={text("overline", "ink2")}>{label}</p>;
+
 // Personal symptom picker: the user's recents lead, then a condition-neutral
 // default set, with search + add-your-own. Shared by the step-6 flow and the
 // step-7 edit path (both route through step 6).
 function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCustom, onHide, trackingMode = "both" }) {
+  const searchId = useId();
   const q = search.trim();
   const qLower = q.toLowerCase();
 
@@ -101,164 +125,80 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
   const visible = [...yourShown, ...commonShown, ...mentalShown];
   const showAdd = qLower.length >= SEARCH_MIN && visible.length === 0;
 
-  const chip = (s, removable) => {
-    const active = selected.includes(s);
-    const color = active ? "#7C6BAE" : "white";
-    return (
-      <span
-        key={s}
-        className="inline-flex items-center rounded-full text-sm font-medium"
-        style={{
-          background: active ? "white" : "rgba(255,255,255,0.18)",
-          color,
-          border: "1px solid rgba(255,255,255,0.35)",
-        }}
-      >
-        <button
-          onClick={() => onToggle(s)}
-          className="flex items-center gap-1.5 py-2 hover:opacity-80 transition-opacity"
-          style={{ color, paddingLeft: 16, paddingRight: removable ? 6 : 16 }}
-        >
-          <SymptomIcon name={s} size={16} color={color} />
-          {s}
-        </button>
-        {removable && (
-          <button
-            onClick={() => onHide(s)}
-            aria-label={`Remove ${s} from your symptoms`}
-            className="py-2 text-base leading-none hover:opacity-70 transition-opacity"
-            style={{ color, paddingLeft: 2, paddingRight: 12 }}
-          >
-            ×
-          </button>
-        )}
-      </span>
-    );
-  };
+  const chip = (s, removable) => (
+    <Chip
+      key={s}
+      variant="outline"
+      label={s}
+      selected={selected.includes(s)}
+      onPress={() => onToggle(s)}
+      onRemove={removable ? () => onHide(s) : undefined}
+      removeLabel={`Remove ${s} from your symptoms`}
+    />
+  );
+  const group = (label, items) => (
+    <div style={{ display: "flex", flexDirection: "column", gap: space[1] }}>
+      {groupLabel(label)}
+      <div style={{ display: "flex", flexWrap: "wrap", columnGap: space[3] }}>{items}</div>
+    </div>
+  );
 
   return (
-    <div className="flex flex-col gap-4 w-full">
-      <input
-        type="text"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)} aria-label="Search or add a symptom"
-        placeholder="Search or add a symptom…"
-        className="w-full px-4 py-2.5 rounded-xl text-sm outline-none placeholder-white/60"
-        style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)", color: "white" }}
-      />
+    <div style={{ display: "flex", flexDirection: "column", gap: space[8] }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
+        <label htmlFor={searchId} style={text("caption", "ink2")}>Search or add a symptom</label>
+        <input
+          id={searchId}
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search or add a symptom…"
+          style={{
+            width: "100%",
+            boxSizing: "border-box",
+            height: size.button,
+            padding: `0 ${space[7]}px`,
+            borderRadius: radius.button,
+            border: "none",
+            background: c("card"),
+            color: c("ink"),
+            fontSize: 16,
+          }}
+        />
+      </div>
       {searchingCatalog ? (
-        visible.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-center" style={{ color: "var(--text-secondary)" }}>
-              Results
-            </p>
-            <div className="flex flex-wrap gap-2 justify-center">
-              {yourShown.map((s) => chip(s, recentSet.has(s.toLowerCase())))}
-              {commonShown.map((s) => chip(s, false))}
-            </div>
-          </div>
-        )
+        visible.length > 0 &&
+        group("Results", [
+          ...yourShown.map((s) => chip(s, recentSet.has(s.toLowerCase()))),
+          ...commonShown.map((s) => chip(s, false)),
+        ])
       ) : (
         <>
-          {yourShown.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-center" style={{ color: "var(--text-secondary)" }}>
-                Your symptoms
-              </p>
-              <div className="flex flex-wrap gap-2 justify-center">
-                {yourShown.map((s) => chip(s, recentSet.has(s.toLowerCase())))}
-              </div>
-            </div>
-          )}
-          {commonShown.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-center" style={{ color: "var(--text-secondary)" }}>
-                Common
-              </p>
-              <div className="flex flex-wrap gap-2 justify-center">
-                {commonShown.map((s) => chip(s, false))}
-              </div>
-            </div>
-          )}
-          {mentalShown.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-center" style={{ color: "var(--text-secondary)" }}>
-                Mood &amp; mind
-              </p>
-              <div className="flex flex-wrap gap-2 justify-center">
-                {mentalShown.map((s) => chip(s, false))}
-              </div>
-            </div>
-          )}
+          {yourShown.length > 0 && group("Your symptoms", yourShown.map((s) => chip(s, recentSet.has(s.toLowerCase()))))}
+          {commonShown.length > 0 && group("Common", commonShown.map((s) => chip(s, false)))}
+          {mentalShown.length > 0 && group("Mood & mind", mentalShown.map((s) => chip(s, false)))}
         </>
       )}
       {truncatedFrom > 0 && (
-        <p className="text-xs text-center" style={{ color: "var(--text-secondary)" }}>
+        <p style={text("caption", "ink2")}>
           Showing {commonShown.length} of {truncatedFrom} — keep typing to narrow
         </p>
       )}
-      {showAdd && (
-        <button
-          onClick={() => onAddCustom(q)}
-          className="self-center px-4 py-2 rounded-full text-sm font-bold transition-all duration-200 hover:scale-105"
-          style={{ background: "rgba(255,255,255,0.18)", color: "white", border: "1px dashed rgba(255,255,255,0.5)" }}
-        >
-          + Add "{q}"
-        </button>
-      )}
+      {showAdd && <Button kind="soft" label={`+ Add "${q}"`} onPress={() => onAddCustom(q)} />}
     </div>
   );
 }
 
-function LevelButtons({ labels, selected, onSelect }) {
+function BackChevron() {
   return (
-    <div className="grid grid-cols-2 gap-3 w-full" data-tip="checkin.levels">
-      {[1, 2, 3, 4].map((level) => (
-        <button
-          key={level}
-          onClick={() => onSelect(level)}
-          className="py-4 rounded-2xl text-white font-medium transition-all duration-200 hover:scale-105"
-          style={{
-            background: selected === level ? "white" : "rgba(255,255,255,0.18)",
-            color: selected === level ? "#7C6BAE" : "white",
-            border: "1px solid rgba(255,255,255,0.35)",
-          }}
-        >
-          {labels[level]}
-        </button>
-      ))}
-      <button
-        onClick={() => onSelect(5)}
-        className="col-span-2 py-4 rounded-2xl text-white font-medium transition-all duration-200 hover:scale-105"
-        style={{
-          background: selected === 5 ? "white" : "rgba(255,255,255,0.18)",
-          color: selected === 5 ? "#7C6BAE" : "white",
-          border: "1px solid rgba(255,255,255,0.35)",
-        }}
-      >
-        {labels[5]}
-      </button>
-    </div>
+    <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true">
+      <path d="M8 2L2 8l6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
-function ReviewRow({ label, value, labels, onEdit, emptyLabel = "Skipped" }) {
-  return (
-    <div
-      className="w-full p-3 rounded-2xl text-center relative surface-panel"
-    >
-      <p className="text-white/80 text-xs mb-1">{label}</p>
-      {/* null means not asked or skipped — never a value, never a zero. Pain
-          words it as "No pain" so the review echoes the button that set it. */}
-      <p className="text-white font-medium">{value == null ? emptyLabel : labels[value]}</p>
-      <button aria-label={`Edit ${label}`}
-        onClick={onEdit}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-white/80 hover:text-white transition-colors"
-      >
-        <FiEdit2 size={14} />
-      </button>
-    </div>
-  );
+function Dot({ metric }) {
+  return <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: m(metric), flexShrink: 0 }} />;
 }
 
 function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) {
@@ -283,6 +223,8 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
     if (p === 1 && !askPain) p = 0;
     return p < firstStep ? firstStep : p;
   };
+  // the question steps this check-in will ask, for the progress bar
+  const askedSteps = [...(askSleep ? [0] : []), ...(askPain ? [1] : []), 2, 3, 4, 5, 6];
   // "Same as last time": open straight on the review with the previous answers
   // copied in. Sleep is deliberately NOT copied — last night isn't yesterday.
   const prefilled = !!prefill;
@@ -298,6 +240,8 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
   // value returns to the review instead of marching forward through the flow
   const [returnToReview, setReturnToReview] = useState(false);
   const [sleepSkipped, setSleepSkipped] = useState(false);
+  // an answer the arrow keys have moved to but not chosen yet, for one step
+  const [draft, setDraft] = useState(null);
   // Today's note belongs to today, so it is never copied from `prefill` — the
   // same reasoning that leaves sleep out of the quick path.
   const [note, setNote] = useState("");
@@ -330,6 +274,24 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
   const tips = useScreenTips("checkin", {
     blocked: prefilled || step !== firstStep || !!toastMessage || step === 8,
   });
+
+  // the whole window is the dialog: focus stays inside, Escape is Close, and
+  // focus goes back to whatever opened it. It doesn't count as an overlay, or
+  // its own first-visit tips would wait for it forever; while they're up, they
+  // handle the keys.
+  const dialogRef = useModal(true, onClose, { overlay: false, paused: tips.show });
+  const headingId = useId();
+  const headingRef = useRef(null);
+  const toastRef = useRef(null);
+  const noteId = useId();
+  const flareTitleId = useId();
+
+  // each new screen is announced by moving focus to its heading; a toast takes
+  // focus on its button, so Enter or Space dismisses it
+  useEffect(() => {
+    if (toastMessage) toastRef.current?.querySelector("button")?.focus();
+    else headingRef.current?.focus();
+  }, [step, toastMessage]);
 
   // is a flare already going? only a clear "no" offers to start one
   useEffect(() => {
@@ -411,12 +373,11 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
   };
 
   // ── Answer helpers ──────────────────────────────────────────────────────────
-  // Steps are indexed in this order, so a metric's step === its index here.
-  const ORDER = ["sleep", "pain", "mood", "energy", "anxiety", "appetite"];
   const SETTERS = {
     sleep: setSleepLevel, pain: setPainLevel, mood: setMoodLevel,
     energy: setEnergyLevel, anxiety: setAnxietyLevel, appetite: setAppetiteLevel,
   };
+  const VALUES = { sleep: sleepLevel, pain: painLevel, mood: moodLevel, energy: energyLevel, anxiety: anxietyLevel, appetite: appetiteLevel };
 
   // Picking a value sets that one answer, shows its toast and moves on — to the
   // review when this was an edit from there, otherwise to the next question.
@@ -430,6 +391,19 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
     if (returnToReview) { setReturnToReview(false); setStep(7); return; }
     setStep(nextStep(ORDER.indexOf(key) + 1));
   };
+
+  // Continue, on a step that already held an answer: keep it, no toast, and go
+  // on — or back to the review. An arrowed-to answer is chosen as a pick would.
+  const continueStep = (key) => {
+    const pending = draft?.step === step ? draft.value : null;
+    if (pending != null && pending !== VALUES[key]) { chooseMetric(key, pending); return; }
+    if (returnToReview) { setReturnToReview(false); setStep(7); return; }
+    setStep(nextStep(ORDER.indexOf(key) + 1));
+  };
+
+  // Skip the rest and review: everything not yet answered stays null, the
+  // symptoms stay as they are, and there is no toast.
+  const skipToReview = () => setStep(7);
 
   // Skip on the pain step behaves like sleep's: an answer, minus a value.
   // Nothing else is cleared.
@@ -455,6 +429,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
     if (returnToReview) { setReturnToReview(false); setStep(7); return; }
     setStep(nextStep(ORDER.indexOf(key) + 1));
   };
+  const SKIPS = { sleep: skipSleepStep, pain: skipPainStep, energy: () => skipMetricStep("energy"), anxiety: () => skipMetricStep("anxiety"), appetite: () => skipMetricStep("appetite") };
 
   // Review-row edit: open that one question, keep every other answer, and come
   // back to the review once it's answered or skipped.
@@ -466,8 +441,8 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
   const toggleSymptom = (s) =>
     setSymptoms((prev) => prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]);
 
-  const addCustomSymptom = (text) => {
-    let v = text.trim();
+  const addCustomSymptom = (raw) => {
+    let v = raw.trim();
     if (!v) return;
     v = (v.charAt(0).toUpperCase() + v.slice(1)).slice(0, 40);
     setSymptoms((prev) =>
@@ -490,6 +465,13 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
     } catch {
       setRecentSymptoms(prev); // restore on error
     }
+  };
+
+  const finishSymptoms = () => {
+    if (returnToReview) { setReturnToReview(false); setStep(7); return; }
+    const combo = getComboToast(painLevel, moodLevel, energyLevel, anxietyLevel, appetiteLevel, sleepLevel);
+    if (combo) showToast(combo);
+    setStep(7);
   };
 
   const handleSubmit = async () => {
@@ -538,435 +520,386 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
     }
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden"
-      style={{ background: "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)" }}
-    >
-      <div className="absolute rounded-full opacity-30" style={{ width: "200px", height: "200px", background: "#5C4E8A", filter: "blur(60px)", top: "-50px", left: "-50px" }} />
-      <div className="absolute rounded-full opacity-30" style={{ width: "150px", height: "150px", background: "#DEC8DA", filter: "blur(50px)", top: "50px", right: "-30px" }} />
-      <div className="absolute rounded-full opacity-30" style={{ width: "180px", height: "180px", background: "#9B8EC4", filter: "blur(55px)", bottom: "80px", left: "20px" }} />
-      <div className="absolute rounded-full opacity-30" style={{ width: "130px", height: "130px", background: "#C4A8C0", filter: "blur(45px)", bottom: "-20px", right: "40px" }} />
+  // ── Pieces ──────────────────────────────────────────────────────────────────
 
-      {step === 8 && <LavenderConfetti />}
+  const heading = (style, children) => (
+    <h1 id={headingId} ref={headingRef} tabIndex={-1} style={{ ...text(style), outline: "none" }}>{children}</h1>
+  );
 
-      {tips.show && <TipsOverlay screen="checkin" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
+  const isQuestion = step >= 0 && step <= 6;
+  const position = askedSteps.indexOf(step) + 1;
+  const showBack = returnToReview || (!prefilled && step > firstStep);
 
-      <div
-        className="relative z-10 flex flex-col items-center gap-6 w-full max-w-md px-6"
-        style={{ maxHeight: "90vh" }}
-      >
-
-        {toastMessage && (
-          // A tap anywhere dismisses an ordinary toast at once; the automatic
-          // timing is untouched for anyone who does nothing. The tap target is a
-          // real button filling the toast, so the keyboard reaches it too. A
-          // toast carrying the support link has no such button: it ignores taps
-          // on the background and waits for Continue.
+  const topBar = (
+    <div style={{ display: "flex", alignItems: "center", gap: space[5], height: size.touch, marginTop: space[5], flexShrink: 0 }}>
+      {showBack ? (
+        <button
+          type="button"
+          aria-label="Previous question"
+          onClick={() => {
+            if (returnToReview) { setReturnToReview(false); setStep(7); }
+            else setStep(prevStep(step));
+          }}
+          style={{
+            width: size.iconButton, height: size.iconButton, borderRadius: radius.round, border: "none",
+            background: c("card"), color: c("ink"), display: "inline-flex", alignItems: "center", justifyContent: "center",
+            cursor: "pointer", flexShrink: 0,
+          }}
+        >
+          <BackChevron />
+        </button>
+      ) : (
+        <span aria-hidden="true" style={{ width: size.iconButton, flexShrink: 0 }} />
+      )}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {isQuestion && position > 0 ? (
           <div
-            role="status"
-            className="flex items-center justify-center w-full text-center p-5 rounded-3xl surface-panel"
-            style={{
-              opacity: toastVisible ? 1 : 0,
-              transition: prefersReducedMotion() ? "none" : "opacity 0.5s",
-              minHeight: "260px",
-            }}
+            role="progressbar"
+            aria-label={`Question ${position} of ${askedSteps.length}`}
+            aria-valuemin={1}
+            aria-valuemax={askedSteps.length}
+            aria-valuenow={position}
+            style={{ display: "flex", gap: 5 }}
           >
-            <div
-              className={toastSupport ? "flex flex-col items-center gap-4 px-2" : "contents"}
-            >
-              {toastSupport ? (
-                <p className="text-white text-base leading-relaxed">{toastMessage}</p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={dismissToast}
-                  className="flex items-center justify-center w-full self-stretch px-2 cursor-pointer"
-                >
-                  <span className="text-white text-base leading-relaxed">{toastMessage}</span>
-                </button>
-              )}
-              {toastSupport && (
-                /* a new tab, so an in-progress check-in is never lost */
-                <a
-                  href="/support"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={SUPPORT_TOAST_LINK}
-                  className="underline transition-opacity hover:opacity-80"
-                  style={{ color: "var(--text-secondary)", fontSize: 15, padding: "8px 12px" }}
-                >
-                  {SUPPORT_TOAST_LINK}
-                </a>
-              )}
-              {toastSupport && (
-                <button
-                  type="button"
-                  onClick={dismissToast}
-                  aria-label="Continue the check-in"
-                  className="transition-opacity hover:opacity-80"
-                  style={{ color: "var(--text-secondary)", fontSize: 15, fontWeight: 700, padding: "10px 24px" }}
-                >
-                  Continue
-                </button>
+            {askedSteps.map((s, i) => (
+              <span key={s} aria-hidden="true" style={{ flex: 1, height: 5, borderRadius: 3, background: i < position ? c("accent") : c("track") }} />
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <span data-tip="checkin.cancel" style={{ flexShrink: 0 }}>
+        <Button kind="text" label="Close" onPress={onClose} />
+      </span>
+    </div>
+  );
+
+  // ── Question steps 0–5 ──────────────────────────────────────────────────────
+
+  const questionStep = (key) => {
+    const stored = VALUES[key];
+    const shown = draft?.step === step ? draft.value : stored;
+    const laterStep = step > 2 && step <= 5;
+    return {
+      body: (
+        <div style={{ display: "flex", flexDirection: "column", gap: space[8] }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
+            <p style={text("overline", "ink", { color: m(key) })}>{NAMES[key]}</p>
+            {heading("title", QUESTIONS[key])}
+          </div>
+          <div data-tip="checkin.levels">
+            <OptionList
+              key={step}
+              label={QUESTIONS[key]}
+              options={optionsFor(key)}
+              value={shown}
+              onChange={(level) => chooseMetric(key, level)}
+              onPreview={(level) => setDraft({ step, value: level })}
+            />
+          </div>
+          {key === "mood" ? <p style={text("caption", "ink2")}>{MOOD_NOTE}</p> : null}
+        </div>
+      ),
+      footer: (
+        <>
+          {stored != null ? <Button kind="primary" footer label="Continue" onPress={() => continueStep(key)} /> : null}
+          {key !== "mood" ? (
+            <span data-tip={key === "sleep" ? "checkin.skip" : undefined}>
+              <Button kind="text" label="Skip" accessibilityLabel={`Skip ${key}`} onPress={SKIPS[key]} />
+            </span>
+          ) : null}
+          {laterStep && moodLevel != null && !prefilled && !returnToReview ? (
+            <Button kind="text" label="Skip the rest and review" onPress={skipToReview} />
+          ) : null}
+        </>
+      ),
+    };
+  };
+
+  // ── Review (step 7) ─────────────────────────────────────────────────────────
+
+  const showSleepRow = sleepLevel !== null || (askSleep && (!prefilled || sleepSkipped));
+  const reviewMetrics = [
+    ...(showSleepRow ? ["sleep"] : []),
+    ...(askPain || painLevel !== null ? ["pain"] : []),
+    "mood", "energy", "anxiety", "appetite",
+  ];
+
+  const reviewStep = () => (
+    <div style={{ display: "flex", flexDirection: "column", gap: space.gap }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: space[2], marginBottom: space[2] }}>
+        {heading("title", "Does this look right?")}
+        <p style={text("secondary", "ink2")}>
+          {prefilled ? "Copied from your last check-in — change anything that's different." : "Tap any line to change it."}
+        </p>
+      </div>
+
+      {/* Sleep isn't copied. On the day's first check-in, ask it right here
+          as one optional block instead of reopening the whole flow. */}
+      {prefilled && askSleep && sleepLevel === null && !sleepSkipped && (
+        <Card>
+          <div style={{ display: "flex", flexDirection: "column", gap: space[5] }}>
+            <p style={text("cardTitle")}>How did you sleep?</p>
+            <OptionList
+              label="How did you sleep?"
+              options={optionsFor("sleep")}
+              value={draft?.step === "sleep" ? draft.value : sleepLevel}
+              onChange={(level) => setSleepLevel(level)}
+              onPreview={(level) => setDraft({ step: "sleep", value: level })}
+            />
+            <Button kind="text" label="Skip" accessibilityLabel="Skip sleep" onPress={() => setSleepSkipped(true)} />
+          </div>
+        </Card>
+      )}
+
+      <ListGroup>
+        {reviewMetrics.map((key, i) => {
+          const v = VALUES[key];
+          const word = v == null ? null : METRIC_LABELS[key][v];
+          return (
+            <ListRow
+              key={key}
+              first={i === 0}
+              leading={<Dot metric={key} />}
+              label={NAMES[key]}
+              value={word ? <span style={{ color: c("ink"), fontWeight: 600 }}>{word}</span> : "Skipped"}
+              chevron
+              accessibilityLabel={`${NAMES[key]}, ${word ? word.toLowerCase() : "skipped"}. Change`}
+              onPress={onEditMetric(key)}
+            />
+          );
+        })}
+      </ListGroup>
+
+      <Card>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: space[5] }}>
+          <p style={text("cardTitle")}>Symptoms</p>
+          <button
+            type="button"
+            aria-label="Edit symptoms"
+            onClick={() => {
+              // the chosen symptoms stay; the picker opens on them and returns to the review
+              setReturnToReview(true);
+              setStep(6);
+            }}
+            style={{ ...text("secondary", "accent"), fontWeight: 600, background: "none", border: "none", minHeight: size.touch, minWidth: size.touch, cursor: "pointer" }}
+          >
+            Edit
+          </button>
+        </div>
+        {symptoms.length > 0 ? (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: space[3], marginTop: space[3] }}>
+            {symptoms.map((s) => <Chip key={s} label={s} />)}
+          </div>
+        ) : (
+          <p style={text("secondary", "ink2")}>None</p>
+        )}
+      </Card>
+
+      <ListGroup>
+        {/* Optional note. Collapsed until asked for — nothing here should read
+            as a prompt to explain yourself. */}
+        {noteExpanded ? (
+          <div style={{ padding: `${space[5]}px ${space[7]}px`, display: "flex", flexDirection: "column", gap: space[2] }}>
+            <label htmlFor={noteId} style={text("caption", "ink2")}>Anything else about today?</label>
+            <textarea
+              id={noteId}
+              rows={2}
+              maxLength={NOTE_MAX}
+              value={note}
+              autoFocus
+              onChange={(e) => setNote(e.target.value)}
+              // one line: Enter must neither break the line nor submit the check-in
+              onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+              placeholder="A few words, if you like"
+              style={{
+                width: "100%", boxSizing: "border-box", padding: `${space[3]}px ${space[5]}px`, borderRadius: radius.button,
+                border: `1px solid ${c("line")}`, background: c("bg"), color: c("ink"), fontSize: 16, lineHeight: "21px", resize: "none", font: "inherit",
+              }}
+            />
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <Button kind="text" label="Remove" accessibilityLabel="Remove note" onPress={() => { setNote(""); setNoteOpen(false); }} />
+              {/* only once the limit is near — a counter from the first
+                  keystroke would turn a note into a word budget */}
+              {note.length >= NOTE_COUNTER_FROM && (
+                <span style={text("caption", "ink2")} aria-live="polite">
+                  {note.length}/{NOTE_MAX}
+                </span>
               )}
             </div>
           </div>
+        ) : (
+          <ListRow
+            first
+            label={<span style={{ color: c("accent"), fontWeight: 600 }}>Add a note</span>}
+            accessibilityLabel="Add a note to this check-in"
+            onPress={() => setNoteOpen(true)}
+          />
         )}
-
-        {!toastMessage && <>
-
-        <div
-          className="w-full overflow-y-auto px-3 py-2"
-          style={{ flex: "1 1 auto", minHeight: 0 }}
-        >
-
-        {/* Step 0 — Sleep (first check-in of the day only) */}
-        {step === 0 && (
-          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
-            <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
-              How did you sleep?
-            </p>
-            <LevelButtons
-              labels={METRIC_LABELS.sleep}
-              selected={sleepLevel}
-              onSelect={(level) => chooseMetric("sleep", level)}
+        {canStartFlare && (
+          // the whole row toggles the box; its name is the title alone, and the
+          // help sentence describes it
+          <label
+            htmlFor="checkin-starts-flare"
+            style={{
+              display: "flex", alignItems: "center", gap: space[5], minHeight: size.rowTwoLine,
+              padding: `${space[3]}px ${space[7]}px`, borderTop: `1px solid ${c("line")}`, cursor: "pointer",
+            }}
+          >
+            <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+              <span id={flareTitleId} style={text("body")}>This is the start of a flare</span>
+              <span id="checkin-starts-flare-help" style={text("caption", "ink2")}>
+                I&apos;ll mark it from today. You can end it whenever it eases.
+              </span>
+            </span>
+            <input
+              id="checkin-starts-flare"
+              type="checkbox"
+              checked={startsFlare}
+              onChange={(e) => setStartsFlare(e.target.checked)}
+              aria-labelledby={flareTitleId}
+              aria-describedby="checkin-starts-flare-help"
+              style={{ width: 22, height: 22, flexShrink: 0, accentColor: c("accent"), cursor: "pointer" }}
             />
-            <button
-              data-tip="checkin.skip"
-              onClick={skipSleepStep}
-              className="text-white/80 text-xs hover:text-white/80 transition-colors"
-            >
-              Skip
-            </button>
-          </div>
+          </label>
         )}
+      </ListGroup>
+    </div>
+  );
 
-        {/* Step 1 — Pain */}
-        {step === 1 && (
-          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
-            <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
-              How is your pain right now?
-            </p>
-            <LevelButtons
-              labels={METRIC_LABELS.pain}
-              selected={painLevel}
-              onSelect={(level) => chooseMetric("pain", level)}
-            />
-            <button
-              onClick={skipPainStep}
-              className="text-white/80 text-xs hover:text-white/80 transition-colors"
-            >
-              No pain
-            </button>
-          </div>
-        )}
+  // ── Screens ─────────────────────────────────────────────────────────────────
 
-        {/* Step 2 — Mood */}
-        {step === 2 && (
-          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
-            <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
-              How is your mood right now?
-            </p>
-            <LevelButtons
-              labels={METRIC_LABELS.mood}
-              selected={moodLevel}
-              onSelect={(level) => chooseMetric("mood", level)}
-            />
-          </div>
-        )}
-
-        {/* Step 3 — Energy */}
-        {step === 3 && (
-          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
-            <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
-              How is your energy right now?
-            </p>
-            <LevelButtons
-              labels={METRIC_LABELS.energy}
-              selected={energyLevel}
-              onSelect={(level) => chooseMetric("energy", level)}
-            />
-            <button
-              onClick={() => skipMetricStep("energy")}
-              aria-label="Skip energy"
-              className="text-white/80 text-xs hover:text-white/80 transition-colors min-h-[44px] px-4"
-            >
-              Skip
-            </button>
-          </div>
-        )}
-
-        {/* Step 4 — Anxiety */}
-        {step === 4 && (
-          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
-            <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
-              How is your anxiety right now?
-            </p>
-            <LevelButtons
-              labels={METRIC_LABELS.anxiety}
-              selected={anxietyLevel}
-              onSelect={(level) => chooseMetric("anxiety", level)}
-            />
-            <button
-              onClick={() => skipMetricStep("anxiety")}
-              aria-label="Skip anxiety"
-              className="text-white/80 text-xs hover:text-white/80 transition-colors min-h-[44px] px-4"
-            >
-              Skip
-            </button>
-          </div>
-        )}
-
-        {/* Step 5 — Appetite */}
-        {step === 5 && (
-          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
-            <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
-              How is your appetite right now?
-            </p>
-            <LevelButtons
-              labels={METRIC_LABELS.appetite}
-              selected={appetiteLevel}
-              onSelect={(level) => chooseMetric("appetite", level)}
-            />
-            <button
-              onClick={() => skipMetricStep("appetite")}
-              aria-label="Skip appetite"
-              className="text-white/80 text-xs hover:text-white/80 transition-colors min-h-[44px] px-4"
-            >
-              Skip
-            </button>
-          </div>
-        )}
-
-        {/* Step 6 — Symptoms */}
-        {step === 6 && (
-          <div className="flex flex-col items-center gap-6 w-full p-5 rounded-3xl surface-panel">
-            <p className="text-white text-2xl font-medium text-center" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
-              Any symptoms right now?
-            </p>
-            <SymptomPicker
-              selected={symptoms}
-              onToggle={toggleSymptom}
-              search={symptomSearch}
-              setSearch={setSymptomSearch}
-              recents={recentSymptoms}
-              onAddCustom={addCustomSymptom}
-              onHide={handleHideSymptom}
-              trackingMode={trackingMode}
-            />
-            <button
-              onClick={() => {
-                if (returnToReview) { setReturnToReview(false); setStep(7); return; }
-                const combo = getComboToast(painLevel, moodLevel, energyLevel, anxietyLevel, appetiteLevel, sleepLevel);
-                if (combo) showToast(combo);
-                setStep(7);
-              }}
-              className="w-full py-3 rounded-full bg-white font-medium hover:scale-105 transition-all duration-200 shockwave-btn"
-              style={{ color: "#7C6BAE" }}
-            >
-              {symptoms.length > 0 ? "Continue" : "Skip"}
-            </button>
-          </div>
-        )}
-
-        {/* Step 7 — Review & Submit */}
-        {step === 7 && (
-          <div className="flex flex-col gap-3 w-full">
-            {prefilled && (
-              <p className="text-white/80 text-xs text-center px-4 py-2 rounded-2xl surface-panel">
-                Copied from your last check-in — change anything that's different.
-              </p>
-            )}
-            {/* Sleep isn't copied. On the day's first check-in, ask it right here
-                as one optional row instead of reopening the whole flow. */}
-            {prefilled && askSleep && sleepLevel === null && !sleepSkipped && (
-              <div
-                className="w-full p-3 rounded-2xl flex flex-col gap-3 surface-panel"
-              >
-                <p className="text-white/80 text-xs">How did you sleep?</p>
-                <LevelButtons labels={METRIC_LABELS.sleep} selected={sleepLevel} onSelect={(level) => setSleepLevel(level)} />
-                <button
-                  onClick={() => setSleepSkipped(true)}
-                  className="text-white/80 text-xs hover:text-white/80 transition-colors"
-                >
-                  Skip
-                </button>
-              </div>
-            )}
-            {sleepLevel !== null && (
-              <ReviewRow label="Sleep" value={sleepLevel} labels={METRIC_LABELS.sleep} onEdit={onEditMetric("sleep")} />
-            )}
-            {(askPain || painLevel !== null) && (
-              <ReviewRow label="Pain level"     value={painLevel}     labels={METRIC_LABELS.pain}     onEdit={onEditMetric("pain")} emptyLabel="No pain" />
-            )}
-            <ReviewRow label="Mood level"     value={moodLevel}     labels={METRIC_LABELS.mood}     onEdit={onEditMetric("mood")} />
-            <ReviewRow label="Energy level"   value={energyLevel}   labels={METRIC_LABELS.energy}   onEdit={onEditMetric("energy")} />
-            <ReviewRow label="Anxiety level"  value={anxietyLevel}  labels={METRIC_LABELS.anxiety}  onEdit={onEditMetric("anxiety")} />
-            <ReviewRow label="Appetite level" value={appetiteLevel} labels={METRIC_LABELS.appetite} onEdit={onEditMetric("appetite")} />
-            {symptoms.length > 0 ? (
-              <div
-                className="w-full p-3 rounded-2xl relative surface-panel"
-              >
-                <p className="text-white/80 text-xs mb-2">Symptoms</p>
-                <div className="flex flex-wrap gap-1">
-                  {symptoms.map((s) => (
-                    <span key={s} className="flex items-center gap-1 text-xs px-2 py-1 rounded-full text-white" style={{ background: "rgba(255,255,255,0.25)" }}>
-                      <SymptomIcon name={s} size={13} color="white" />
-                      {s}
-                    </span>
-                  ))}
-                </div>
-                <button aria-label="Edit symptoms"
-                  onClick={() => {
-                    // the chosen symptoms stay; the picker opens on them and
-                    // returns to the review
-                    setReturnToReview(true);
-                    setStep(6);
-                  }}
-                  className="absolute right-3 top-3 text-white/80 hover:text-white transition-colors"
-                >
-                  <FiEdit2 size={14} />
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => { if (prefilled) setReturnToReview(true); setStep(6); }}
-                className="text-white/80 text-xs hover:text-white/80 transition-colors text-center"
-              >
-                + add symptoms
-              </button>
-            )}
-
-            {/* Optional note. Collapsed until asked for — nothing here should
-                read as a prompt to explain yourself. */}
-            {noteExpanded ? (
-              <div
-                className="w-full p-3 rounded-2xl flex flex-col gap-2 surface-panel"
-              >
-                <label htmlFor="checkin-note" className="text-white/80 text-xs">
-                  Anything else about today?
-                </label>
-                <textarea
-                  id="checkin-note"
-                  rows={2}
-                  maxLength={NOTE_MAX}
-                  value={note}
-                  autoFocus
-                  onChange={(e) => setNote(e.target.value)}
-                  // one line: Enter must neither break the line nor submit the check-in
-                  onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
-                  placeholder="A few words, if you like"
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
-                  style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", color: "white", fontFamily: "Lato, sans-serif" }}
-                />
-                <div className="flex items-center justify-between">
-                  <button
-                    onClick={() => { setNote(""); setNoteOpen(false); }}
-                    aria-label="Remove note"
-                    className="text-white/80 text-xs hover:text-white/80 transition-colors min-h-[44px] px-3 -ml-3 text-left"
-                  >
-                    Remove
-                  </button>
-                  {/* only once the limit is near — a counter from the first
-                      keystroke would turn a note into a word budget */}
-                  {note.length >= NOTE_COUNTER_FROM && (
-                    <span className="text-white/80 text-xs" aria-live="polite">
-                      {note.length}/{NOTE_MAX}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <button
-                onClick={() => setNoteOpen(true)}
-                aria-label="Add a note to this check-in"
-                className="text-white/80 text-xs hover:text-white/80 transition-colors text-center min-h-[44px] px-3"
-              >
-                + add a note
-              </button>
-            )}
-
-            {canStartFlare && (
-              <div className="w-full text-left">
-                <label
-                  htmlFor="checkin-starts-flare"
-                  className="flex items-center gap-2.5 cursor-pointer"
-                  style={{ minHeight: 44 }}
-                >
-                  <input
-                    id="checkin-starts-flare"
-                    type="checkbox"
-                    checked={startsFlare}
-                    onChange={(e) => setStartsFlare(e.target.checked)}
-                    aria-describedby="checkin-starts-flare-help"
-                    className="w-4 h-4 flex-shrink-0 accent-white cursor-pointer"
-                  />
-                  <span className="text-sm text-white/85">This is the start of a flare</span>
-                </label>
-                <p id="checkin-starts-flare-help" className="text-xs text-white/80 -mt-2 pl-[26px]">
-                  I'll mark it from today. You can end it whenever it eases.
-                </p>
-              </div>
-            )}
-
-            <button
-              onClick={handleSubmit}
-              disabled={submitting}
-              aria-busy={submitting}
-              className="w-full py-3 rounded-full bg-white font-medium hover:scale-105 transition-all duration-200 shockwave-btn disabled:opacity-60 disabled:hover:scale-100"
-              style={{ color: "#7C6BAE" }}
-            >
-              {submitting ? "Saving…" : "Submit Check-in"}
-            </button>
-            {error && <p className="text-white/85 text-xs text-center">{error}</p>}
-          </div>
-        )}
-
-        {/* Step 8 — Celebration */}
-        {step === 8 && (
-          <div className="flex flex-col items-center gap-6 text-center w-full p-5 rounded-3xl surface-panel">
-            <p className="text-white text-3xl font-medium" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
-              {affirmation.title}
-            </p>
-            <p className="text-white/80 text-sm">{affirmation.message}</p>
-            <button
-              onClick={() => onComplete()}
-              className="px-8 py-3 rounded-full bg-white font-medium hover:scale-105 transition-all duration-200"
-              style={{ color: "#7C6BAE" }}
-            >
-              Back to Dashboard
-            </button>
-          </div>
-        )}
-
+  let body = null;
+  let footer = null;
+  if (step >= 0 && step <= 5) {
+    ({ body, footer } = questionStep(ORDER[step]));
+  } else if (step === 6) {
+    body = (
+      <div style={{ display: "flex", flexDirection: "column", gap: space[8] }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
+          <p style={text("overline", "accent")}>Symptoms</p>
+          {heading("title", "Any symptoms right now?")}
         </div>
-
-        {step !== 8 && (
-          <div className="flex items-center gap-5 px-5 rounded-full surface-panel">
-            {(returnToReview || (!prefilled && step > firstStep)) && (
-              <button
-                onClick={() => {
-                  if (returnToReview) { setReturnToReview(false); setStep(7); }
-                  else setStep(prevStep(step));
-                }}
-                className="text-white/80 text-xs hover:text-white/80 transition-colors min-h-[44px]"
-              >
-                back
-              </button>
-            )}
-            <button
-              data-tip="checkin.cancel"
-              onClick={onClose}
-              className="text-white/80 text-xs hover:text-white/80 transition-colors min-h-[44px]"
-            >
-              cancel
-            </button>
-          </div>
-        )}
-
-        </>}
+        <SymptomPicker
+          selected={symptoms}
+          onToggle={toggleSymptom}
+          search={symptomSearch}
+          setSearch={setSymptomSearch}
+          recents={recentSymptoms}
+          onAddCustom={addCustomSymptom}
+          onHide={handleHideSymptom}
+          trackingMode={trackingMode}
+        />
       </div>
+    );
+    footer = <Button kind="primary" footer label={symptoms.length > 0 ? "Continue" : "Skip"} onPress={finishSymptoms} />;
+  } else if (step === 7) {
+    body = reviewStep();
+    footer = (
+      <>
+        {error ? <p role="alert" style={{ ...text("secondary", "caution"), fontWeight: 600, alignSelf: "stretch" }}>{error}</p> : null}
+        <Button kind="primary" footer label="Save check-in" busy={submitting} busyLabel="Saving…" onPress={handleSubmit} />
+      </>
+    );
+  } else if (step === 8) {
+    body = (
+      <div style={{ display: "flex", flexDirection: "column", gap: space[5], textAlign: "center", justifyContent: "center", minHeight: "60dvh" }}>
+        {heading("title", affirmation.title)}
+        <p style={text("secondary", "ink3")}>{affirmation.message}</p>
+      </div>
+    );
+    footer = <Button kind="primary" footer label="Done" onPress={() => onComplete()} />;
+  }
+
+  const toast = toastMessage ? (
+    // A tap anywhere dismisses an ordinary toast at once; the automatic timing
+    // is untouched for anyone who does nothing. The tap target is a real button
+    // filling the toast, so the keyboard reaches it too. A toast carrying the
+    // support link has no such button: it waits for Continue.
+    <div
+      ref={toastRef}
+      role="status"
+      style={{
+        flex: 1, display: "flex", alignItems: "center", justifyContent: "center",
+        opacity: toastVisible ? 1 : 0,
+        transition: prefersReducedMotion() ? "none" : "opacity 0.5s",
+      }}
+    >
+      {toastSupport ? (
+        <Card style={{ width: "100%" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: space[5], textAlign: "center" }}>
+            <p style={text("heading", "ink", { fontWeight: 600 })}>{toastMessage}</p>
+            {/* a new tab, so an in-progress check-in is never lost */}
+            <a
+              href="/support"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={SUPPORT_TOAST_LINK}
+              style={{
+                display: "flex", alignItems: "center", justifyContent: "center", height: size.button,
+                borderRadius: radius.button, background: c("accentSoft"), color: c("accent"),
+                fontSize: 16, fontWeight: 600, textDecoration: "none",
+              }}
+            >
+              {SUPPORT_TOAST_LINK}
+            </a>
+            <Button kind="primary" fill label="Continue" accessibilityLabel="Continue the check-in" onPress={dismissToast} />
+          </div>
+        </Card>
+      ) : (
+        <button
+          type="button"
+          onClick={dismissToast}
+          style={{ width: "100%", padding: 0, border: "none", background: "none", cursor: "pointer", font: "inherit", textAlign: "center" }}
+        >
+          <Card>
+            <span style={text("heading", "ink", { fontWeight: 600, display: "block" })}>{toastMessage}</span>
+          </Card>
+        </button>
+      )}
+    </div>
+  ) : null;
+
+  return (
+    <div
+      ref={dialogRef}
+      className="ui"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={toast ? undefined : headingId}
+      aria-label={toast ? "Check-in" : undefined}
+      tabIndex={-1}
+      style={{
+        position: "fixed", inset: 0, zIndex: 50, background: c("bg"),
+        display: "flex", justifyContent: "center", overflow: "hidden", outline: "none",
+      }}
+    >
+      {step === 8 && <LavenderConfetti />}
+
+      <div
+        style={{
+          position: "relative", width: "100%", maxWidth: 480, height: "100dvh", boxSizing: "border-box",
+          padding: `0 ${space.screen}px`, display: "flex", flexDirection: "column",
+        }}
+      >
+        {toast ?? (
+          <>
+            {step !== 8 ? topBar : null}
+            <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: `${step === 8 ? space[9] : 36}px 0 ${space[7]}px` }}>
+              {body}
+            </div>
+            <div
+              style={{
+                flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: space[1],
+                paddingTop: space[3], paddingBottom: `calc(${space[7]}px + env(safe-area-inset-bottom))`,
+              }}
+            >
+              {footer}
+            </div>
+          </>
+        )}
+      </div>
+
+      {tips.show && <TipsOverlay screen="checkin" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
     </div>
   );
 }

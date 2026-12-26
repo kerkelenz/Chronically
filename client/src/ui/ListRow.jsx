@@ -13,13 +13,15 @@ export function Chevron() {
  * One row of a ListGroup. With onPress or href the whole row is a single
  * button or link; its minimum height (50, or 60 with a sublabel) is above the
  * 44 target. `accessibilityLabel` replaces the row's accessible name when the
- * visible text alone would be ambiguous ("Edit the 9:40 AM check-in").
+ * visible text alone would be ambiguous ("Edit the 9:40 AM check-in"). `leading`
+ * sits before the label (a metric dot on the check-in review).
  */
 export default function ListRow({
-  label, value, sublabel, onPress, href, chevron, trailing, destructive, first, accessibilityLabel,
+  label, value, sublabel, onPress, href, chevron, trailing, destructive, first, accessibilityLabel, leading,
 }) {
   const body = (
     <>
+      {leading ?? null}
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
         <span style={{ ...textStyle("body"), color: destructive ? c("destructive") : c("ink") }}>{label}</span>
         {sublabel ? <span style={{ ...textStyle("caption"), color: c("ink2") }}>{sublabel}</span> : null}

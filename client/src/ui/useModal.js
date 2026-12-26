@@ -15,12 +15,19 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
  *
  * The scrim is the dialog's parent element. Only a press that lands on it
  * cancels — not one inside a dialog stacked on top.
+ *
+ * Options, for a full-screen flow rather than a dialog over a page:
+ *  - overlay: false — don't count as an overlay, so the flow's own first-visit
+ *    tips can still show (they wait while any overlay is open);
+ *  - paused: true — leave keys and presses alone for now (while those tips,
+ *    which manage their own focus, are on screen).
  */
-export function useModal(visible, onCancel) {
+export function useModal(visible, onCancel, { overlay = true, paused = false } = {}) {
   const ref = useRef(null);
   const cancel = useRef(onCancel);
-  useEffect(() => { cancel.current = onCancel; });
-  useRegisterOverlay(!!visible);
+  const pausedRef = useRef(paused);
+  useEffect(() => { cancel.current = onCancel; pausedRef.current = paused; });
+  useRegisterOverlay(!!visible && overlay);
 
   useEffect(() => {
     if (!visible) return undefined;
@@ -33,7 +40,7 @@ export function useModal(visible, onCancel) {
     (focusables()[0] ?? node)?.focus();
 
     const onKey = (e) => {
-      if (!isTop()) return;
+      if (!isTop() || pausedRef.current || e.defaultPrevented) return;
       if (e.key === "Escape") {
         e.preventDefault();
         cancel.current?.();
@@ -52,7 +59,7 @@ export function useModal(visible, onCancel) {
       }
     };
     const onScrim = (e) => {
-      if (isTop() && node && e.target === node.parentElement) cancel.current?.();
+      if (isTop() && !pausedRef.current && node && e.target === node.parentElement) cancel.current?.();
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onScrim);

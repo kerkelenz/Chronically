@@ -7,14 +7,16 @@ import { useTheme, textStyle } from "../../theme/useTheme";
  * minimum height (50, or 60 with a sublabel) is above the 44 target, and it
  * grows with the system text size. `href` is web only and ignored here.
  * `accessibilityLabel` replaces the row's spoken name when the visible text
- * alone would be ambiguous ("Edit the 9:40 AM check-in").
+ * alone would be ambiguous ("Edit the 9:40 AM check-in"). `leading` sits
+ * before the label (a metric dot on the check-in review).
  */
 export default function ListRow({
-  label, value, sublabel, onPress, chevron, trailing, destructive, first, accessibilityLabel,
+  label, value, sublabel, onPress, chevron, trailing, destructive, first, accessibilityLabel, leading,
 }) {
   const { c, size, space } = useTheme();
   const body = (
     <>
+      {leading ?? null}
       <View style={{ flex: 1 }}>
         <Text style={[textStyle("body"), { color: destructive ? c.destructive : c.ink }]}>{label}</Text>
         {sublabel ? <Text style={[textStyle("caption"), { color: c.ink2 }]}>{sublabel}</Text> : null}

@@ -2,22 +2,14 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import {
   View,
   Text,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  TouchableOpacity,
   Pressable,
   TextInput,
-  StyleSheet,
   Animated,
-  ActivityIndicator,
   AccessibilityInfo,
   BackHandler,
 } from "react-native";
 import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import ScreenBackground from "../components/ScreenBackground";
-import { SOFT_ERROR } from "../components/FormSheet";
 
 // Mirrors NOTE_MAX in server/lib/checkInNote.js, which is the authority and has
 // the test. RN's maxLength counts the same UTF-16 units the server measures, so
@@ -27,9 +19,9 @@ const NOTE_MAX = 280;
 // keystroke it would turn a note into a word budget.
 const NOTE_COUNTER_FROM = 240;
 import LavenderConfetti from "../components/LavenderConfetti";
-import LevelButtons from "../components/LevelButtons";
 import TipAnchor from "../components/TipAnchor";
 import TipsOverlay from "../components/TipsOverlay";
+import { Screen, Card, ListGroup, ListRow, Button, OptionList, Chip } from "../components/ui";
 import { useScreenTips } from "../lib/tipsStore";
 import { useTipScroll } from "../lib/tipAnchors";
 import api from "../lib/api";
@@ -38,7 +30,6 @@ import { track } from "../lib/analytics";
 import { consumeDeliberateOpen } from "../lib/checkinNav";
 import { METRIC_LABELS } from "../theme/metrics";
 import { COMMON_SYMPTOMS, COMMON_MENTAL_SYMPTOMS, SYMPTOM_CATALOG } from "../theme/symptomCatalog";
-import { SymptomIcon } from "../components/SymptomIcon";
 import {
   AFFIRMATIONS,
   getTier,
@@ -46,8 +37,26 @@ import {
   getComboToast,
 } from "../theme/checkinCopy";
 import { SUPPORT_TOAST_LINK } from "../theme/supportResources";
+import { useTheme, textStyle } from "../theme/useTheme";
 
-import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../theme/surfaces";
+// Steps are indexed in this order, so a metric's step === its index here.
+// Step 6 is symptoms, 7 the review, 8 the celebration.
+const ORDER = ["sleep", "pain", "mood", "energy", "anxiety", "appetite"];
+const NAMES = { sleep: "Sleep", pain: "Pain", mood: "Mood", energy: "Energy", anxiety: "Anxiety", appetite: "Appetite" };
+const QUESTIONS = {
+  sleep: "How did you sleep?",
+  pain: "How is your pain right now?",
+  mood: "How is your mood right now?",
+  energy: "How is your energy right now?",
+  anxiety: "How is your anxiety right now?",
+  appetite: "How is your appetite right now?",
+};
+const MOOD_NOTE = "Mood is the one question every check-in needs. Everything after it can be skipped.";
+const FLARE_HELP = "I'll mark it from today. You can end it whenever it eases.";
+
+// a metric's five answers, best (5) first; the level drives the bar glyph
+const optionsFor = (key) => [5, 4, 3, 2, 1].map((v) => ({ value: v, label: METRIC_LABELS[key][v], level: v }));
+
 // dedupe a name list case-insensitively, preserving first-seen order + casing
 function uniqByLower(arr) {
   const seen = new Set();
@@ -68,6 +77,7 @@ function uniqByLower(arr) {
 // step-7 edit path (both route through step 6).
 
 function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCustom, onHide, trackingMode = "both" }) {
+  const { c, radius, size, space } = useTheme();
   const q = search.trim();
   const qLower = q.toLowerCase();
 
@@ -99,7 +109,7 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
   const showCommon = trackingMode !== "mental";
   const showMental = trackingMode !== "physical";
   const commonBase = searchingCatalog
-    ? SYMPTOM_CATALOG.map((c) => c.name)
+    ? SYMPTOM_CATALOG.map((x) => x.name)
     : showCommon ? COMMON_SYMPTOMS : [];
   const commonAll = commonBase.filter((s) => !yourSet.has(s.toLowerCase()));
 
@@ -131,125 +141,116 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
   const visible = [...yourShown, ...commonShown, ...mentalShown];
   const showAdd = qLower.length >= SEARCH_MIN && visible.length === 0;
 
-  const renderChip = (s, removable) => {
-    const active = selected.includes(s);
-    return (
-      <View key={s} style={[styles.symptomChip, active && styles.symptomChipActive]}>
-        <TouchableOpacity
-          onPress={() => onToggle(s)}
-          style={styles.symptomChipMain}
-          activeOpacity={0.8}
-        >
-          <SymptomIcon symptom={s} size={16} color={active ? "#7C6BAE" : "white"} />
-          <Text style={[styles.symptomText, active && styles.symptomTextActive]}>{s}</Text>
-        </TouchableOpacity>
-        {removable && (
-          <TouchableOpacity
-            onPress={() => onHide(s)}
-            hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={`Remove ${s} from your symptoms`}
-          >
-            <Ionicons
-              name="close"
-              size={12}
-              color={active ? "#7C6BAE" : "rgba(255,255,255,0.7)"}
-            />
-          </TouchableOpacity>
-        )}
-      </View>
-    );
-  };
+  const renderChip = (s, removable) => (
+    <Chip
+      key={s}
+      variant="outline"
+      label={s}
+      selected={selected.includes(s)}
+      onPress={() => onToggle(s)}
+      onRemove={removable ? () => onHide(s) : undefined}
+      removeLabel={`Remove ${s} from your symptoms`}
+    />
+  );
+  const section = (title, chips) => (
+    <View style={{ gap: space[3] }}>
+      <Text style={[textStyle("overline"), { color: c.ink2 }]}>{title}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3] }}>{chips}</View>
+    </View>
+  );
 
   return (
-    <View style={styles.pickerWrap}>
-      <TextInput
-        style={styles.searchInput}
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Search or add a symptom…" accessibilityLabel="Search or add a symptom"
-        placeholderTextColor="rgba(255,255,255,0.6)"
-        autoCapitalize="none"
-        returnKeyType="done"
-      />
+    <View style={{ gap: space[8] }}>
+      <View style={{ gap: space[2] }}>
+        <Text style={[textStyle("caption"), { color: c.ink2 }]}>Search or add a symptom</Text>
+        <TextInput
+          style={{
+            minHeight: size.button,
+            borderRadius: radius.button,
+            backgroundColor: c.card,
+            paddingHorizontal: space[6],
+            color: c.ink,
+            fontSize: 16,
+          }}
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search or add a symptom…" accessibilityLabel="Search or add a symptom"
+          placeholderTextColor={c.ink2}
+          autoCapitalize="none"
+          returnKeyType="done"
+        />
+      </View>
       {searchingCatalog ? (
-        visible.length > 0 && (
-          <View style={styles.pickerSection}>
-            <Text style={styles.sectionLabel}>Results</Text>
-            <View style={styles.symptomsGrid}>
-              {yourShown.map((s) => renderChip(s, recentSet.has(s.toLowerCase())))}
-              {commonShown.map((s) => renderChip(s, false))}
-            </View>
-          </View>
-        )
+        visible.length > 0 && section("Results", [
+          ...yourShown.map((s) => renderChip(s, recentSet.has(s.toLowerCase()))),
+          ...commonShown.map((s) => renderChip(s, false)),
+        ])
       ) : (
         <>
-          {yourShown.length > 0 && (
-            <View style={styles.pickerSection}>
-              <Text style={styles.sectionLabel}>Your symptoms</Text>
-              <View style={styles.symptomsGrid}>
-                {yourShown.map((s) => renderChip(s, recentSet.has(s.toLowerCase())))}
-              </View>
-            </View>
-          )}
-          {commonShown.length > 0 && (
-            <View style={styles.pickerSection}>
-              <Text style={styles.sectionLabel}>Common</Text>
-              <View style={styles.symptomsGrid}>
-                {commonShown.map((s) => renderChip(s, false))}
-              </View>
-            </View>
-          )}
-          {mentalShown.length > 0 && (
-            <View style={styles.pickerSection}>
-              <Text style={styles.sectionLabel}>Mood &amp; mind</Text>
-              <View style={styles.symptomsGrid}>
-                {mentalShown.map((s) => renderChip(s, false))}
-              </View>
-            </View>
-          )}
+          {yourShown.length > 0 && section("Your symptoms", yourShown.map((s) => renderChip(s, recentSet.has(s.toLowerCase()))))}
+          {commonShown.length > 0 && section("Common", commonShown.map((s) => renderChip(s, false)))}
+          {mentalShown.length > 0 && section("Mood & mind", mentalShown.map((s) => renderChip(s, false)))}
         </>
       )}
       {truncatedFrom > 0 && (
-        <Text style={styles.searchHint}>
+        <Text style={[textStyle("caption"), { color: c.ink2 }]}>
           Showing {commonShown.length} of {truncatedFrom} — keep typing to narrow
         </Text>
       )}
-      {showAdd && (
-        <TouchableOpacity style={styles.addChip} onPress={() => onAddCustom(q)} activeOpacity={0.85}>
-          <Text style={styles.addChipText}>+ Add "{q}"</Text>
-        </TouchableOpacity>
-      )}
+      {showAdd && <Button kind="soft" label={`+ Add "${q}"`} onPress={() => onAddCustom(q)} />}
     </View>
   );
 }
 
-// ── ReviewRow ─────────────────────────────────────────────────────────────────
+// ── TopBar ────────────────────────────────────────────────────────────────────
+// Back (or a spacer), the progress segments on question steps, and Close.
 
-function ReviewRow({ label, value, labelMap, onEdit, emptyLabel = "Skipped" }) {
+function TopBar({ showBack, onBack, progress, onClose }) {
+  const { c, size, space } = useTheme();
   return (
-    <View style={styles.reviewRow}>
-      {/* Left spacer mirrors the edit icon width for true centering */}
-      <View style={styles.reviewSpacer} />
-      <View style={styles.reviewCenter}>
-        <Text style={styles.reviewLabel}>{label}</Text>
-        {/* null means not asked or skipped — never a value, never a zero. Pain
-            words it as "No pain" so the review echoes the button that set it. */}
-        <Text style={styles.reviewValue}>{value == null ? emptyLabel : labelMap[value]}</Text>
+    <View style={{ flexDirection: "row", alignItems: "center", minHeight: size.touch, gap: space[5] }}>
+      {showBack ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Previous question"
+          onPress={onBack}
+          style={({ pressed }) => ({
+            width: size.iconButton,
+            height: size.iconButton,
+            borderRadius: size.iconButton / 2,
+            backgroundColor: c.card,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.8 : 1,
+          })}
+        >
+          <Ionicons name="chevron-back" size={20} color={c.ink} />
+        </Pressable>
+      ) : (
+        <View style={{ width: size.iconButton, height: size.iconButton }} />
+      )}
+      <View style={{ flex: 1 }}>
+        {progress ? (
+          // one segment per question asked; the bar reads as one sentence
+          <View
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel={`Question ${progress.now} of ${progress.total}`}
+            accessibilityValue={{ min: 1, max: progress.total, now: progress.now }}
+            style={{ flexDirection: "row", gap: 5 }}
+          >
+            {Array.from({ length: progress.total }, (_, i) => (
+              <View
+                key={i}
+                style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < progress.now ? c.accent : c.track }}
+              />
+            ))}
+          </View>
+        ) : null}
       </View>
-      <TouchableOpacity accessibilityLabel={`Edit ${label}`}
-        style={styles.reviewSpacer}
-        onPress={onEdit}
-        activeOpacity={0.7}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <Ionicons
-          name="create-outline"
-          size={16}
-          color="rgba(255,255,255,0.5)"
-        />
-      </TouchableOpacity>
+      <TipAnchor id="checkin.cancel">
+        <Button kind="text" label="Close" onPress={onClose} />
+      </TipAnchor>
     </View>
   );
 }
@@ -258,6 +259,7 @@ function ReviewRow({ label, value, labelMap, onEdit, emptyLabel = "Skipped" }) {
 
 export default function CheckInScreen() {
   const router = useRouter();
+  const { c, m, radius, size, space } = useTheme();
 
   // Sleep is asked only on the first check-in of the day. The launcher passes
   // askSleep=false for a later same-day check-in; default true (skip is always
@@ -319,6 +321,8 @@ export default function CheckInScreen() {
   const [symptomSearch, setSymptomSearch] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // a second press can land before the busy state renders; only one save goes out
+  const submittingRef = useRef(false);
   const [toastMessage, setToastMessage] = useState("");
   // Shown only when the user themselves answered mood or anxiety at its lowest.
   // This responds to an explicit choice — the app never infers a state.
@@ -445,11 +449,13 @@ export default function CheckInScreen() {
   }
 
   // ── Answer helpers ──────────────────────────────────────────────────────────
-  // Steps are indexed in this order, so a metric's step === its index here.
-  const ORDER = ["sleep", "pain", "mood", "energy", "anxiety", "appetite"];
   const SETTERS = {
     sleep: setSleepLevel, pain: setPainLevel, mood: setMoodLevel,
     energy: setEnergyLevel, anxiety: setAnxietyLevel, appetite: setAppetiteLevel,
+  };
+  const VALUES = {
+    sleep: sleepLevel, pain: painLevel, mood: moodLevel,
+    energy: energyLevel, anxiety: anxietyLevel, appetite: appetiteLevel,
   };
 
   // Picking a value sets that one answer, shows its toast and moves on — to the
@@ -461,6 +467,17 @@ export default function CheckInScreen() {
     // without changing the toast's copy or its timing
     const offerSupport = level === 1 && (key === "mood" || key === "anxiety");
     showToast(getIndividualToast(getTier(level), key), offerSupport);
+    if (returnToReview) {
+      setReturnToReview(false);
+      setStep(7);
+      return;
+    }
+    setStep(nextStep(ORDER.indexOf(key) + 1));
+  }
+
+  // Continue on a step that already holds an answer (came back to it, or from
+  // the review): the value stays, no toast, and on to where an answer would go.
+  function continueMetric(key) {
     if (returnToReview) {
       setReturnToReview(false);
       setStep(7);
@@ -506,6 +523,20 @@ export default function CheckInScreen() {
     setStep(nextStep(ORDER.indexOf(key) + 1));
   }
 
+  const SKIPS = {
+    sleep: skipSleepStep,
+    pain: skipPainStep,
+    energy: () => skipMetricStep("energy"),
+    anxiety: () => skipMetricStep("anxiety"),
+    appetite: () => skipMetricStep("appetite"),
+  };
+
+  // "Skip the rest and review": once mood is answered, straight to the review.
+  // Unanswered metrics stay null, symptoms stay as they are, and no toast.
+  function skipToReview() {
+    setStep(7);
+  }
+
   // Review-row edit: open that one question, keep every other answer, and come
   // back to the review once it's answered or skipped.
   function onEditMetric(key) {
@@ -543,7 +574,29 @@ export default function CheckInScreen() {
     }
   }
 
+  // Leaving the symptoms step: back to the review from an edit, otherwise on to
+  // it with the combined toast when the answers earn one.
+  function finishSymptoms() {
+    if (returnToReview) {
+      setReturnToReview(false);
+      setStep(7);
+      return;
+    }
+    const combo = getComboToast(
+      painLevel,
+      moodLevel,
+      energyLevel,
+      anxietyLevel,
+      appetiteLevel,
+      sleepLevel,
+    );
+    if (combo) showToast(combo);
+    setStep(7);
+  }
+
   async function handleSubmit() {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setError("");
     setSubmitting(true);
     try {
@@ -576,6 +629,7 @@ export default function CheckInScreen() {
         err.response?.data?.error || "Something went wrong. Please try again.",
       );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -610,14 +664,315 @@ export default function CheckInScreen() {
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
+  // the back control shows exactly where the old "back" link did
+  const showBack = step !== 8 && (returnToReview || (!prefilled && step > firstStep));
+  function goBack() {
+    if (returnToReview) {
+      setReturnToReview(false);
+      setStep(7);
+    } else setStep(prevStep(step));
+  }
+
+  // the question steps this check-in asks, in order: sleep and pain only when
+  // asked (or, from a review edit, when the one being changed is among them)
+  const askedSteps = [...(askSleep ? [0] : []), ...(askPain ? [1] : []), 2, 3, 4, 5, 6];
+  if (step <= 6 && !askedSteps.includes(step)) askedSteps.push(step);
+  askedSteps.sort((a, b) => a - b);
+  const progress = step <= 6 ? { now: askedSteps.indexOf(step) + 1, total: askedSteps.length } : null;
+
+  const topBar = <TopBar showBack={showBack} onBack={goBack} progress={progress} onClose={dismiss} />;
+
+  const questionBlock = (overline, overlineColor, question) => (
+    <View style={{ marginTop: 36 - space.gap, gap: space[2] }}>
+      <Text style={[textStyle("overline"), { color: overlineColor }]}>{overline}</Text>
+      <Text accessibilityRole="header" style={[textStyle("title"), { color: c.ink }]}>{question}</Text>
+    </View>
+  );
+
+  let content;
+  let footer = null;
+
+  if (step <= 5) {
+    const key = ORDER[step];
+    const value = VALUES[key];
+    content = (
+      <>
+        {topBar}
+        {questionBlock(NAMES[key], m[key], QUESTIONS[key])}
+        <TipAnchor id="checkin.levels">
+          <OptionList
+            label={QUESTIONS[key]}
+            options={optionsFor(key)}
+            value={value}
+            onChange={(level) => chooseMetric(key, level)}
+          />
+        </TipAnchor>
+        {key === "mood" ? (
+          <Text style={[textStyle("caption"), { color: c.ink2 }]}>{MOOD_NOTE}</Text>
+        ) : null}
+      </>
+    );
+    const skip = key !== "mood" ? (
+      <Button kind="text" fill label="Skip" accessibilityLabel={`Skip ${key}`} onPress={SKIPS[key]} />
+    ) : null;
+    const showSkipRest = moodLevel != null && step > 2 && !prefilled && !returnToReview;
+    footer = (
+      <>
+        {value != null ? (
+          <Button kind="primary" footer label="Continue" onPress={() => continueMetric(key)} />
+        ) : null}
+        {skip && key === "sleep" ? <TipAnchor id="checkin.skip">{skip}</TipAnchor> : skip}
+        {showSkipRest ? (
+          <Button kind="text" fill label="Skip the rest and review" onPress={skipToReview} />
+        ) : null}
+      </>
+    );
+  } else if (step === 6) {
+    content = (
+      <>
+        {topBar}
+        {questionBlock("Symptoms", c.accent, "Any symptoms right now?")}
+        <SymptomPicker
+          selected={symptoms}
+          onToggle={toggleSymptom}
+          search={symptomSearch}
+          setSearch={setSymptomSearch}
+          recents={recentSymptoms}
+          onAddCustom={addCustomSymptom}
+          onHide={handleHideSymptom}
+          trackingMode={trackingMode}
+        />
+      </>
+    );
+    footer = (
+      <Button kind="primary" footer label={symptoms.length > 0 ? "Continue" : "Skip"} onPress={finishSymptoms} />
+    );
+  } else if (step === 7) {
+    // one row per metric asked; null is "Skipped", never a value, never a zero
+    const reviewKeys = [
+      // sleep when answered, or asked and skipped (a prefilled review asks it inline first)
+      ...(sleepLevel !== null || (askSleep && (!prefilled || sleepSkipped)) ? ["sleep"] : []),
+      ...(askPain || painLevel !== null ? ["pain"] : []),
+      "mood", "energy", "anxiety", "appetite",
+    ];
+    content = (
+      <>
+        {topBar}
+        <View style={{ marginTop: 36 - space.gap, gap: space[2] }}>
+          <Text accessibilityRole="header" style={[textStyle("title"), { color: c.ink }]}>Does this look right?</Text>
+          <Text style={[textStyle("secondary"), { color: c.ink2 }]}>
+            {prefilled
+              ? "Copied from your last check-in — change anything that's different."
+              : "Tap any line to change it."}
+          </Text>
+        </View>
+
+        {/* Sleep isn't copied. On the day's first check-in, ask it right here
+            as one optional question instead of reopening the flow. */}
+        {prefilled && askSleep && sleepLevel === null && !sleepSkipped && (
+          <Card style={{ gap: space[5] }}>
+            <Text style={[textStyle("cardTitle"), { color: c.ink }]}>How did you sleep?</Text>
+            <TipAnchor id="checkin.levels">
+              <OptionList
+                label="How did you sleep?"
+                options={optionsFor("sleep")}
+                value={sleepLevel}
+                onChange={(level) => setSleepLevel(level)}
+              />
+            </TipAnchor>
+            <Button kind="text" fill label="Skip" accessibilityLabel="Skip sleep" onPress={() => setSleepSkipped(true)} />
+          </Card>
+        )}
+
+        <ListGroup>
+          {reviewKeys.map((key, i) => {
+            const v = VALUES[key];
+            const word = v == null ? null : METRIC_LABELS[key][v];
+            return (
+              <ListRow
+                key={key}
+                first={i === 0}
+                label={NAMES[key]}
+                leading={<View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: m[key] }} />}
+                trailing={
+                  <Text
+                    style={[
+                      textStyle("secondary"),
+                      word ? { color: c.ink, fontWeight: "600" } : { color: c.ink2, fontWeight: "400" },
+                    ]}
+                  >
+                    {word ?? "Skipped"}
+                  </Text>
+                }
+                chevron
+                accessibilityLabel={`${NAMES[key]}, ${word ? word.toLowerCase() : "skipped"}. Change`}
+                onPress={onEditMetric(key)}
+              />
+            );
+          })}
+        </ListGroup>
+
+        <Card style={{ gap: space[5] }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text accessibilityRole="header" style={[textStyle("cardTitle"), { color: c.ink }]}>Symptoms</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Edit symptoms"
+              onPress={() => {
+                // the chosen symptoms stay; the picker opens on them and
+                // returns to the review
+                setReturnToReview(true);
+                setStep(6);
+              }}
+              style={{ minHeight: size.touch, minWidth: size.touch, justifyContent: "center", alignItems: "flex-end" }}
+            >
+              <Text style={[textStyle("secondary"), { color: c.accent, fontWeight: "600" }]}>Edit</Text>
+            </Pressable>
+          </View>
+          {symptoms.length > 0 ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3] }}>
+              {symptoms.map((s) => <Chip key={s} label={s} />)}
+            </View>
+          ) : (
+            <Text style={[textStyle("secondary"), { color: c.ink2 }]}>None</Text>
+          )}
+        </Card>
+
+        {/* Optional note. Collapsed until asked for — nothing here should read
+            as a prompt to explain yourself. */}
+        <ListGroup>
+          {noteExpanded ? (
+            <View style={{ padding: space[7], gap: space[3] }}>
+              <Text style={[textStyle("caption"), { color: c.ink2 }]}>Anything else about today?</Text>
+              <TextInput
+                style={{
+                  minHeight: 88,
+                  borderRadius: radius.button,
+                  backgroundColor: c.bg,
+                  paddingHorizontal: space[6],
+                  paddingVertical: space[5],
+                  color: c.ink,
+                  fontSize: 16,
+                  textAlignVertical: "top",
+                }}
+                value={note}
+                onChangeText={setNote}
+                multiline
+                maxLength={NOTE_MAX}
+                blurOnSubmit
+                returnKeyType="done"
+                autoFocus
+                placeholder="A few words, if you like"
+                placeholderTextColor={c.ink2}
+                accessibilityLabel="Anything else about today?"
+              />
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <Pressable
+                  onPress={() => { setNote(""); setNoteOpen(false); }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove note"
+                  style={{ minHeight: size.touch, justifyContent: "center" }}
+                >
+                  <Text style={[textStyle("secondary"), { color: c.accent, fontWeight: "600" }]}>Remove</Text>
+                </Pressable>
+                {/* only once the limit is near — a counter from the first
+                    keystroke would turn a note into a budget */}
+                {note.length >= NOTE_COUNTER_FROM ? (
+                  <Text style={[textStyle("caption"), { color: c.ink2 }]} accessibilityLiveRegion="polite">
+                    {note.length}/{NOTE_MAX}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          ) : (
+            <Pressable
+              onPress={() => setNoteOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Add a note to this check-in"
+              style={({ pressed }) => ({
+                minHeight: size.row,
+                justifyContent: "center",
+                paddingHorizontal: space[7],
+                backgroundColor: pressed ? c.bg : "transparent",
+              })}
+            >
+              <Text style={[textStyle("body"), { color: c.accent }]}>Add a note</Text>
+            </Pressable>
+          )}
+
+          {canStartFlare ? (
+            <Pressable
+              onPress={() => setStartsFlare((v) => !v)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: startsFlare }}
+              accessibilityLabel="This is the start of a flare"
+              accessibilityHint={FLARE_HELP}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: space[5],
+                minHeight: size.rowTwoLine,
+                paddingVertical: space[3],
+                paddingHorizontal: space[7],
+                borderTopWidth: 1,
+                borderTopColor: c.line,
+                backgroundColor: pressed ? c.bg : "transparent",
+              })}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[textStyle("body"), { color: c.ink }]}>This is the start of a flare</Text>
+                <Text style={[textStyle("caption"), { color: c.ink2 }]}>{FLARE_HELP}</Text>
+              </View>
+              <View
+                style={{
+                  width: size.radio,
+                  height: size.radio,
+                  borderRadius: 6,
+                  borderWidth: startsFlare ? 0 : 2,
+                  borderColor: c.control,
+                  backgroundColor: startsFlare ? c.accent : "transparent",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {startsFlare ? <Ionicons name="checkmark" size={16} color={c.onAccent} /> : null}
+              </View>
+            </Pressable>
+          ) : null}
+        </ListGroup>
+      </>
+    );
+    footer = (
+      <>
+        {error ? (
+          <Text accessibilityRole="alert" style={[textStyle("secondary"), { color: c.caution, fontWeight: "600" }]}>
+            {error}
+          </Text>
+        ) : null}
+        <Button kind="primary" footer label="Save check-in" busy={submitting} busyLabel="Saving…" onPress={handleSubmit} />
+      </>
+    );
+  } else {
+    // step 8: the celebration
+    content = (
+      <View style={{ flex: 1, justifyContent: "center", gap: space[5] }}>
+        <Text accessibilityRole="header" style={[textStyle("title"), { color: c.ink, textAlign: "center" }]}>
+          {affirmation.title}
+        </Text>
+        <Text style={[textStyle("secondary"), { color: c.ink3, textAlign: "center" }]}>{affirmation.message}</Text>
+      </View>
+    );
+    footer = <Button kind="primary" footer label="Done" onPress={dismiss} />;
+  }
+
   return (
-    <>
-      <ScreenBackground>
-        {/* Toast overlay — hides step content while showing */}
-        {toastMessage ? (
-          // A tap anywhere dismisses an ordinary toast at once; the automatic
-          // timing is untouched for anyone who does nothing. A toast carrying
-          // the support link ignores taps on the background and waits for Continue.
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {toastMessage ? (
+        // The toast replaces the step content. A tap anywhere dismisses an
+        // ordinary toast at once; the automatic timing is untouched for anyone
+        // who does nothing. A toast carrying the support link ignores taps on
+        // the background and waits for Continue.
+        <Screen scroll={false}>
           <Pressable
             style={{ flex: 1 }}
             onPress={toastSupport ? undefined : dismissToast}
@@ -626,880 +981,42 @@ export default function CheckInScreen() {
             accessibilityLiveRegion="polite"
             accessibilityHint={toastSupport ? undefined : "Tap to continue"}
           >
-          <Animated.View style={[styles.toastView, { opacity: toastOpacity }]}>
-            <View style={styles.toastPanel}>
-            <Text style={styles.toastText}>{toastMessage}</Text>
-            {toastSupport ? (
-              <TouchableOpacity
-                onPress={() => router.push("/support")}
-                hitSlop={{ top: 16, bottom: 16, left: 24, right: 24 }}
-                activeOpacity={0.7}
-                accessibilityRole="link"
-                accessibilityLabel={SUPPORT_TOAST_LINK}
-                style={styles.toastSupportBtn}
-              >
-                <Text style={styles.toastSupportText}>{SUPPORT_TOAST_LINK}</Text>
-              </TouchableOpacity>
-            ) : null}
-            {toastSupport ? (
-              <TouchableOpacity
-                onPress={dismissToast}
-                hitSlop={{ top: 12, bottom: 12, left: 24, right: 24 }}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="Continue the check-in"
-                style={styles.toastContinueBtn}
-              >
-                <Text style={styles.toastContinueText}>Continue</Text>
-              </TouchableOpacity>
-            ) : null}
-            </View>
-          </Animated.View>
-          </Pressable>
-        ) : (
-          // The note field sits low on the review step and this screen had no
-          // keyboard avoidance at all. Same behaviour choice BottomSheet makes:
-          // iOS needs padding, Android resizes the window itself.
-          <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-          >
-          <ScrollView
-            ref={tipScroll.scrollRef}
-            onScroll={tipScroll.onScroll}
-            scrollEventThrottle={16}
-            style={{ flex: 1 }}
-            contentContainerStyle={{ flexGrow: 1 }}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="interactive"
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.outerWrap}>
-              {/* ── Step content ───────────────────────────────────────── */}
-              <View style={styles.stepWrap}>
-                {/* one panel per step; the review step is already made of panels */}
-                <View style={[styles.stepInner, step !== 7 && styles.stepPanel]}>
-                {/* Step 0 — Sleep (first check-in of the day only) */}
-                {step === 0 && (
-                  <>
-                    <Text style={styles.heading}>How did you sleep?</Text>
-                    <LevelButtons
-                      tipAnchor="checkin.levels"
-                      labels={METRIC_LABELS.sleep}
-                      selected={sleepLevel}
-                      onSelect={(level) => chooseMetric("sleep", level)}
+            <Animated.View style={{ flex: 1, justifyContent: "center", opacity: toastOpacity }}>
+              <Card style={{ gap: space[7] }}>
+                <Text style={[textStyle("heading"), { color: c.ink, fontWeight: "600", textAlign: "center" }]}>
+                  {toastMessage}
+                </Text>
+                {toastSupport ? (
+                  <View style={{ gap: space[3] }}>
+                    <Button
+                      kind="soft"
+                      fill
+                      label={SUPPORT_TOAST_LINK}
+                      accessibilityRole="link"
+                      onPress={() => router.push("/support")}
                     />
-                    <TipAnchor id="checkin.skip" style={styles.skipAnchor}>
-                      <TouchableOpacity onPress={skipSleepStep}>
-                        <Text style={styles.skipLink}>Skip</Text>
-                      </TouchableOpacity>
-                    </TipAnchor>
-                  </>
-                )}
-
-                {/* Step 1 — Pain */}
-                {step === 1 && (
-                  <>
-                    <Text style={styles.heading}>How is your pain right now?</Text>
-                    <LevelButtons
-                      tipAnchor="checkin.levels"
-                      labels={METRIC_LABELS.pain}
-                      selected={painLevel}
-                      onSelect={(level) => chooseMetric("pain", level)}
+                    <Button
+                      kind="primary"
+                      fill
+                      label="Continue"
+                      accessibilityLabel="Continue the check-in"
+                      onPress={dismissToast}
                     />
-                    <TouchableOpacity onPress={skipPainStep}>
-                      <Text style={styles.skipLink}>No pain</Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-
-                {/* Step 2 — Mood */}
-                {step === 2 && (
-                  <>
-                    <Text style={styles.heading}>How is your mood right now?</Text>
-                    <LevelButtons
-                      tipAnchor="checkin.levels"
-                      labels={METRIC_LABELS.mood}
-                      selected={moodLevel}
-                      onSelect={(level) => chooseMetric("mood", level)}
-                    />
-                  </>
-                )}
-
-                {/* Step 3 — Energy */}
-                {step === 3 && (
-                  <>
-                    <Text style={styles.heading}>
-                      How is your energy right now?
-                    </Text>
-                    <LevelButtons
-                      tipAnchor="checkin.levels"
-                      labels={METRIC_LABELS.energy}
-                      selected={energyLevel}
-                      onSelect={(level) => chooseMetric("energy", level)}
-                    />
-                    <TouchableOpacity
-                      onPress={() => skipMetricStep("energy")}
-                      style={styles.skipBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel="Skip energy"
-                    >
-                      <Text style={styles.skipLink}>Skip</Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-
-                {/* Step 4 — Anxiety */}
-                {step === 4 && (
-                  <>
-                    <Text style={styles.heading}>
-                      How is your anxiety right now?
-                    </Text>
-                    <LevelButtons
-                      tipAnchor="checkin.levels"
-                      labels={METRIC_LABELS.anxiety}
-                      selected={anxietyLevel}
-                      onSelect={(level) => chooseMetric("anxiety", level)}
-                    />
-                    <TouchableOpacity
-                      onPress={() => skipMetricStep("anxiety")}
-                      style={styles.skipBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel="Skip anxiety"
-                    >
-                      <Text style={styles.skipLink}>Skip</Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-
-                {/* Step 5 — Appetite */}
-                {step === 5 && (
-                  <>
-                    <Text style={styles.heading}>
-                      How is your appetite right now?
-                    </Text>
-                    <LevelButtons
-                      tipAnchor="checkin.levels"
-                      labels={METRIC_LABELS.appetite}
-                      selected={appetiteLevel}
-                      onSelect={(level) => chooseMetric("appetite", level)}
-                    />
-                    <TouchableOpacity
-                      onPress={() => skipMetricStep("appetite")}
-                      style={styles.skipBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel="Skip appetite"
-                    >
-                      <Text style={styles.skipLink}>Skip</Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-
-                {/* Step 6 — Symptoms */}
-                {step === 6 && (
-                  <>
-                    <Text style={styles.heading}>Any symptoms right now?</Text>
-                    <SymptomPicker
-                      selected={symptoms}
-                      onToggle={toggleSymptom}
-                      search={symptomSearch}
-                      setSearch={setSymptomSearch}
-                      recents={recentSymptoms}
-                      onAddCustom={addCustomSymptom}
-                      onHide={handleHideSymptom}
-                      trackingMode={trackingMode}
-                    />
-                    <TouchableOpacity
-                      style={styles.primaryBtn}
-                      onPress={() => {
-                        if (returnToReview) {
-                          setReturnToReview(false);
-                          setStep(7);
-                          return;
-                        }
-                        const combo = getComboToast(
-                          painLevel,
-                          moodLevel,
-                          energyLevel,
-                          anxietyLevel,
-                          appetiteLevel,
-                          sleepLevel,
-                        );
-                        if (combo) showToast(combo);
-                        setStep(7);
-                      }}
-                      activeOpacity={0.85}
-                    >
-                      <Text style={styles.primaryBtnText}>
-                        {symptoms.length > 0 ? "Continue" : "Skip"}
-                      </Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-
-                {/* Step 7 — Review & Submit */}
-                {step === 7 && (
-                  <>
-                    {prefilled && (
-                      <Text style={styles.copiedNote}>
-                        Copied from your last check-in — change anything that's different.
-                      </Text>
-                    )}
-                    {/* Sleep isn't copied. On the day's first check-in, ask it
-                        right here as one optional row instead of reopening the flow. */}
-                    {prefilled && askSleep && sleepLevel === null && !sleepSkipped && (
-                      <View style={styles.sleepRowBox}>
-                        <Text style={styles.reviewLabel}>How did you sleep?</Text>
-                        <LevelButtons
-                      tipAnchor="checkin.levels"
-                          labels={METRIC_LABELS.sleep}
-                          selected={sleepLevel}
-                          onSelect={(level) => setSleepLevel(level)}
-                        />
-                        <TouchableOpacity onPress={() => setSleepSkipped(true)}>
-                          <Text style={styles.skipLink}>Skip</Text>
-                        </TouchableOpacity>
-                      </View>
-                    )}
-                    {sleepLevel !== null && (
-                      <ReviewRow
-                        label="Sleep"
-                        value={sleepLevel}
-                        labelMap={METRIC_LABELS.sleep}
-                        onEdit={onEditMetric("sleep")}
-                      />
-                    )}
-                    {(askPain || painLevel !== null) && (
-                      <ReviewRow
-                        label="Pain level"
-                        value={painLevel}
-                        labelMap={METRIC_LABELS.pain}
-                        onEdit={onEditMetric("pain")}
-                        emptyLabel="No pain"
-                      />
-                    )}
-                    <ReviewRow
-                      label="Mood level"
-                      value={moodLevel}
-                      labelMap={METRIC_LABELS.mood}
-                      onEdit={onEditMetric("mood")}
-                    />
-                    <ReviewRow
-                      label="Energy level"
-                      value={energyLevel}
-                      labelMap={METRIC_LABELS.energy}
-                      onEdit={onEditMetric("energy")}
-                    />
-                    <ReviewRow
-                      label="Anxiety level"
-                      value={anxietyLevel}
-                      labelMap={METRIC_LABELS.anxiety}
-                      onEdit={onEditMetric("anxiety")}
-                    />
-                    <ReviewRow
-                      label="Appetite level"
-                      value={appetiteLevel}
-                      labelMap={METRIC_LABELS.appetite}
-                      onEdit={onEditMetric("appetite")}
-                    />
-
-                    {/* Symptoms review */}
-                    {symptoms.length > 0 ? (
-                      <View style={styles.reviewSymptomsBox}>
-                        <View style={styles.reviewSymptomsHeader}>
-                          <Text style={styles.reviewLabel}>Symptoms</Text>
-                          <TouchableOpacity accessibilityLabel="Edit symptoms"
-                            onPress={() => {
-                              // the chosen symptoms stay; the picker opens
-                              // on them and returns to the review
-                              setReturnToReview(true);
-                              setStep(6);
-                            }}
-                            activeOpacity={0.7}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          >
-                            <Ionicons
-                              name="create-outline"
-                              size={16}
-                              color="rgba(255,255,255,0.5)"
-                            />
-                          </TouchableOpacity>
-                        </View>
-                        <View style={styles.reviewSymptomChips}>
-                          {symptoms.map((s) => (
-                            <View key={s} style={styles.reviewSymptomChip}>
-                              <SymptomIcon symptom={s} size={13} color="white" />
-                              <Text style={styles.reviewSymptomText}>{s}</Text>
-                            </View>
-                          ))}
-                        </View>
-                      </View>
-                    ) : (
-                      <TouchableOpacity
-                        onPress={() => {
-                          if (prefilled) setReturnToReview(true);
-                          setStep(6);
-                        }}
-                      >
-                        <Text style={styles.addSymptomsLink}>
-                          + add symptoms
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-
-                    {/* Optional note. Collapsed until asked for — nothing here
-                        should read as a prompt to explain yourself. */}
-                    {noteExpanded ? (
-                      <View style={styles.noteBox}>
-                        <Text style={styles.reviewLabel}>Anything else about today?</Text>
-                        <TextInput
-                          style={styles.noteInput}
-                          value={note}
-                          onChangeText={setNote}
-                          multiline
-                          maxLength={NOTE_MAX}
-                          blurOnSubmit
-                          returnKeyType="done"
-                          autoFocus
-                          placeholder="A few words, if you like"
-                          placeholderTextColor="rgba(255,255,255,0.6)"
-                          accessibilityLabel="Anything else about today?"
-                        />
-                        <View style={styles.noteFooter}>
-                          <TouchableOpacity
-                            onPress={() => { setNote(""); setNoteOpen(false); }}
-                            style={styles.noteRemoveBtn}
-                            activeOpacity={0.7}
-                            accessibilityRole="button"
-                            accessibilityLabel="Remove note"
-                          >
-                            <Text style={styles.noteRemoveText}>Remove</Text>
-                          </TouchableOpacity>
-                          {/* only once the limit is near — a counter from the
-                              first keystroke would turn a note into a budget */}
-                          {note.length >= NOTE_COUNTER_FROM ? (
-                            <Text style={styles.noteCounter} accessibilityLiveRegion="polite">
-                              {note.length}/{NOTE_MAX}
-                            </Text>
-                          ) : null}
-                        </View>
-                      </View>
-                    ) : (
-                      <TouchableOpacity
-                        onPress={() => setNoteOpen(true)}
-                        style={styles.addNoteBtn}
-                        activeOpacity={0.7}
-                        accessibilityRole="button"
-                        accessibilityLabel="Add a note to this check-in"
-                      >
-                        <Text style={styles.addSymptomsLink}>+ add a note</Text>
-                      </TouchableOpacity>
-                    )}
-
-                    {canStartFlare ? (
-                      <TouchableOpacity
-                        style={styles.flareCheckRow}
-                        onPress={() => setStartsFlare((v) => !v)}
-                        activeOpacity={0.75}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: startsFlare }}
-                        accessibilityLabel="This is the start of a flare"
-                        accessibilityHint="I'll mark it from today. You can end it whenever it eases."
-                      >
-                        <View style={[styles.flareBox, startsFlare && styles.flareBoxChecked]}>
-                          {startsFlare ? <Text style={styles.flareTick}>✓</Text> : null}
-                        </View>
-                        <View style={{ flexShrink: 1 }}>
-                          <Text style={styles.flareCheckLabel}>This is the start of a flare</Text>
-                          <Text style={styles.flareCheckHelp}>
-                            I'll mark it from today. You can end it whenever it eases.
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    ) : null}
-
-                    <TouchableOpacity
-                      style={[
-                        styles.primaryBtn,
-                        submitting && styles.primaryBtnDisabled,
-                      ]}
-                      onPress={handleSubmit}
-                      disabled={submitting}
-                      activeOpacity={0.85}
-                    >
-                      {submitting ? (
-                        <ActivityIndicator color="#7C6BAE" />
-                      ) : (
-                        <Text style={styles.primaryBtnText}>
-                          Submit Check-in
-                        </Text>
-                      )}
-                    </TouchableOpacity>
-
-                    {!!error && <Text style={styles.errorText}>{error}</Text>}
-                  </>
-                )}
-
-                {/* Step 8 — Celebration */}
-                {step === 8 && (
-                  <View style={styles.celebrationWrap}>
-                    <Text style={styles.celebrationTitle}>
-                      {affirmation.title}
-                    </Text>
-                    <Text style={styles.celebrationMessage}>
-                      {affirmation.message}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.primaryBtn}
-                      onPress={dismiss}
-                      activeOpacity={0.85}
-                    >
-                      <Text style={styles.primaryBtnText}>
-                        Back to Dashboard
-                      </Text>
-                    </TouchableOpacity>
                   </View>
-                )}
-                </View>
-              </View>
-
-              {/* ── Back / Cancel (all steps except 8) ──────────────────── */}
-              {step !== 8 && (
-                <View style={styles.navLinks}>
-                  {(returnToReview || (!prefilled && step > firstStep)) && (
-                    <TouchableOpacity
-                      onPress={() => {
-                        if (returnToReview) {
-                          setReturnToReview(false);
-                          setStep(7);
-                        } else setStep(prevStep(step));
-                      }}
-                    >
-                      <Text style={styles.navLink}>back</Text>
-                    </TouchableOpacity>
-                  )}
-                  <TipAnchor id="checkin.cancel">
-                    <TouchableOpacity onPress={dismiss}>
-                      <Text style={styles.navLink}>cancel</Text>
-                    </TouchableOpacity>
-                  </TipAnchor>
-                </View>
-              )}
-            </View>
-          </ScrollView>
-          </KeyboardAvoidingView>
-        )}
-        {step === 8 && <LavenderConfetti />}
-        {tips.show && (
+                ) : null}
+              </Card>
+            </Animated.View>
+          </Pressable>
+        </Screen>
+      ) : (
+        <Screen scrollRef={tipScroll.scrollRef} onScroll={tipScroll.onScroll} footer={footer}>
+          {content}
+        </Screen>
+      )}
+      {step === 8 && <LavenderConfetti />}
+      {tips.show && (
         <TipsOverlay screen="checkin" tipsSeen={tips.tipsSeen} onDone={tips.done} scroll={tipScroll} bottomInset={0} />
       )}
-    </ScreenBackground>
-    </>
+    </View>
   );
 }
-
-// ── Styles ─────────────────────────────────────────────────────────────────────
-
-const styles = StyleSheet.create({
-  // Toast
-  toastView: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 32,
-  },
-  toastPanel: {
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 24,
-    padding: 20,
-    alignItems: "center",
-    alignSelf: "stretch",
-  },
-  toastText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 17,
-    color: "white",
-    textAlign: "center",
-    lineHeight: 26,
-  },
-  // quiet, underlined, well clear of the copy above it — an offer, not a nudge
-  toastSupportBtn: { marginTop: 18, paddingVertical: 8, paddingHorizontal: 12 },
-  toastContinueBtn: { marginTop: 14, paddingVertical: 10, paddingHorizontal: 24 },
-  toastContinueText: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 15,
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-  },
-  toastSupportText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 15,
-    color: TEXT_SECONDARY,
-    textDecorationLine: "underline",
-    textAlign: "center",
-  },
-
-  // Outer layout
-  outerWrap: {
-    flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 28,
-    paddingBottom: 32,
-    justifyContent: "space-between",
-  },
-  stepWrap: {
-    flex: 1,
-    justifyContent: "center",
-  },
-  stepInner: { gap: 24 },
-  stepPanel: {
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 24,
-    padding: 20,
-  },
-
-  // Heading
-  heading: {
-    fontFamily: "PlayfairDisplay_500Medium",
-    fontSize: 28,
-    color: "white",
-    textAlign: "center",
-    lineHeight: 36,
-  },
-
-  // Primary button (white, #7C6BAE text)
-  primaryBtn: {
-    backgroundColor: "rgba(255,255,255,0.9)",
-    borderRadius: 14,
-    paddingVertical: 16,
-    paddingHorizontal: 32,
-    alignItems: "center",
-  },
-  primaryBtnDisabled: {
-    opacity: 0.6,
-  },
-  primaryBtnText: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 16,
-    color: "#7C6BAE",
-    letterSpacing: 0.4,
-  },
-
-  // Symptoms step
-  pickerWrap: {
-    width: "100%",
-    gap: 14,
-  },
-  pickerSection: {
-    gap: 8,
-  },
-  searchInput: {
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontFamily: "Lato_400Regular",
-    fontSize: 15,
-    color: "white",
-  },
-  sectionLabel: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    textAlign: "center",
-  },
-  searchHint: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-  },
-  addChip: {
-    alignSelf: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.18)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.4)",
-    borderStyle: "dashed",
-  },
-  addChipText: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 13,
-    color: "white",
-  },
-  symptomsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    justifyContent: "center",
-  },
-  symptomChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.18)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.35)",
-  },
-  symptomChipMain: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  symptomChipActive: {
-    backgroundColor: "white",
-  },
-  symptomText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: "white",
-  },
-  symptomTextActive: {
-    color: "#7C6BAE",
-    fontFamily: "Lato_700Bold",
-  },
-
-  // Review step
-  reviewRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-  },
-  reviewSpacer: {
-    width: 28,
-    alignItems: "center",
-  },
-  reviewCenter: {
-    flex: 1,
-    alignItems: "center",
-  },
-  reviewLabel: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    marginBottom: 3,
-    textAlign: "center",
-  },
-  reviewValue: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 15,
-    color: "white",
-    textAlign: "center",
-  },
-
-  // Symptoms review box
-  reviewSymptomsBox: {
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-  },
-  reviewSymptomsHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  reviewSymptomChips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 4,
-  },
-  reviewSymptomChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.25)",
-  },
-  reviewSymptomText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: "white",
-  },
-
-  addSymptomsLink: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-  },
-  // the collapsed link needs a real target, not just its text box
-  addNoteBtn: {
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  // matches reviewSymptomsBox so the note reads as one of the review rows
-  noteBox: {
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    gap: 8,
-  },
-  noteInput: {
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 10,
-    minHeight: 58,
-    fontFamily: "Lato_400Regular",
-    fontSize: 15,
-    color: "white",
-    textAlignVertical: "top",
-  },
-  noteFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  noteRemoveBtn: {
-    minHeight: 44,
-    justifyContent: "center",
-    paddingRight: 8,
-  },
-  noteRemoveText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: TEXT_SECONDARY,
-  },
-  noteCounter: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-  },
-  skipAnchor: { alignSelf: "center" },
-  // the quiet Skip link needs a real target, not just its text box
-  skipBtn: { minHeight: 44, justifyContent: "center", alignSelf: "center", paddingHorizontal: 16 },
-  // "This is the start of a flare": the same quiet weight as "+ add a note"
-  flareCheckRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    minHeight: 44,
-    paddingVertical: 6,
-    alignSelf: "stretch",
-  },
-  flareBox: {
-    width: 20,
-    height: 20,
-    marginTop: 1,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: "rgba(255,255,255,0.5)",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  flareBoxChecked: { backgroundColor: "white", borderColor: "white" },
-  flareTick: { color: "#7C6BAE", fontSize: 13, fontWeight: "700", lineHeight: 16 },
-  flareCheckLabel: { fontFamily: "Lato_400Regular", fontSize: 14, color: "rgba(255,255,255,0.85)" },
-  flareCheckHelp: { fontFamily: "Lato_400Regular", fontSize: 12, color: TEXT_SECONDARY, marginTop: 2 },
-  skipLink: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-  },
-  copiedNote: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    overflow: "hidden",
-  },
-  sleepRowBox: {
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    gap: 12,
-  },
-  errorText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: SOFT_ERROR,
-    textAlign: "center",
-    marginTop: 4,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    overflow: "hidden",
-  },
-
-  // Celebration
-  celebrationWrap: {
-    alignItems: "center",
-    gap: 20,
-  },
-  celebrationTitle: {
-    fontFamily: "PlayfairDisplay_500Medium",
-    fontSize: 34,
-    color: "white",
-    textAlign: "center",
-    lineHeight: 42,
-  },
-  celebrationMessage: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 16,
-    color: "rgba(255,255,255,0.8)",
-    textAlign: "center",
-    lineHeight: 24,
-  },
-
-  // Nav links
-  navLinks: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    alignSelf: "center",
-    gap: 32,
-    marginTop: 16,
-    paddingHorizontal: 28,
-    minHeight: 44,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 999,
-  },
-  navLink: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: TEXT_SECONDARY,
-  },
-});

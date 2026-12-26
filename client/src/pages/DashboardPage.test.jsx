@@ -118,7 +118,7 @@ describe("flares on the dashboard", () => {
     api.checkIns = [checkInAgo(30 * HOUR)];
     await open();
     await userEvent.click(await screen.findByRole("button", { name: "Same as last time" }));
-    expect(await screen.findByRole("button", { name: "Submit Check-in" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Save check-in" })).toBeTruthy();
   });
 
   it("after today's check-in: no prompt and still no flare link", async () => {

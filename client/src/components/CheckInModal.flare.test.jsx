@@ -37,13 +37,13 @@ const LABEL = "This is the start of a flare";
 
 async function openReview() {
   render(<CheckInModal prefill={PREFILL} askSleep={false} onClose={vi.fn()} onComplete={vi.fn()} />);
-  await screen.findByRole("button", { name: "Submit Check-in" });
+  await screen.findByRole("button", { name: "Save check-in" });
   // let the flares read land before asking whether the box is there
   await waitFor(() => expect(axios.get.mock.calls.some(([u]) => u.endsWith("/api/flares"))).toBe(true));
   await act(async () => {});
 }
 const flareBox = () => screen.queryByRole("checkbox", { name: LABEL });
-const submit = () => userEvent.click(screen.getByRole("button", { name: "Submit Check-in" }));
+const submit = () => userEvent.click(screen.getByRole("button", { name: "Save check-in" }));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -103,7 +103,7 @@ describe("check-in: this is the start of a flare", () => {
     await submit();
     await waitFor(() => expect(api.posts.map(([u]) => u)).toEqual(["/api/checkins", "/api/flares"]));
     // the review step is gone (celebration), and no error line appeared
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Submit Check-in" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save check-in" })).toBeNull());
     expect(screen.queryByText(/Something went wrong/)).toBeNull();
     expect(screen.queryByText(/already going/)).toBeNull();
     warn.mockRestore();

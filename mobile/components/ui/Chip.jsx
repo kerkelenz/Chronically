@@ -8,9 +8,63 @@ import { useTheme, textStyle } from "../../theme/useTheme";
  *  - removable: `onRemove` adds a remove control that reaches 44 with hit slop;
  *  - toggle: `onPress` makes the whole chip a button with `selected` exposed as
  *    its state (accent fill when selected), reaching 44 with hit slop.
+ *
+ * `variant="outline"` is the check-in's symptom chip: 36 tall, unselected on
+ * `card` with a 1px `line` border, selected on `accentSoft` with a tick; 4px
+ * of vertical hit slop takes it to 44. It may carry `onRemove` too, as a
+ * separate button named by `removeLabel` (default "Remove <label>").
  */
-export default function Chip({ label, onRemove, onPress, selected = false }) {
+export default function Chip({ label, onRemove, onPress, selected = false, variant, removeLabel }) {
   const { c, radius, size, space } = useTheme();
+
+  if (onPress && variant === "outline") {
+    const ink = selected ? c.accentSoftInk : c.ink;
+    return (
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          alignSelf: "flex-start",
+          minHeight: 36,
+          borderRadius: 18,
+          borderWidth: 1,
+          borderColor: selected ? c.accentSoft : c.line,
+          backgroundColor: selected ? c.accentSoft : c.card,
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityState={{ selected }}
+          onPress={onPress}
+          hitSlop={{ top: 4, bottom: 4 }}
+          style={({ pressed }) => ({
+            minHeight: 36,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space[1],
+            paddingLeft: space[5],
+            paddingRight: onRemove ? space[1] : space[5],
+            opacity: pressed ? 0.8 : 1,
+          })}
+        >
+          {selected ? <Ionicons name="checkmark" size={14} color={ink} /> : null}
+          <Text style={[textStyle("secondary"), { color: ink, fontWeight: selected ? "600" : "400" }]}>{label}</Text>
+        </Pressable>
+        {onRemove ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={removeLabel ?? `Remove ${label}`}
+            onPress={onRemove}
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+            style={{ width: 28, height: 36, alignItems: "center", justifyContent: "center", paddingRight: space[2] }}
+          >
+            <Ionicons name="close" size={13} color={selected ? c.accentSoftInk : c.ink2} />
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  }
 
   if (onPress) {
     return (

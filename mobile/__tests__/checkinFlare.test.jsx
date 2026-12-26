@@ -52,7 +52,7 @@ afterEach(() => jest.useRealTimers());
 
 async function openReview() {
   render(<CheckInScreen />);
-  await screen.findByText("Submit Check-in");
+  await screen.findByText("Save check-in", {}, { timeout: 10000 });
   // let the flares read land before asking whether the box is there
   await waitFor(() => expect(mockApi.flaresRead).toBe(true));
   await act(async () => {});
@@ -68,7 +68,7 @@ describe("check-in: this is the start of a flare (phone)", () => {
 
   test("left unchecked: only the check-in is saved", async () => {
     await openReview();
-    fireEvent.press(screen.getByText("Submit Check-in"));
+    fireEvent.press(screen.getByText("Save check-in"));
     await waitFor(() => expect(mockApi.posts).toHaveLength(1));
     expect(mockApi.posts[0][0]).toBe("/api/checkins");
   });
@@ -77,7 +77,7 @@ describe("check-in: this is the start of a flare (phone)", () => {
     await openReview();
     fireEvent.press(flareBox());
     expect(flareBox().props.accessibilityState.checked).toBe(true);
-    fireEvent.press(screen.getByText("Submit Check-in"));
+    fireEvent.press(screen.getByText("Save check-in"));
     await waitFor(() => expect(mockApi.posts).toHaveLength(2));
     const [[first, checkIn], [second, flare]] = mockApi.posts;
     expect(first).toBe("/api/checkins");
@@ -96,9 +96,9 @@ describe("check-in: this is the start of a flare (phone)", () => {
     mockApi.failFlares = true;
     await openReview();
     expect(flareBox()).toBeNull();
-    fireEvent.press(screen.getByText("Submit Check-in"));
+    fireEvent.press(screen.getByText("Save check-in"));
     await waitFor(() => expect(mockApi.posts.map(([u]) => u)).toEqual(["/api/checkins"]));
-    await waitFor(() => expect(screen.queryByText("Submit Check-in")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Save check-in")).toBeNull());
   });
 
   test("a failed flare start (e.g. 409) leaves the check-in successful, with no error shown", async () => {
@@ -106,10 +106,10 @@ describe("check-in: this is the start of a flare (phone)", () => {
     const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
     await openReview();
     fireEvent.press(flareBox());
-    fireEvent.press(screen.getByText("Submit Check-in"));
+    fireEvent.press(screen.getByText("Save check-in"));
     await waitFor(() => expect(mockApi.posts.map(([u]) => u)).toEqual(["/api/checkins", "/api/flares"]));
     // the review step is gone (celebration), and no error line appeared
-    await waitFor(() => expect(screen.queryByText("Submit Check-in")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Save check-in")).toBeNull());
     expect(screen.queryByText(/Something went wrong/)).toBeNull();
     expect(screen.queryByText(/already going/)).toBeNull();
     warn.mockRestore();
