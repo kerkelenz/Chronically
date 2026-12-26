@@ -14,10 +14,12 @@ export function Chevron() {
  * button or link; its minimum height (50, or 60 with a sublabel) is above the
  * 44 target. `accessibilityLabel` replaces the row's accessible name when the
  * visible text alone would be ambiguous ("Edit the 9:40 AM check-in"). `leading`
- * sits before the label (a metric dot on the check-in review).
+ * sits before the label (a metric dot on the check-in review). `disabled` keeps
+ * a pressable row a button but turns it off (a report being prepared).
  */
 export default function ListRow({
   label, value, sublabel, onPress, href, chevron, trailing, destructive, first, accessibilityLabel, leading,
+  disabled = false,
 }) {
   const body = (
     <>
@@ -54,7 +56,13 @@ export default function ListRow({
   if (href) return <a href={href} aria-label={accessibilityLabel} style={style}>{body}</a>;
   if (onPress) {
     return (
-      <button type="button" onClick={onPress} aria-label={accessibilityLabel} style={{ ...style, cursor: "pointer" }}>
+      <button
+        type="button"
+        onClick={onPress}
+        disabled={disabled}
+        aria-label={accessibilityLabel}
+        style={{ ...style, cursor: disabled ? "default" : "pointer" }}
+      >
         {body}
       </button>
     );

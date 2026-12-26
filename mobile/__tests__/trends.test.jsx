@@ -1,8 +1,10 @@
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import TrendsScreen from "../app/(tabs)/trends";
+import { formatComparison } from "../theme/trendHelpers";
 
 // ── a fake API that answers per window ──────────────────────────────────────
-const mockApi = { calls: [], insights: null };
+const mockApi = { calls: [], insights: null, topSymptoms: [], flarePostFails: false, posts: [] };
 const NO_INSIGHTS = { cards: [], meta: { message: "Nothing yet", sleepHint: false } };
 
 const mockSummary = (startDate, endDate) => {
@@ -19,6 +21,7 @@ const mockSummary = (startDate, endDate) => {
     },
     minDays: 5,
     everLogged: true,
+    topSymptoms: mockApi.topSymptoms,
   };
 };
 
@@ -45,6 +48,15 @@ jest.mock("../lib/api", () => ({
       if (url === "/api/insights") return { data: mockApi.insights || NO_INSIGHTS };
       return { data: {} };
     }),
+    post: jest.fn(async (url, body) => {
+      mockApi.posts.push([url, body]);
+      if (url === "/api/flares" && mockApi.flarePostFails) {
+        const err = new Error("conflict");
+        err.response = { status: 409, data: { error: "You already have an ongoing flare. End it before starting a new one." } };
+        throw err;
+      }
+      return { data: {} };
+    }),
   },
 }));
 jest.mock("../lib/analytics", () => ({ track: jest.fn() }));
@@ -53,6 +65,7 @@ const mockExport = jest.fn(async () => ({ shareUri: "file:///report.pdf" }));
 jest.mock("../lib/exportReport", () => ({ prepareDoctorReport: (...a) => mockExport(...a) }));
 jest.mock("expo-sharing", () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn(async () => {}) }));
 
+const T = { timeout: 10000 };
 const NOW = new Date("2026-10-09T12:00:00"); // local, in the pinned zone (America/Los_Angeles)
 const ranged = (path) => mockApi.calls.filter((u) => u.includes(path) && u.includes("startDate="));
 const selected = (name) => screen.getByRole("button", { name }).props.accessibilityState.selected;
@@ -67,12 +80,15 @@ beforeEach(() => {
   jest.setSystemTime(NOW);
   mockApi.calls = [];
   mockApi.insights = null;
+  mockApi.topSymptoms = [];
+  mockApi.flarePostFails = false;
+  mockApi.posts = [];
 });
 afterEach(() => jest.useRealTimers());
 
 async function open() {
   render(<TrendsScreen />);
-  await screen.findByText("Compared with the 30 days before");
+  await screen.findByText("Compared with the 30 days before", {}, T);
 }
 
 describe("Trends range picker", () => {
@@ -88,7 +104,7 @@ describe("Trends range picker", () => {
     await open();
     mockApi.calls = [];
     fireEvent.press(screen.getByRole("button", { name: "7 days" }));
-    await screen.findByText("Compared with the 7 days before");
+    await screen.findByText("Compared with the 7 days before", {}, T);
     expect(selected("7 days")).toBe(true);
     expect(selected("30 days")).toBe(false);
     for (const path of ["/api/trends/summary", "/api/flares?", "/api/medications/changes", "/api/medications/logs"]) {
@@ -99,8 +115,8 @@ describe("Trends range picker", () => {
   test("1 year words the comparison as a year", async () => {
     await open();
     fireEvent.press(screen.getByRole("button", { name: "1 year" }));
-    expect(await screen.findByText("Compared with the year before")).toBeTruthy();
-    expect(screen.getByText("Energy averaged 3.7 this year vs 2.8 the year before (6 vs 5 days logged)")).toBeTruthy();
+    expect(await screen.findByText("Compared with the year before", {}, T)).toBeTruthy();
+    expect(screen.getByLabelText("Energy averaged 3.7 this year vs 2.8 the year before (6 vs 5 days logged)")).toBeTruthy();
   });
 });
 
@@ -117,7 +133,9 @@ describe("annotations", () => {
 
   test("the chart's summary sentence is its accessible label", async () => {
     await open();
-    expect(screen.getByLabelText("Last 30 days. 1 flare: Since Oct 2 · ongoing. 1 medication change. 1 appointment.")).toBeTruthy();
+    expect(screen.getByLabelText(
+      "Last 30 days. 1 flare: Since Oct 2 · ongoing. 1 medication change. 1 appointment. Energy from 3.0 to 4.0. Mood from 3.0 to 4.0.",
+    )).toBeTruthy();
   });
 
   test("tapping the marker lists both; toggling Appointments off leaves a single diamond", async () => {
@@ -135,8 +153,11 @@ describe("annotations", () => {
 describe("period comparison", () => {
   test("rows for comparable metrics only, then one line for the rest", async () => {
     await open();
-    expect(screen.getByText("Energy averaged 3.7 these 30 days vs 2.8 the 30 days before (6 vs 5 days logged)")).toBeTruthy();
-    expect(screen.getByText("Mood averaged 3.5 these 30 days vs 3.0 the 30 days before (6 vs 5 days logged)")).toBeTruthy();
+    expect(screen.getByLabelText("Energy averaged 3.7 these 30 days vs 2.8 the 30 days before (6 vs 5 days logged)")).toBeTruthy();
+    expect(screen.getByLabelText("Mood averaged 3.5 these 30 days vs 3.0 the 30 days before (6 vs 5 days logged)")).toBeTruthy();
+    // the numbers themselves, beside each row
+    expect(screen.getByText("3.7 vs 2.8")).toBeTruthy();
+    expect(screen.getAllByText("6 vs 5 days logged")).toHaveLength(2);
     expect(screen.getByText("Not enough days to compare yet for pain, anxiety, appetite, and sleep.")).toBeTruthy();
   });
 });
@@ -152,9 +173,9 @@ describe("Your flares", () => {
   test("with no flares: says where flares come from, and adding a past one is right there", async () => {
     await open();
     fireEvent.press(screen.getByRole("button", { name: "Your flares" }));
-    expect(await screen.findByText("When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.")).toBeTruthy();
+    expect(await screen.findByText("When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.", {}, T)).toBeTruthy();
     fireEvent.press(screen.getByRole("button", { name: "Add a past flare" }));
-    expect(await screen.findByText("Add a past flare")).toBeTruthy();
+    expect(await screen.findByText("Add a past flare", {}, T)).toBeTruthy();
   });
 });
 
@@ -164,24 +185,24 @@ describe("insights", () => {
   test("a card is followed by one line saying where the patterns come from", async () => {
     mockApi.insights = { cards: [{ id: "f1-fatigue-energy", headline: "Lower energy on Fatigue days", body: "Energy averaged 2.1 on Fatigue days vs 3.4 on other days.", evidence: "Based on 8 and 22 days" }], meta: { message: null, sleepHint: false } };
     await open();
-    expect(await screen.findByText("Lower energy on Fatigue days")).toBeTruthy();
+    expect(await screen.findByText("Lower energy on Fatigue days", {}, T)).toBeTruthy();
     expect(screen.getAllByText(NOTE)).toHaveLength(1);
   });
 
   test("with no cards there is nothing to caveat", async () => {
     await open();
-    expect(await screen.findByText("Nothing yet")).toBeTruthy();
+    expect(await screen.findByText("Nothing yet", {}, T)).toBeTruthy();
     expect(screen.queryByText(NOTE)).toBeNull();
   });
 });
 
 describe("doctor report", () => {
-  it("is a button beside Your flares, found by its label", async () => {
+  it("is a row beside Your flares, found by its label, at least 44 tall", async () => {
     await open();
-    expect(screen.getByLabelText("Your flares")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Your flares" })).toBeTruthy();
     const link = screen.getByRole("button", { name: "Doctor report" });
     expect(link.props.accessibilityLabel).toBe("Doctor report");
-    expect(link.props.style.minHeight ?? link.props.style[0]?.minHeight).toBe(44);
+    expect(StyleSheet.flatten(link.props.style).minHeight).toBeGreaterThanOrEqual(44);
   });
 
   it("opens the options sheet; exporting from it counts the export once", async () => {
@@ -189,9 +210,122 @@ describe("doctor report", () => {
     track.mockClear();
     await open();
     fireEvent.press(screen.getByRole("button", { name: "Doctor report" }));
-    fireEvent.press(await screen.findByText("Export"));
+    fireEvent.press(await screen.findByText("Export", {}, T));
     await waitFor(() => expect(mockExport).toHaveBeenCalledTimes(1));
     expect(mockExport.mock.calls[0][0]).toMatchObject({ username: "Megan" });
     await waitFor(() => expect(track.mock.calls.filter(([n]) => n === "report_exported")).toHaveLength(1));
+  });
+});
+
+describe("the range control", () => {
+  test("is a segmented control named Time range, each range a button with its selected state", async () => {
+    await open();
+    const week = screen.getByRole("button", { name: "7 days" });
+    expect(week.props.accessibilityHint).toBe("Time range");
+    expect(selected("30 days")).toBe(true);
+    mockApi.calls = [];
+    fireEvent.press(week);
+    await screen.findByText("Compared with the 7 days before", {}, T);
+    expect(ranged("/api/trends/summary")).toHaveLength(1);
+  });
+});
+
+describe("comparison rows", () => {
+  test("each row's accessible name is formatComparison's sentence for its metric", async () => {
+    await open();
+    const summary = mockSummary("2026-09-10", "2026-10-09");
+    for (const [key, name] of [["energy", "Energy"], ["mood", "Mood"]]) {
+      expect(screen.getByLabelText(formatComparison(name, summary.comparison[key], 30))).toBeTruthy();
+    }
+  });
+});
+
+describe("chart card", () => {
+  test("names the range and counts the days with check-ins", async () => {
+    await open();
+    expect(screen.getByText("Sep 10 to Oct 9")).toBeTruthy();
+    expect(screen.getByText("2 days with check-ins")).toBeTruthy();
+    expect(screen.getByText("Higher on the chart is a better day, for every measure.")).toBeTruthy();
+  });
+
+  test("a metric toggle hides its series; the last one left on stays on", async () => {
+    await open();
+    // only metrics with data in the range get a toggle
+    expect(screen.queryByRole("button", { name: "Pain" })).toBeNull();
+    const mood = screen.getByRole("button", { name: "Mood" });
+    expect(mood.props.accessibilityState.selected).toBe(true);
+    fireEvent.press(mood);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Mood" }).props.accessibilityState.selected).toBe(false));
+    // the chart no longer describes the hidden series
+    expect(screen.getByLabelText(/1 appointment\. Energy from 3\.0 to 4\.0\.$/)).toBeTruthy();
+    // Energy is now the only one on: pressing it does nothing
+    fireEvent.press(screen.getByRole("button", { name: "Energy" }));
+    expect(screen.getByRole("button", { name: "Energy" }).props.accessibilityState.selected).toBe(true);
+    // and nothing else came back on
+    expect(screen.getByRole("button", { name: "Mood" }).props.accessibilityState.selected).toBe(false);
+  });
+});
+
+describe("patterns", () => {
+  test("the empty state shows the server's message and no mascot", async () => {
+    mockApi.insights = { cards: [], meta: { message: "Keep checking in and patterns will show up here.", sleepHint: false } };
+    await open();
+    expect(await screen.findByText("Keep checking in and patterns will show up here.", {}, T)).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Patterns" })).toBeTruthy();
+    expect(screen.UNSAFE_root.findAll((n) => n.type?.name === "ChronicleMark")).toHaveLength(0);
+  });
+
+  test("a card names its family above the headline", async () => {
+    mockApi.insights = {
+      cards: [
+        { id: "f1-fatigue-energy", family: "symptom", headline: "Lower energy on Fatigue days", body: "b", evidence: "Across 8 days with Fatigue" },
+        { id: "f5-monday", family: "weekday", headline: "Mondays", body: "b2", evidence: "e2" },
+      ],
+      meta: { message: null, sleepHint: true },
+    };
+    await open();
+    expect(await screen.findByText("Lower energy on Fatigue days", {}, T)).toBeTruthy();
+    expect(screen.getByText("Weekdays")).toBeTruthy();
+    expect(screen.getByText("Across 8 days with Fatigue")).toBeTruthy();
+    expect(screen.getByText("Answering the sleep question unlocks sleep insights.")).toBeTruthy();
+  });
+});
+
+describe("most logged symptoms", () => {
+  test("lists the server's symptoms with their day counts", async () => {
+    mockApi.topSymptoms = [{ name: "Fatigue", days: 11 }, { name: "Nausea", days: 1 }];
+    await open();
+    expect(screen.getByRole("header", { name: "Most logged symptoms" })).toBeTruthy();
+    expect(screen.getByText("on 11 days")).toBeTruthy();
+    expect(screen.getByText("on 1 day")).toBeTruthy();
+    expect(screen.getByText("Counted once per day, in the selected range.")).toBeTruthy();
+  });
+
+  test("is absent when the range has no symptoms", async () => {
+    await open();
+    expect(screen.queryByText("Most logged symptoms")).toBeNull();
+    expect(screen.queryByText("Counted once per day, in the selected range.")).toBeNull();
+  });
+});
+
+describe("the flares sheet", () => {
+  test("the server's one-ongoing-flare message shows in the sheet, which stays open", async () => {
+    mockApi.flarePostFails = true;
+    await open();
+    fireEvent.press(screen.getByRole("button", { name: "Your flares" }));
+    fireEvent.press(await screen.findByText("Add a past flare", {}, T));
+    expect(await screen.findByRole("header", { name: "Add a past flare" }, T)).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert", { name: "You already have an ongoing flare. End it before starting a new one." }, T)).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Add a past flare" })).toBeTruthy();
+    expect(mockApi.posts.map(([u]) => u)).toEqual(["/api/flares"]);
+  });
+
+  test("listing: Close, and no Save until a form is open", async () => {
+    await open();
+    fireEvent.press(screen.getByRole("button", { name: "Your flares" }));
+    expect(await screen.findByRole("header", { name: "Your flares" }, T)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 });

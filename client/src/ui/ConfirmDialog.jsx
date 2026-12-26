@@ -9,7 +9,7 @@ import Button from "./Button";
  * Cancel is soft; the confirm is plum when `destructive`, never red.
  */
 export default function ConfirmDialog({
-  visible, title, message, confirmLabel, destructive = false, onConfirm, onCancel,
+  visible, title, message, confirmLabel, destructive = false, onConfirm, onCancel, cancelLabel = "Cancel",
 }) {
   const titleId = useId();
   const messageId = useId();
@@ -51,7 +51,7 @@ export default function ConfirmDialog({
         <h2 id={titleId} style={{ ...textStyle("cardTitle"), color: c("ink"), margin: 0 }}>{title}</h2>
         {message ? <p id={messageId} style={{ ...textStyle("secondary"), color: c("ink2"), margin: 0 }}>{message}</p> : null}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: space[3], marginTop: space[3] }}>
-          <Button kind="soft" label="Cancel" onPress={onCancel} />
+          <Button kind="soft" label={cancelLabel} onPress={onCancel} />
           <Button kind={destructive ? "destructive" : "primary"} label={confirmLabel} onPress={onConfirm} />
         </div>
       </div>

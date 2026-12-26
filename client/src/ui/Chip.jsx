@@ -12,8 +12,14 @@ import { radius, size, space } from "../theme/tokens";
  * 1px `line` border and `ink` text, or `accentSoft` with `accentSoftInk` and a
  * tick when selected; 4px above and below make the 44 target. With it,
  * `onRemove` can sit beside a toggle, named by `removeLabel`.
+ *
+ * `variant="metric"` is a chart series toggle: selected, `accentSoft` with `ink`
+ * text and a short line swatch in `swatchColor` (the metric's colour);
+ * unselected, a 1px `line` border, `ink2` text and no swatch. 44 target.
  */
-export default function Chip({ label, onRemove, onPress, selected = false, variant = "filled", removeLabel }) {
+export default function Chip({
+  label, onRemove, onPress, selected = false, variant = "filled", removeLabel, swatchColor,
+}) {
   const base = {
     display: "inline-flex",
     alignItems: "center",
@@ -22,6 +28,43 @@ export default function Chip({ label, onRemove, onPress, selected = false, varia
     ...textStyle("caption"),
     fontWeight: 600,
   };
+
+  if (variant === "metric" && onPress) {
+    const H = 32;
+    return (
+      <button
+        type="button"
+        aria-pressed={selected}
+        onClick={onPress}
+        style={{
+          ...base,
+          position: "relative",
+          minHeight: size.touch,
+          padding: `0 ${space[5]}px`,
+          gap: space[2],
+          border: "none",
+          background: "none",
+          cursor: "pointer",
+          color: selected ? c("ink") : c("ink2"),
+        }}
+      >
+        <span
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: `${(size.touch - H) / 2}px 0`,
+            borderRadius: radius.chip,
+            background: selected ? c("accentSoft") : "transparent",
+            border: `1px solid ${selected ? c("accentSoft") : c("line")}`,
+          }}
+        />
+        {selected ? (
+          <span aria-hidden="true" style={{ position: "relative", width: 14, height: 3, borderRadius: 2, background: swatchColor }} />
+        ) : null}
+        <span style={{ position: "relative" }}>{label}</span>
+      </button>
+    );
+  }
 
   if (variant === "outline" && onPress) {
     const H = 36;

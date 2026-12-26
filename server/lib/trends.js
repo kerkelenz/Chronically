@@ -116,6 +116,33 @@ function roundedDays(rows) {
   });
 }
 
+/**
+ * The symptoms logged on the most days in the window: [{ name, days }], at most
+ * `limit`. A symptom counts once per local date however many check-ins that day
+ * name it. Names are compared case-insensitively and keep the casing first seen;
+ * anything that isn't a non-empty string is ignored. Sorted by days, most first,
+ * then by name.
+ */
+function topSymptoms(checkIns, { startDate, endDate }, limit = 5) {
+  const byKey = new Map(); // lower-cased name → { name, dates }
+  for (const c of checkIns || []) {
+    if (!c || typeof c.date !== "string" || c.date < startDate || c.date > endDate) continue;
+    if (!Array.isArray(c.symptoms)) continue;
+    for (const raw of c.symptoms) {
+      if (typeof raw !== "string") continue;
+      const name = raw.trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (!byKey.has(key)) byKey.set(key, { name, dates: new Set() });
+      byKey.get(key).dates.add(c.date);
+    }
+  }
+  return [...byKey.values()]
+    .map(({ name, dates }) => ({ name, days: dates.size }))
+    .sort((a, b) => b.days - a.days || a.name.localeCompare(b.name))
+    .slice(0, limit);
+}
+
 module.exports = {
   MIN_COMPARE_DAYS,
   METRICS,
@@ -126,4 +153,5 @@ module.exports = {
   dailyMeans,
   comparePeriods,
   roundedDays,
+  topSymptoms,
 };

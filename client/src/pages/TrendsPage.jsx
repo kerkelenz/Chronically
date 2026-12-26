@@ -4,26 +4,57 @@ import { useAuth } from "../hooks/useAuth";
 import FlaresModal from "../components/FlaresModal";
 import {
   LineChart, Line, BarChart, Bar,
-  XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine,
+  XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, CartesianGrid,
 } from "recharts";
 import { curveCatmullRom } from "d3-shape";
-import PageHeader from "../components/PageHeader";
 import { adherenceStats, describeChange } from "../utils/medicationHelpers";
-import ChronicleMark from "../components/ChronicleMark";
 import TrendsMetricsChart from "../components/TrendsMetricsChart";
+import { CHART_METRICS } from "../lib/chartSeries";
 import { formatFlareRange, localToday } from "../utils/flareHelpers";
 import TipsOverlay from "../components/TipsOverlay";
 import { useScreenTips } from "../lib/tipsStore";
 import { useDoctorReport } from "../lib/useDoctorReport";
 import ReportOptionsModal from "../components/ReportOptionsModal";
-import { SOFT_ERROR } from "../components/FormModal";
 import {
   TREND_RANGES, DEFAULT_RANGE_DAYS, COMPARE_METRICS, rangeWindow, dayIndex, buildAnnotations, formatComparison,
   comparisonTitle, comparisonFootnote, emptyRangeText, COMPARISON_CAPTION, COMPARISON_NONE,
 } from "../utils/trendHelpers";
+import {
+  Screen, LargeTitle, Card, ListGroup, ListRow, SectionHeading, SegmentedControl, Chip,
+} from "../ui";
+import { c, m, textStyle } from "../theme/applyTheme";
+import { colors, space } from "../theme/tokens";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const monDay = (ymd) => `${MONTHS[Number(ymd.slice(5, 7)) - 1]} ${Number(ymd.slice(8, 10))}`;
+const NAMES = { energy: "Energy", mood: "Mood", pain: "Pain", anxiety: "Anxiety", appetite: "Appetite", sleep: "Sleep" };
+const oneDp = (v) => (typeof v === "number" ? v.toFixed(1) : "—");
+const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
+const text = (name, color = "ink", extra) => ({ ...textStyle(name), color: c(color), margin: 0, ...extra });
+
+// Recharts writes colours into SVG attributes; read the token values themselves
+const tok = (name) => colors[document.documentElement.dataset.scheme || "light"][name];
+
+/**
+ * A pattern card's overline: its family in plain words, in the colour of the
+ * one metric it concerns, or the accent. The family and id come from the
+ * server (server/lib/insights.js) unchanged; a symptom card's id ends in the
+ * metric it is about ("f1-fatigue-energy").
+ */
+function patternOverline(card) {
+  switch (card.family) {
+    case "symptom": {
+      const metric = String(card.id || "").split("-").pop();
+      return NAMES[metric] ? { label: NAMES[metric], color: m(metric) } : { label: "Symptoms", color: c("accent") };
+    }
+    case "sleep": return { label: "Sleep", color: m("sleep") };
+    case "weekday": return { label: "Weekdays", color: c("accent") };
+    case "adherence": return { label: "Medications", color: c("accent") };
+    case "spoons": return { label: "Spoons", color: c("accent") };
+    case "weather": return { label: "Weather", color: c("accent") };
+    default: return null;
+  }
+}
 
 function TrendsPage() {
   const { token, user } = useAuth();
@@ -44,6 +75,8 @@ function TrendsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [reload, setReload] = useState(0);
   const [insights, setInsights] = useState(null);
+  // the series turned off with the metric toggles; everything shows by default
+  const [hidden, setHidden] = useState(() => new Set());
   const requestId = useRef(0);
   // the doctor report, the same export as Dashboard and Appointments
   const { exporting, exportError, customizeOpen, openCustomize, closeCustomize, customizeKey, exportWith } =
@@ -116,8 +149,8 @@ function TrendsPage() {
     const todayStr = localToday();
     const stats = adherenceStats(medications, logs, win.startDate, win.endDate, todayStr);
     const medAdherence = stats.perMed
-      .filter((m) => m.expected > 0)
-      .map((m) => ({ name: m.name, adherence: m.pct, taken: m.taken, scheduled: m.expected }));
+      .filter((x) => x.expected > 0)
+      .map((x) => ({ name: x.name, adherence: x.pct, taken: x.taken, scheduled: x.expected }));
     const dailyAdherence = stats.perDay
       .filter((d) => d.expected > 0)
       .map((d) => ({
@@ -152,285 +185,335 @@ function TrendsPage() {
     ? COMPARE_METRICS.filter((k) => !summary.comparison[k]?.comparable)
     : [];
 
-  // the panel surface, as a style object for the cards below (see .surface-panel)
-  const card = { background: "var(--surface-panel)", border: "1px solid var(--surface-panel-border)" };
+  // the chart card's header: the dates the range covers, and how many of its days have a check-in
+  const rangeTitle = win ? (win.days === 365 ? "Last 12 months" : `${monDay(win.startDate)} to ${monDay(win.endDate)}`) : "";
+  const daysWithCheckIns = rows.filter((r) => CHART_METRICS.some((k) => r[k] != null)).length;
+
+  // a toggle for every metric with data in the range; at least one stays on
+  const withData = CHART_METRICS.filter((k) => rows.some((r) => r[k] != null));
+  const selected = withData.filter((k) => !hidden.has(k));
+  const toggleMetric = (key) => {
+    const on = selected.includes(key);
+    if (on && selected.length === 1) return;
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  };
+
+  const thisYear = String(new Date().getFullYear());
+  const flaresThisYear = flares.filter((f) => String(f.startDate || "").slice(0, 4) === thisYear).length;
+  const topSymptoms = summary?.topSymptoms || [];
+  const dim = { opacity: refreshing ? 0.55 : 1, transition: "opacity 150ms" };
 
   return (
-    <div
-      className="min-h-screen"
-      style={{
-        background: "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
-        position: "relative",
-        overflowX: "hidden",
-      }}
-    >
-      {/* Background blobs */}
-      <div className="absolute rounded-full opacity-20" style={{ width: "300px", height: "300px", background: "#5C4E8A", filter: "blur(80px)", top: "-50px", left: "-100px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "250px", height: "250px", background: "#DEC8DA", filter: "blur(70px)", top: "200px", right: "-80px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "280px", height: "280px", background: "#9B8EC4", filter: "blur(75px)", bottom: "300px", left: "-50px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "200px", height: "200px", background: "#C4A8C0", filter: "blur(60px)", bottom: "100px", right: "-30px", pointerEvents: "none" }} />
+    <Screen>
+      <LargeTitle title="Trends" />
 
-      {/* Header */}
-      <div className="relative z-20">
-        <PageHeader
-          title="Trends"
-          actions={
-            <>
-              <button
-                data-tip="trends.flares"
-                onClick={() => setShowFlares(true)}
-                className="text-sm text-white/80 hover:text-white transition-colors"
-              >
-                Your flares
-              </button>
-              <button
-                onClick={openCustomize}
-                disabled={exporting}
-                className="text-sm text-white/80 hover:text-white transition-colors px-1"
-                style={{ minHeight: 44, opacity: exporting ? 0.6 : 1 }}
-              >
-                {exporting ? "Preparing…" : "Doctor report"}
-              </button>
-            </>
-          }
-        />
-      </div>
+      {loading ? (
+        <Card>
+          <p style={text("secondary", "ink2")}>Loading...</p>
+        </Card>
+      ) : (
+        <>
+          {summary?.everLogged ? (
+            <div data-tip="trends.range">
+              <SegmentedControl
+                label="Time range"
+                options={TREND_RANGES.map((r) => ({ value: r.days, label: r.label }))}
+                value={rangeDays}
+                onChange={chooseRange}
+              />
+            </div>
+          ) : null}
 
-      {/* Main content */}
-      <div
-        className="relative z-10 p-6 pb-20 flex flex-col gap-4"
-        style={{ maxWidth: "1024px", margin: "0 auto" }}
-      >
-        {exportError && (
-          <p role="status" className="text-xs w-fit surface-panel rounded-2xl px-4 py-2" style={{ color: SOFT_ERROR }}>
-            Failed to prepare report. Please try again.
-          </p>
-        )}
-        {loading ? (
-          <div className="flex flex-col items-center justify-center py-10 gap-3 rounded-2xl surface-panel">
-            <div
-              className="w-8 h-8 rounded-full border-2 animate-spin"
-              style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }}
-            />
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>Loading...</p>
-          </div>
-        ) : (
-          <>
-            {/* Insights */}
-            {insights && (
-              <div className="flex flex-col gap-3" data-tip="trends.insights">
-                <p className="text-xs uppercase tracking-wide w-fit surface-panel rounded-full px-3 py-1" style={{ color: "var(--text-secondary)" }}>
-                  Insights
-                </p>
-                {insights.cards.length > 0 ? (
-                  insights.cards.map((c, i) => (
-                    <div key={c.id} className="p-4 rounded-2xl" style={card} data-tip={i === 0 ? "trends.insightCard" : undefined}>
-                      <p className="font-bold text-white" style={{ fontSize: "15px" }}>{c.headline}</p>
-                      <p className="mt-1" style={{ fontSize: "14px", color: "rgba(255,255,255,0.8)" }}>{c.body}</p>
-                      {/* the sample counts are always shown, so they are also readable */}
-                      <p className="mt-1.5" style={{ fontSize: "13px", color: "rgba(255,255,255,0.85)" }}>{c.evidence}</p>
-                    </div>
-                  ))
+          {/* the chart */}
+          {!summary || !summary.everLogged ? (
+            <Card>
+              <p style={text("secondary", "ink2")}>
+                Nothing to chart yet. Your trends appear here after your first check-in.
+              </p>
+            </Card>
+          ) : (
+            <div data-tip="trends.chart" style={dim} aria-busy={refreshing}>
+              <Card>
+                <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: space[5], flexWrap: "wrap" }}>
+                  <h2 style={text("cardTitle")}>{rangeTitle}</h2>
+                  <p style={text("footnote", "ink2")}>{plural(daysWithCheckIns, "day")} with check-ins</p>
+                </div>
+                {rows.length === 0 ? (
+                  <p style={text("secondary", "ink2", { marginTop: space[5] })}>{emptyRangeText(win.days)}</p>
                 ) : (
-                  /* Chronicle keeps the empty state company. He appears only
-                     here — once there are real cards, they speak for themselves. */
-                  <div className="p-4 rounded-2xl flex items-center gap-3" style={card}>
-                    <ChronicleMark size={36} className="text-white shrink-0" />
-                    <p style={{ fontSize: "14px", color: "rgba(255,255,255,0.8)" }}>{insights.meta.message}</p>
-                  </div>
-                )}
-                {insights.cards.length > 0 && (
-                  <p className="text-center surface-panel rounded-2xl px-4 py-2" style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                    Patterns from your own check-ins, not medical advice.
-                  </p>
-                )}
-                {insights.meta.sleepHint && (
-                  <p className="text-center surface-panel rounded-2xl px-4 py-2" style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                    Answering the sleep question unlocks sleep insights.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Health metrics chart */}
-            {!summary || !summary.everLogged ? (
-              <div className="flex flex-col items-center justify-center py-10 px-5 gap-3 text-center rounded-2xl surface-panel">
-                <p className="text-base" style={{ color: "var(--text-secondary)" }}>
-                  Nothing to chart yet. Your trends appear here after your first check-in.
-                </p>
-              </div>
-            ) : (
-              <div
-                className="flex flex-col gap-4 transition-opacity"
-                style={{ opacity: refreshing ? 0.55 : 1 }}
-                aria-busy={refreshing}
-              >
-                <div className="p-4 rounded-2xl" style={card} data-tip="trends.chart">
-                  <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
-                    <p className="text-sm font-medium" style={{ color: "white" }}>
-                      Energy · Mood · Pain · Anxiety · Appetite · Sleep
-                    </p>
-                    <div className="flex gap-2" role="group" aria-label="Range" data-tip="trends.range">
-                      {TREND_RANGES.map((r) => (
-                        <button
-                          key={r.days}
-                          type="button"
-                          onClick={() => chooseRange(r.days)}
-                          aria-pressed={rangeDays === r.days}
-                          className="text-xs px-3 py-1 rounded-full transition-all duration-200"
-                          style={{
-                            background: rangeDays === r.days ? "#7C6BAE" : "rgba(255,255,255,0.15)",
-                            color: "white",
-                          }}
-                        >
-                          {r.label}
-                        </button>
+                  <>
+                    <div role="group" aria-label="Measures on the chart" style={{ display: "flex", flexWrap: "wrap", columnGap: space[3], marginTop: space[3] }}>
+                      {withData.map((k) => (
+                        <Chip
+                          key={k}
+                          variant="metric"
+                          label={NAMES[k]}
+                          swatchColor={m(k)}
+                          selected={selected.includes(k)}
+                          onPress={() => toggleMetric(k)}
+                        />
                       ))}
                     </div>
-                  </div>
-                  {rows.length === 0 ? (
-                    <p className="text-sm text-center py-12" style={{ color: "var(--text-secondary)" }}>
-                      {emptyRangeText(win.days)}
+                    <div style={{ marginTop: space[3] }}>
+                      <TrendsMetricsChart rows={rows} win={win} annotations={annotations} metrics={selected} />
+                    </div>
+                    <p style={text("footnote", "ink2", { marginTop: space[3] })}>
+                      Higher on the chart is a better day, for every measure.
                     </p>
-                  ) : (
-                    <TrendsMetricsChart rows={rows} win={win} annotations={annotations} />
-                  )}
-                </div>
-
-                {/* Period comparison — numbers and day counts only */}
-                {rows.length > 0 && (
-                  <div className="p-4 rounded-2xl" style={card}>
-                    <p className="text-sm font-medium text-white">{comparisonTitle(win.days)}</p>
-                    <p className="text-xs mt-1 mb-3" style={{ color: "var(--text-secondary)" }}>{COMPARISON_CAPTION}</p>
-                    {comparable.length === 0 ? (
-                      <p className="text-sm" style={{ color: "rgba(255,255,255,0.8)" }}>{COMPARISON_NONE}</p>
-                    ) : (
-                      <ul className="flex flex-col gap-1.5">
-                        {comparable.map((k) => (
-                          <li key={k} className="text-sm" style={{ color: "rgba(255,255,255,0.85)" }}>
-                            {formatComparison(k.charAt(0).toUpperCase() + k.slice(1), summary.comparison[k], win.days)}
-                          </li>
-                        ))}
-                        {notComparable.length > 0 && (
-                          <li className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
-                            {comparisonFootnote(notComparable)}
-                          </li>
-                        )}
-                      </ul>
-                    )}
-                  </div>
+                  </>
                 )}
-              </div>
-            )}
+              </Card>
+            </div>
+          )}
 
-            {/* Medication adherence section — follows the range, no markers */}
-            {view && view.logs && medications.some((m) => m.active) && (() => {
-              const { medAdherence, dailyAdherence } = getAdherenceView(view.win, view.logs);
-              const barHeight         = Math.max(120, medAdherence.length * 44);
-
-              return (
-                <div className="flex flex-col gap-4 transition-opacity" style={{ opacity: refreshing ? 0.55 : 1 }}>
-                  <p className="text-xs uppercase tracking-wide w-fit surface-panel rounded-full px-3 py-1" style={{ color: "var(--text-secondary)" }}>
-                    Medication Adherence
+          {/* period comparison — numbers and day counts only */}
+          {summary?.everLogged && rows.length > 0 ? (
+            <div style={dim}>
+              <ListGroup>
+                <div style={{ padding: `${space[6]}px ${space[7]}px ${space[3]}px` }}>
+                  <h2 style={text("cardTitle")}>{comparisonTitle(win.days)}</h2>
+                  <p style={text("footnote", "ink2", { marginTop: space[1] })}>{COMPARISON_CAPTION}</p>
+                </div>
+                {comparable.length === 0 ? (
+                  <p style={text("secondary", "ink3", { padding: `${space[3]}px ${space[7]}px ${space[6]}px`, borderTop: `1px solid ${c("line")}` })}>
+                    {COMPARISON_NONE}
                   </p>
+                ) : (
+                  comparable.map((k) => {
+                    const row = summary.comparison[k];
+                    return (
+                      <div
+                        key={k}
+                        role="group"
+                        aria-label={formatComparison(NAMES[k], row, win.days)}
+                        style={{
+                          display: "flex", alignItems: "center", gap: space[5], minHeight: 60,
+                          padding: `${space[3]}px ${space[7]}px`, borderTop: `1px solid ${c("line")}`,
+                        }}
+                      >
+                        <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, background: m(k), flexShrink: 0 }} />
+                        <span aria-hidden="true" style={{ ...text("body"), flex: 1 }}>{NAMES[k]}</span>
+                        <span aria-hidden="true" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+                          <span style={text("secondary", "ink", { fontWeight: 600 })}>
+                            {oneDp(row.current.mean)} vs {oneDp(row.previous.mean)}
+                          </span>
+                          <span style={text("footnote", "ink2")}>
+                            {row.current.days} vs {row.previous.days} days logged
+                          </span>
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
+              </ListGroup>
+              {comparable.length > 0 && notComparable.length > 0 ? (
+                <p style={text("footnote", "ink2", { marginTop: space[3], paddingInline: space[7] })}>
+                  {comparisonFootnote(notComparable)}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
-                  {medAdherence.length === 0 ? (
-                    <p className="text-sm text-center surface-panel rounded-2xl px-4 py-2" style={{ color: "var(--text-secondary)" }}>
-                      No medication data for this period
-                    </p>
-                  ) : (
-                    <>
-                      {/* Chart 1 — per-medication horizontal bars */}
-                      <div className="p-4 rounded-2xl" style={card}>
-                        <p className="text-sm font-medium mb-4" style={{ color: "white" }}>
-                          Adherence by medication
-                        </p>
-                        <ResponsiveContainer width="100%" height={barHeight}>
-                          <BarChart
-                            layout="vertical"
-                            data={medAdherence}
-                            margin={{ top: 0, right: 20, left: 0, bottom: 0 }}
+          {/* flares and the doctor report */}
+          <div>
+            <ListGroup>
+              <div data-tip="trends.flares">
+                <ListRow
+                  first
+                  label="Your flares"
+                  value={flaresThisYear > 0 ? `${flaresThisYear} this year` : undefined}
+                  accessibilityLabel={flaresThisYear > 0 ? `Your flares, ${flaresThisYear} this year` : undefined}
+                  chevron
+                  onPress={() => setShowFlares(true)}
+                />
+              </div>
+              <ListRow
+                label="Doctor report"
+                value={exporting ? "Preparing…" : undefined}
+                accessibilityLabel={exporting ? "Doctor report, preparing…" : undefined}
+                chevron
+                disabled={exporting}
+                onPress={openCustomize}
+              />
+            </ListGroup>
+            {exportError ? (
+              <p role="status" style={text("footnote", "caution", { fontWeight: 600, marginTop: space[3], paddingInline: space[7] })}>
+                Failed to prepare report. Please try again.
+              </p>
+            ) : null}
+          </div>
+
+          {/* patterns */}
+          {insights ? (
+            <section data-tip="trends.insights" style={{ display: "flex", flexDirection: "column", gap: space.gap }}>
+              <SectionHeading title="Patterns" />
+              {insights.cards.length > 0 ? (
+                insights.cards.map((card, i) => {
+                  const over = patternOverline(card);
+                  return (
+                    <div key={card.id} data-tip={i === 0 ? "trends.insightCard" : undefined}>
+                      <Card>
+                        {over ? (
+                          <p style={{ ...text("overline"), color: over.color }}>{over.label}</p>
+                        ) : null}
+                        <h3 style={text("cardTitle", "ink", { marginTop: space[1] })}>{card.headline}</h3>
+                        <p style={text("secondary", "ink3", { marginTop: space[2] })}>{card.body}</p>
+                        {/* the sample counts are always shown */}
+                        <p style={text("caption", "ink2", { marginTop: space[3] })}>{card.evidence}</p>
+                      </Card>
+                    </div>
+                  );
+                })
+              ) : (
+                <Card>
+                  <p style={text("secondary", "ink3")}>{insights.meta.message}</p>
+                </Card>
+              )}
+              {insights.cards.length > 0 ? (
+                <p style={text("footnote", "ink2", { paddingInline: space[7] })}>
+                  Patterns from your own check-ins, not medical advice.
+                </p>
+              ) : null}
+              {insights.meta.sleepHint ? (
+                <p style={text("footnote", "ink2", { paddingInline: space[7] })}>
+                  Answering the sleep question unlocks sleep insights.
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+
+          {/* most logged symptoms, in the range */}
+          {topSymptoms.length > 0 ? (
+            <section style={{ ...dim, display: "flex", flexDirection: "column", gap: space.gap }}>
+              <SectionHeading title="Most logged symptoms" />
+              <ListGroup>
+                {topSymptoms.map((s, i) => (
+                  <ListRow key={s.name} first={i === 0} label={s.name} value={`on ${plural(s.days, "day")}`} />
+                ))}
+              </ListGroup>
+              <p style={text("footnote", "ink2", { paddingInline: space[7] })}>
+                Counted once per day, in the selected range.
+              </p>
+            </section>
+          ) : null}
+
+          {/* medication adherence — follows the range, no markers */}
+          {view && view.logs && medications.some((x) => x.active) && (() => {
+            const { medAdherence, dailyAdherence } = getAdherenceView(view.win, view.logs);
+            const barHeight = Math.max(120, medAdherence.length * 44);
+            const axisTick = { fontSize: 12, fill: tok("ink2") };
+
+            return (
+              <section style={{ ...dim, display: "flex", flexDirection: "column", gap: space.gap }}>
+                <SectionHeading title="Medications" />
+
+                {medAdherence.length === 0 ? (
+                  <Card>
+                    <p style={text("secondary", "ink2")}>No medication data for this period</p>
+                  </Card>
+                ) : (
+                  <>
+                    {/* per-medication bars, the percentage beside each */}
+                    <Card>
+                      <h3 style={text("cardTitle", "ink", { marginBottom: space[7] })}>Adherence by medication</h3>
+                      <ResponsiveContainer width="100%" height={barHeight}>
+                        <BarChart
+                          layout="vertical"
+                          data={medAdherence}
+                          margin={{ top: 0, right: 44, left: 0, bottom: 0 }}
+                        >
+                          <XAxis
+                            type="number"
+                            domain={[0, 100]}
+                            tick={axisTick}
+                            stroke={tok("line")}
+                            tickFormatter={(v) => `${v}%`}
+                          />
+                          <YAxis
+                            type="category"
+                            dataKey="name"
+                            width={110}
+                            tick={axisTick}
+                            stroke={tok("line")}
+                          />
+                          <Tooltip
+                            formatter={(value, _name, props) => {
+                              const { taken, scheduled } = props.payload;
+                              return [`${taken} of ${scheduled} ${scheduled === 1 ? "dose" : "doses"} taken (${value}%)`, "Adherence"];
+                            }}
+                          />
+                          <Bar
+                            dataKey="adherence"
+                            fill={tok("accent")}
+                            background={{ fill: tok("track"), radius: 4 }}
+                            radius={[0, 4, 4, 0]}
+                            label={{ position: "right", formatter: (v) => `${v}%`, fontSize: 12, fill: tok("ink") }}
+                          />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </Card>
+
+                    {/* daily adherence trend (only meaningful with 2+ days) */}
+                    {dailyAdherence.length > 1 && (
+                      <Card>
+                        <h3 style={text("cardTitle", "ink", { marginBottom: space[7] })}>Daily adherence trend</h3>
+                        <ResponsiveContainer width="100%" height={200}>
+                          <LineChart
+                            data={dailyAdherence}
+                            margin={{ top: 5, right: 32, left: 0, bottom: 0 }}
                           >
-                            <XAxis
-                              type="number"
-                              domain={[0, 100]}
-                              tick={{ fontSize: 12, fill: "rgba(255,255,255,0.8)" }}
-                              tickFormatter={(v) => `${v}%`}
-                            />
+                            <CartesianGrid vertical={false} stroke={tok("line")} />
+                            <XAxis dataKey="date" tick={axisTick} stroke={tok("line")} />
                             <YAxis
-                              type="category"
-                              dataKey="name"
-                              width={110}
-                              tick={{ fontSize: 12, fill: "rgba(255,255,255,0.8)" }}
+                              domain={[0, 100]}
+                              width={36}
+                              tick={axisTick}
+                              stroke={tok("line")}
+                              tickFormatter={(v) => `${v}%`}
                             />
                             <Tooltip
                               formatter={(value, _name, props) => {
                                 const { taken, scheduled } = props.payload;
-                                return [`${taken} of ${scheduled} ${scheduled === 1 ? "dose" : "doses"} taken (${value}%)`, "Adherence"];
+                                return [`${value}% adherence (${taken} of ${scheduled} ${scheduled === 1 ? "dose" : "doses"})`, ""];
                               }}
                             />
-                            <Bar dataKey="adherence" fill="#7C6BAE" radius={[0, 4, 4, 0]} />
-                          </BarChart>
+                            {/* the same two reference levels, in one neutral colour: no grading */}
+                            <ReferenceLine
+                              y={75}
+                              stroke={tok("control")}
+                              strokeDasharray="3 3"
+                              label={{ value: "75%", position: "right", fontSize: 12, fill: tok("ink2") }}
+                            />
+                            <ReferenceLine
+                              y={90}
+                              stroke={tok("control")}
+                              strokeDasharray="3 3"
+                              label={{ value: "90%", position: "right", fontSize: 12, fill: tok("ink2") }}
+                            />
+                            <Line
+                              type={curveCatmullRom.alpha(0.5)}
+                              dataKey="percentage"
+                              stroke={tok("accent")}
+                              strokeWidth={2}
+                              // a year of dots is a smear; past a month the line speaks alone
+                              dot={dailyAdherence.length > 31 ? false : { r: 3, fill: tok("accent"), strokeWidth: 0 }}
+                            />
+                          </LineChart>
                         </ResponsiveContainer>
-                      </div>
-
-                      {/* Chart 2 — daily adherence trend (only meaningful with 2+ days) */}
-                      {dailyAdherence.length > 1 && (
-                        <div className="p-4 rounded-2xl" style={card}>
-                          <p className="text-sm font-medium mb-4" style={{ color: "white" }}>
-                            Daily adherence trend
-                          </p>
-                          <ResponsiveContainer width="100%" height={200}>
-                            <LineChart
-                              data={dailyAdherence}
-                              margin={{ top: 5, right: 32, left: 0, bottom: 0 }}
-                            >
-                              <XAxis dataKey="date" tick={{ fontSize: 12, fill: "rgba(255,255,255,0.8)" }} />
-                              <YAxis
-                                domain={[0, 100]}
-                                width={36}
-                                tick={{ fontSize: 12, fill: "rgba(255,255,255,0.8)" }}
-                                tickFormatter={(v) => `${v}%`}
-                              />
-                              <Tooltip
-                                formatter={(value, _name, props) => {
-                                  const { taken, scheduled } = props.payload;
-                                  return [`${value}% adherence (${taken} of ${scheduled} ${scheduled === 1 ? "dose" : "doses"})`, ""];
-                                }}
-                              />
-                              <ReferenceLine
-                                y={75}
-                                stroke="#C4A882"
-                                strokeDasharray="3 3"
-                                label={{ value: "75%", position: "right", fontSize: 12, fill: "#C4A882" }}
-                              />
-                              <ReferenceLine
-                                y={90}
-                                stroke="#A9D8B4"
-                                strokeDasharray="3 3"
-                                label={{ value: "90%", position: "right", fontSize: 12, fill: "#A9D8B4" }}
-                              />
-                              <Line
-                                type={curveCatmullRom.alpha(0.5)}
-                                dataKey="percentage"
-                                stroke="#8FAF9B"
-                                strokeWidth={2}
-                                // a year of dots is a smear; past a month the line speaks alone
-                                dot={dailyAdherence.length > 31 ? false : { r: 3, fill: "#8FAF9B", strokeWidth: 0 }}
-                              />
-                            </LineChart>
-                          </ResponsiveContainer>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              );
-            })()}
-          </>
-        )}
-      </div>
-
+                      </Card>
+                    )}
+                  </>
+                )}
+              </section>
+            );
+          })()}
+        </>
+      )}
 
       {tips.show && <TipsOverlay screen="trends" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
 
@@ -454,7 +537,7 @@ function TrendsPage() {
           onChanged={() => { fetchFlares(); setReload((n) => n + 1); }}
         />
       )}
-    </div>
+    </Screen>
   );
 }
 

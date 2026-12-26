@@ -11,9 +11,12 @@ import { useRegisterOverlay } from "../../lib/overlayStack";
  * keyboard. Android back cancels. The scrim is a sibling of the card and not
  * accessible, so a screen reader stays inside the card
  * (accessibilityViewIsModal). `error` is an alert above the body, in caution.
+ * Without `onSave` there is no Save (a sheet that only lists); `cancelLabel`
+ * renames the left action ("Close"); `canSave={false}` disables Save.
  */
 export default function Sheet({
   visible, title, onCancel, onSave, saveLabel = "Save", busy = false, error, children,
+  cancelLabel = "Cancel", canSave = true,
 }) {
   const { c, radius, size, space } = useTheme();
   const insets = useSafeAreaInsets();
@@ -55,24 +58,26 @@ export default function Sheet({
             <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: space[5], paddingVertical: space[1] }}>
               <View style={{ flex: 1, alignItems: "flex-start" }}>
                 <Pressable accessibilityRole="button" onPress={onCancel} disabled={busy} style={headerButton}>
-                  <Text style={{ color: c.accent, fontSize: 16, lineHeight: 21 }}>Cancel</Text>
+                  <Text style={{ color: c.accent, fontSize: 16, lineHeight: 21 }}>{cancelLabel}</Text>
                 </Pressable>
               </View>
               <Text accessibilityRole="header" style={[textStyle("cardTitle"), { color: c.ink, textAlign: "center", flexShrink: 1 }]}>
                 {title}
               </Text>
               <View style={{ flex: 1, alignItems: "flex-end" }}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: busy, busy }}
-                  onPress={onSave}
-                  disabled={busy}
-                  style={[headerButton, { opacity: busy ? 0.55 : 1 }]}
-                >
-                  <Text style={{ color: c.accent, fontSize: 16, lineHeight: 21, fontWeight: "700" }}>
-                    {busy ? "Saving…" : saveLabel}
-                  </Text>
-                </Pressable>
+                {onSave ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: busy || !canSave, busy }}
+                    onPress={onSave}
+                    disabled={busy || !canSave}
+                    style={[headerButton, { opacity: busy || !canSave ? 0.55 : 1 }]}
+                  >
+                    <Text style={{ color: c.accent, fontSize: 16, lineHeight: 21, fontWeight: "700" }}>
+                      {busy ? "Saving…" : saveLabel}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             </View>
             {error ? (

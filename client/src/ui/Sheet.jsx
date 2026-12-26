@@ -20,9 +20,12 @@ const headerButton = {
  * the title centred, Save right. It is labelled by its title, traps focus,
  * cancels on Escape or a click on the scrim, and gives focus back to its opener.
  * `error` shows above the body as an alert, in caution (never an error red).
+ * Without `onSave` there is no Save (a sheet that only lists); `cancelLabel`
+ * renames the left action ("Close"); `canSave={false}` disables Save.
  */
 export default function Sheet({
   visible, title, onCancel, onSave, saveLabel = "Save", busy = false, error, children,
+  cancelLabel = "Cancel", canSave = true,
 }) {
   const titleId = useId();
   const ref = useModal(visible, onCancel);
@@ -61,18 +64,20 @@ export default function Sheet({
       >
         <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", padding: `${space[3]}px ${space[5]}px` }}>
           <button type="button" onClick={onCancel} disabled={busy} style={{ ...headerButton, justifySelf: "start" }}>
-            Cancel
+            {cancelLabel}
           </button>
           <h2 id={titleId} style={{ ...textStyle("cardTitle"), color: c("ink"), margin: 0, textAlign: "center" }}>{title}</h2>
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={busy}
-            aria-busy={busy || undefined}
-            style={{ ...headerButton, fontWeight: 700, justifySelf: "end", opacity: busy ? 0.55 : 1 }}
-          >
-            {busy ? "Saving…" : saveLabel}
-          </button>
+          {onSave ? (
+            <button
+              type="button"
+              onClick={onSave}
+              disabled={busy || !canSave}
+              aria-busy={busy || undefined}
+              style={{ ...headerButton, fontWeight: 700, justifySelf: "end", opacity: busy || !canSave ? 0.55 : 1 }}
+            >
+              {busy ? "Saving…" : saveLabel}
+            </button>
+          ) : <span />}
         </div>
         {error ? (
           <p role="alert" style={{ ...textStyle("secondary"), fontWeight: 600, color: c("caution"), margin: 0, padding: `0 ${space[7]}px ${space[5]}px` }}>

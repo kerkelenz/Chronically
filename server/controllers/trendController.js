@@ -1,7 +1,7 @@
 const { Op } = require("sequelize");
 const CheckIn = require("../models/CheckIn");
 const {
-  isYmd, dayCount, previousWindow, dailyMeans, comparePeriods, roundedDays, MIN_COMPARE_DAYS,
+  isYmd, dayCount, previousWindow, dailyMeans, comparePeriods, roundedDays, topSymptoms, MIN_COMPARE_DAYS,
 } = require("../lib/trends");
 
 // getTrendSummary handles GET /api/trends/summary?startDate&endDate
@@ -19,7 +19,7 @@ const getTrendSummary = async (req, res) => {
 
     const [rows, any] = await Promise.all([
       CheckIn.findAll({
-        attributes: ["date", "painLevel", "moodLevel", "energyLevel", "anxietyLevel", "appetiteLevel", "sleepLevel"],
+        attributes: ["date", "painLevel", "moodLevel", "energyLevel", "anxietyLevel", "appetiteLevel", "sleepLevel", "symptoms"],
         where: { userId: uid, date: { [Op.between]: [prevStartDate, endDate] } },
         limit: 5000,
         raw: true,
@@ -34,6 +34,8 @@ const getTrendSummary = async (req, res) => {
       comparison: comparePeriods(rows, { startDate, endDate }).metrics,
       minDays: MIN_COMPARE_DAYS,
       everLogged: Boolean(any),
+      // the range's most logged symptoms, counted once per day (shown on Trends)
+      topSymptoms: topSymptoms(rows, { startDate, endDate }),
     });
   } catch (error) {
     console.error("Get trend summary error:", error);

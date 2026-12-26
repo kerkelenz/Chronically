@@ -2,15 +2,17 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Path, Circle, Line, Text as SvgText } from "react-native-svg";
 import { catmullRomPath } from "../lib/curve";
+import { useTheme } from "../theme/useTheme";
 
 const CHART_HEIGHT = 200;
 const PAD = { left: 38, right: 10, top: 14, bottom: 22 };
 const GRID_VALUES = [0, 50, 100];
+// reference lines at the same two thresholds as before, in neutral ink:
+// they mark a level, they do not grade the line
 const REF_LINES = [
-  { value: 75, color: "#C4A882", label: "75%" },
-  { value: 90, color: "#A9D8B4", label: "90%" },
+  { value: 75, label: "75%" },
+  { value: 90, label: "90%" },
 ];
-const LINE_COLOR = "#8FAF9B";
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -32,6 +34,8 @@ function getXLabelIndices(n) {
 }
 
 export default function AdherenceLineChart({ data, width }) {
+  const { c } = useTheme();
+  const LINE_COLOR = c.accent;
   const height = CHART_HEIGHT;
   const plotW = width - PAD.left - PAD.right;
   const plotH = height - PAD.top - PAD.bottom;
@@ -59,16 +63,15 @@ export default function AdherenceLineChart({ data, width }) {
                 y1={gy}
                 x2={width - PAD.right}
                 y2={gy}
-                stroke="rgba(255,255,255,0.15)"
+                stroke={c.line}
                 strokeWidth={1}
               />
               <SvgText
                 x={PAD.left - 4}
-                y={gy + 3}
-                fontSize={9}
-                fill="rgba(255,255,255,0.7)"
+                y={gy + 4}
+                fontSize={11}
+                fill={c.ink2}
                 textAnchor="end"
-                fontFamily="Lato_400Regular"
               >
                 {v}%
               </SvgText>
@@ -77,7 +80,7 @@ export default function AdherenceLineChart({ data, width }) {
         })}
 
         {/* Reference lines (dashed) — drawn behind the data line */}
-        {REF_LINES.map(({ value, color, label }) => {
+        {REF_LINES.map(({ value, label }) => {
           const ry = yFn(value);
           return (
             <React.Fragment key={value}>
@@ -86,19 +89,16 @@ export default function AdherenceLineChart({ data, width }) {
                 y1={ry}
                 x2={width - PAD.right}
                 y2={ry}
-                stroke={color}
+                stroke={c.control}
                 strokeWidth={1}
                 strokeDasharray="4,3"
-                opacity={0.7}
               />
               <SvgText
                 x={width - PAD.right - 2}
                 y={ry - 3}
-                fontSize={9}
-                fill={color}
+                fontSize={11}
+                fill={c.ink2}
                 textAnchor="end"
-                fontFamily="Lato_400Regular"
-                opacity={0.9}
               >
                 {label}
               </SvgText>
@@ -112,10 +112,9 @@ export default function AdherenceLineChart({ data, width }) {
             key={i}
             x={xFn(i)}
             y={height - 4}
-            fontSize={9}
-            fill="rgba(255,255,255,0.6)"
+            fontSize={11}
+            fill={c.ink2}
             textAnchor="middle"
-            fontFamily="Lato_400Regular"
           >
             {formatShortDate(data[i].date)}
           </SvgText>

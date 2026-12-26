@@ -13,9 +13,41 @@ import { useTheme, textStyle } from "../../theme/useTheme";
  * `card` with a 1px `line` border, selected on `accentSoft` with a tick; 4px
  * of vertical hit slop takes it to 44. It may carry `onRemove` too, as a
  * separate button named by `removeLabel` (default "Remove <label>").
+ *
+ * `variant="metric"` is a chart's series toggle: selected on `accentSoft` with
+ * `ink` text and a short line swatch in `swatchColor`; unselected with a 1px
+ * `line` border, `ink2` text and no swatch. Hit slop takes it to 44.
  */
-export default function Chip({ label, onRemove, onPress, selected = false, variant, removeLabel }) {
+export default function Chip({ label, onRemove, onPress, selected = false, variant, removeLabel, swatchColor }) {
   const { c, radius, size, space } = useTheme();
+
+  if (onPress && variant === "metric") {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected }}
+        onPress={onPress}
+        hitSlop={{ top: (size.touch - 36) / 2, bottom: (size.touch - 36) / 2 }}
+        style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          alignSelf: "flex-start",
+          gap: space[2],
+          minHeight: 36,
+          paddingHorizontal: space[5],
+          borderRadius: 18,
+          borderWidth: 1,
+          borderColor: selected ? c.accentSoft : c.line,
+          backgroundColor: selected ? c.accentSoft : "transparent",
+          opacity: pressed ? 0.8 : 1,
+        })}
+      >
+        {selected ? <View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: swatchColor ?? c.accent }} /> : null}
+        <Text style={[textStyle("caption"), { color: selected ? c.ink : c.ink2, fontWeight: selected ? "600" : "400" }]}>{label}</Text>
+      </Pressable>
+    );
+  }
 
   if (onPress && variant === "outline") {
     const ink = selected ? c.accentSoftInk : c.ink;

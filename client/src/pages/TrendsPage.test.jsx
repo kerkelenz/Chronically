@@ -4,9 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import TrendsPage from "./TrendsPage";
 import { exportDoctorReport } from "../utils/exportReport";
+import { formatComparison } from "../utils/trendHelpers";
 
 // ── a fake API that answers per window, and can hold a response back ────────
-const api = vi.hoisted(() => ({ calls: [], hold: null, release: null, insights: { cards: [], meta: { message: "Nothing yet", sleepHint: false } } }));
+const api = vi.hoisted(() => ({
+  calls: [], hold: null, release: null, insights: { cards: [], meta: { message: "Nothing yet", sleepHint: false } },
+  topSymptoms: [], postError: null, posts: [],
+}));
 
 const summaryFor = (startDate, endDate) => {
   const days = startDate === "2026-10-03"
@@ -24,6 +28,7 @@ const summaryFor = (startDate, endDate) => {
     },
     minDays: 5,
     everLogged: true,
+    topSymptoms: api.topSymptoms,
   };
 };
 
@@ -55,8 +60,15 @@ vi.mock("axios", () => ({
       if (url.endsWith("/api/insights")) return { data: api.insights };
       return { data: {} };
     }),
+    post: vi.fn(async (url, body) => {
+      api.posts.push([url, body]);
+      if (api.postError) throw api.postError;
+      return { data: {} };
+    }),
   },
 }));
+// the mascot, made findable: it must not appear on Trends
+vi.mock("../components/ChronicleMark", () => ({ default: () => <span data-testid="chronicle-mark" /> }));
 vi.mock("../utils/exportReport", () => ({ exportDoctorReport: vi.fn(async () => {}) }));
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ token: "t", user: { id: 1, username: "Megan" }, logout: vi.fn() }) }));
 
@@ -74,13 +86,18 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   exportDoctorReport.mockClear();
   localStorage.clear();
-  Object.assign(api, { calls: [], hold: null, release: null, insights: { cards: [], meta: { message: "Nothing yet", sleepHint: false } } });
+  Object.assign(api, {
+    calls: [], hold: null, release: null, insights: { cards: [], meta: { message: "Nothing yet", sleepHint: false } },
+    topSymptoms: [], postError: null, posts: [],
+  });
 });
 afterEach(() => vi.useRealTimers());
 
 describe("Trends range picker", () => {
   it("reads 7 days / 30 days / 90 days / 1 year, with 30 selected on open", async () => {
     await open();
+    const range = screen.getByRole("group", { name: "Time range" });
+    expect(within(range).getAllByRole("button").map((b) => b.textContent)).toEqual(["7 days", "30 days", "90 days", "1 year"]);
     expect(["7 days", "30 days", "90 days", "1 year"].map((n) => pill(n).getAttribute("aria-pressed")))
       .toEqual(["false", "true", "false", "false"]);
     // one request each, for the 30 days ending today
@@ -130,8 +147,15 @@ describe("annotations", () => {
   it("the chart is described in one sentence for a screen reader", async () => {
     await open();
     expect(screen.getByRole("group", {
-      name: "Last 30 days. 1 flare: Since Oct 2 · ongoing. 1 medication change. 1 appointment.",
+      name: "Last 30 days. 1 flare: Since Oct 2 · ongoing. 1 medication change. 1 appointment. Energy from 3.0 to 4.0. Mood from 3.0 to 4.0.",
     })).toBeTruthy();
+  });
+
+  it("the card names the range and counts the days with check-ins", async () => {
+    await open();
+    expect(screen.getByRole("heading", { name: "Sep 10 to Oct 9" })).toBeTruthy();
+    expect(screen.getByText("2 days with check-ins")).toBeTruthy();
+    expect(screen.getByText("Higher on the chart is a better day, for every measure.")).toBeTruthy();
   });
 
   it("tapping a marker opens its list; Escape closes it", async () => {
@@ -154,10 +178,15 @@ describe("annotations", () => {
 });
 
 describe("period comparison", () => {
-  it("rows for comparable metrics only, then one line for the rest", async () => {
+  it("rows for comparable metrics only, each named by formatComparison, then one line for the rest", async () => {
     await open();
-    expect(screen.getByText("Energy averaged 3.7 these 30 days vs 2.8 the 30 days before (6 vs 5 days logged)")).toBeTruthy();
-    expect(screen.getByText("Mood averaged 3.5 these 30 days vs 3.0 the 30 days before (6 vs 5 days logged)")).toBeTruthy();
+    const row = (cur, prev, cd, pd) => ({ current: { mean: cur, days: cd }, previous: { mean: prev, days: pd } });
+    const energy = screen.getByRole("group", { name: formatComparison("Energy", row(3.7, 2.8, 6, 5), 30) });
+    expect(energy.getAttribute("aria-label")).toBe("Energy averaged 3.7 these 30 days vs 2.8 the 30 days before (6 vs 5 days logged)");
+    expect(within(energy).getByText("3.7 vs 2.8")).toBeTruthy();
+    expect(within(energy).getByText("6 vs 5 days logged")).toBeTruthy();
+    expect(screen.getByRole("group", { name: formatComparison("Mood", row(3.5, 3, 6, 5), 30) })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: /^Anxiety averaged/ })).toBeNull();
     expect(screen.getByText("Not enough days to compare yet for pain, anxiety, appetite, and sleep.")).toBeTruthy();
     expect(screen.getByText("Averages on the 1–5 scale, where 5 is best for every metric.")).toBeTruthy();
   });
@@ -166,7 +195,7 @@ describe("period comparison", () => {
 describe("Your flares", () => {
   it("carries the trends.flares tip anchor", async () => {
     await open();
-    expect(screen.getByRole("button", { name: "Your flares" }).getAttribute("data-tip")).toBe("trends.flares");
+    expect(screen.getByRole("button", { name: "Your flares" }).closest("[data-tip]").getAttribute("data-tip")).toBe("trends.flares");
   });
 
   it("with no flares: says where flares come from, and adding a past one is right there", async () => {
@@ -219,10 +248,86 @@ describe("doctor report", () => {
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Doctor report" }));
     await userEvent.click(await screen.findByRole("button", { name: "Export" }));
-    const busy = await screen.findByRole("button", { name: "Preparing…" });
+    const busy = await screen.findByRole("button", { name: "Doctor report, preparing…" });
     expect(busy.disabled).toBe(true);
+    expect(within(busy).getByText("Preparing…")).toBeTruthy();
     fail(new Error("boom"));
     expect(await screen.findByText("Failed to prepare report. Please try again.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Doctor report" }).disabled).toBe(false);
+  });
+});
+
+describe("patterns", () => {
+  it("is headed Patterns; the empty state is the server's message, and no mascot", async () => {
+    await open();
+    expect(await screen.findByRole("heading", { name: "Patterns" })).toBeTruthy();
+    expect(screen.getByText("Nothing yet")).toBeTruthy();
+    expect(screen.queryByTestId("chronicle-mark")).toBeNull();
+  });
+
+  it("a card names its family above the headline, and keeps its sample counts", async () => {
+    api.insights = { cards: [{ id: "f1-fatigue-energy", family: "symptom", headline: "Lower energy on Fatigue days", body: "Energy averaged 2.1 on Fatigue days vs 3.4 on other days.", evidence: "Based on 8 and 22 days" }], meta: { message: null, sleepHint: true } };
+    await open();
+    const headline = await screen.findByRole("heading", { name: "Lower energy on Fatigue days" });
+    const card = headline.closest("[data-tip]");
+    expect(card.getAttribute("data-tip")).toBe("trends.insightCard");
+    expect(within(card).getByText("Energy")).toBeTruthy();
+    expect(within(card).getByText("Based on 8 and 22 days")).toBeTruthy();
+    expect(screen.getByText("Answering the sleep question unlocks sleep insights.")).toBeTruthy();
+  });
+});
+
+describe("most logged symptoms", () => {
+  it("lists the server's symptoms, counted in days", async () => {
+    api.topSymptoms = [{ name: "Fatigue", days: 11 }, { name: "Nausea", days: 1 }];
+    await open();
+    expect(await screen.findByRole("heading", { name: "Most logged symptoms" })).toBeTruthy();
+    expect(screen.getByText("on 11 days")).toBeTruthy();
+    expect(screen.getByText("on 1 day")).toBeTruthy();
+    expect(screen.getByText("Counted once per day, in the selected range.")).toBeTruthy();
+  });
+
+  it("is absent when the range has none", async () => {
+    await open();
+    expect(screen.queryByRole("heading", { name: "Most logged symptoms" })).toBeNull();
+  });
+});
+
+describe("metric toggles", () => {
+  const chart = () => screen.getByRole("group", { name: /^Last 30 days\./ }).getAttribute("aria-label");
+
+  it("one per metric with data; turning one off hides its series; the last stays on", async () => {
+    await open();
+    const toggles = within(screen.getByRole("group", { name: "Measures on the chart" })).getAllByRole("button");
+    expect(toggles.map((b) => b.textContent)).toEqual(["Energy", "Mood"]);
+    expect(toggles.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "true"]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Mood" }));
+    expect(screen.getByRole("button", { name: "Mood" }).getAttribute("aria-pressed")).toBe("false");
+    expect(chart()).toContain("Energy from 3.0 to 4.0.");
+    expect(chart()).not.toContain("Mood from");
+
+    // Energy is the last one on: it can't be turned off
+    await userEvent.click(screen.getByRole("button", { name: "Energy" }));
+    expect(screen.getByRole("button", { name: "Energy" }).getAttribute("aria-pressed")).toBe("true");
+    expect(chart()).toContain("Energy from 3.0 to 4.0.");
+  });
+});
+
+describe("the flares sheet", () => {
+  it("a 409 from the server shows its message in the sheet, which stays open", async () => {
+    const message = "There's already an ongoing flare. End it before starting another.";
+    api.postError = Object.assign(new Error("conflict"), { response: { status: 409, data: { error: message } } });
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Your flares" }));
+    const sheet = await screen.findByRole("dialog", { name: "Your flares" });
+    expect(within(sheet).getByRole("button", { name: "Close" })).toBeTruthy();
+    expect(within(sheet).queryByRole("button", { name: "Save" })).toBeNull(); // no form open, no Save
+    await userEvent.click(within(sheet).getByRole("button", { name: "Add a past flare" }));
+    const form = await screen.findByRole("dialog", { name: "Add a past flare" });
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    expect((await within(form).findByRole("alert")).textContent).toBe(message);
+    expect(screen.getByRole("dialog", { name: "Add a past flare" })).toBeTruthy();
+    expect(api.posts).toHaveLength(1);
   });
 });

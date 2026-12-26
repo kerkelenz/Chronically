@@ -1,17 +1,7 @@
 import { useCallback, useRef, useState } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  ActivityIndicator,
-  TouchableOpacity,
-  RefreshControl,
-  useWindowDimensions,
-} from "react-native";
+import { View, Text, ActivityIndicator, RefreshControl, useWindowDimensions } from "react-native";
 import { useFocusEffect } from "expo-router";
-import ScreenBackground from "../../components/ScreenBackground";
-import MetricsLineChart from "../../components/MetricsLineChart";
+import MetricsLineChart, { CHART_METRICS } from "../../components/MetricsLineChart";
 import AdherenceBars from "../../components/AdherenceBars";
 import AdherenceLineChart from "../../components/AdherenceLineChart";
 import api from "../../lib/api";
@@ -23,7 +13,6 @@ import {
   dayIndex, formatComparison, comparisonTitle, comparisonFootnote, emptyRangeText,
   COMPARISON_CAPTION, COMPARISON_NONE,
 } from "../../theme/trendHelpers";
-import ChronicleMark from "../../components/ChronicleMark";
 import TipAnchor from "../../components/TipAnchor";
 import TipsOverlay from "../../components/TipsOverlay";
 import { useScreenTips } from "../../lib/tipsStore";
@@ -31,7 +20,11 @@ import { useAuth } from "../../context/AuthContext";
 import { useDoctorReport } from "../../lib/useDoctorReport";
 import ReportOptionsSheet from "../../components/ReportOptionsSheet";
 import { useTipScroll } from "../../lib/tipAnchors";
-import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
+import {
+  Screen, LargeTitle, Card, ListGroup, ListRow, SectionHeading, Button, SegmentedControl, Chip,
+} from "../../components/ui";
+import { useTheme, textStyle } from "../../theme/useTheme";
+
 // Adherence via the shared computed-missed engine math, so the charts, the
 // cabinet dots, and the doctor report can never disagree. Follows the range.
 function getAdherenceView(medications, medLogs, win) {
@@ -51,11 +44,37 @@ function getAdherenceView(medications, medLogs, win) {
   return { medAdherence, dailyAdherence };
 }
 
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const oneDp = (v) => (typeof v === "number" ? v.toFixed(1) : "—");
+const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// "Nov 27", split from the string itself (never new Date(ymd), which reads UTC)
+const monDay = (ymd) => {
+  const [, m, d] = String(ymd).split("-").map(Number);
+  return `${MONTHS[m - 1]} ${d}`;
+};
+const rangeTitle = (win) => (win.days === 365 ? "Last 12 months" : `${monDay(win.startDate)} to ${monDay(win.endDate)}`);
+
+// A pattern card's family, in plain words, and the metric it concerns when it
+// concerns one (that metric's colour; otherwise the accent). From what the
+// server sends; the cards themselves are unchanged.
+const FAMILY_WORDS = { weekday: "Weekdays", adherence: "Medications", spoons: "Spoons", weather: "Weather", sleep: "Sleep" };
+function patternFamily(card) {
+  if (card.family === "symptom") {
+    const metric = String(card.id || "").split("-").pop();
+    if (CHART_METRICS.includes(metric)) return { word: cap(metric), metric };
+    return { word: "Symptoms", metric: null };
+  }
+  if (card.family === "sleep") return { word: "Sleep", metric: "sleep" };
+  return { word: FAMILY_WORDS[card.family] || null, metric: null };
+}
+
 // ── Screen ────────────────────────────────────────────────────────────────────
 
 export default function TrendsScreen() {
   const { width } = useWindowDimensions();
   const { user } = useAuth();
+  const { c, m, space } = useTheme();
   // the doctor report, the same export as Appointments
   const {
     exporting, exportError, customizeOpen, openCustomize, closeCustomize, customizeKey, reportPrefs, exportWith,
@@ -75,6 +94,8 @@ export default function TrendsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [insights, setInsights] = useState(null);
+  // the chart shows every metric by default; at least one stays on
+  const [selected, setSelected] = useState(CHART_METRICS);
   const requestId = useRef(0);
   const rangeRef = useRef(DEFAULT_RANGE_DAYS);
   const hasViewRef = useRef(false);
@@ -105,6 +126,8 @@ export default function TrendsScreen() {
       api.get("/api/insights").then((r) => setInsights(r.data)).catch(() => setInsights(null));
       api.get("/api/medications").then((r) => setMedications(r.data.medications || [])).catch(() => {});
       api.get("/api/appointments").then((r) => setAppointments(r.data.appointments || [])).catch(() => {});
+      // every flare, for "Your flares" and its count this year
+      fetchFlares();
     }
     const [summary, rangeFlares, changes, logs] = await Promise.all([
       api.get(`/api/trends/summary?${q}`).then((r) => r.data).catch(() => null),
@@ -148,9 +171,9 @@ export default function TrendsScreen() {
 
   // ── Derived ───────────────────────────────────────────────────────────────
 
-  // screenPad × 2 + cardPad × 2 = 40 + 32 = 72
-  const chartWidth = width - 72;
-  const hasActiveMeds = medications.some((m) => m.active);
+  // screen padding × 2 + card padding × 2 = 32 + 32
+  const chartWidth = width - 64;
+  const hasActiveMeds = medications.some((med) => med.active);
   const win = view?.win;
   const summary = view?.summary;
   const rows = summary ? summary.days.map((d) => ({ ...d, x: dayIndex(win.startDate, d.date) })) : [];
@@ -169,235 +192,269 @@ export default function TrendsScreen() {
   const notComparable = summary ? COMPARE_METRICS.filter((k) => !summary.comparison[k]?.comparable) : [];
   const adherence = view && view.logs ? getAdherenceView(medications, view.logs, win) : null;
 
+  // a day counts when it has any answer at all
+  const daysWithCheckIns = rows.filter((r) => CHART_METRICS.some((k) => r[k] != null)).length;
+  // a toggle only for a metric with something to draw in this range
+  const withData = CHART_METRICS.filter((k) => rows.some((r) => r[k] != null));
+  const shownRaw = selected.filter((k) => withData.includes(k));
+  // a new range may not have what was left switched on: show everything it has
+  const shown = shownRaw.length ? shownRaw : withData;
+  const toggleMetric = (k) => {
+    if (shown.includes(k)) {
+      if (shown.length === 1) return; // the last one stays on
+      setSelected(shown.filter((x) => x !== k));
+    } else {
+      setSelected(CHART_METRICS.filter((x) => x === k || shown.includes(x)));
+    }
+  };
+
+  const thisYear = localToday().slice(0, 4);
+  const flaresThisYear = flares.filter((f) => String(f.startDate).slice(0, 4) === thisYear).length;
+  const topSymptoms = summary?.topSymptoms || [];
+
+  const footnote = (text) => (
+    <Text style={[textStyle("footnote"), { color: c.ink2 }]}>{text}</Text>
+  );
+  const dot = (metric) => (
+    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: metric ? m[metric] : c.accent }} />
+  );
+
   // ── Loading ───────────────────────────────────────────────────────────────
 
   if (loading) {
     return (
-      <ScreenBackground edges={["top", "left", "right"]}>
-        <View style={styles.loadingCenter}>
-          <View style={styles.loadingPanel}>
-            <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
-            <Text style={styles.loadingText}>Loading your trends…</Text>
-            <Text style={styles.loadingHint}>
-              The server may take a moment to wake up.
-            </Text>
-          </View>
+      <Screen scroll={false}>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space[5] }}>
+          <ActivityIndicator size="large" color={c.accent} />
+          <Text style={[textStyle("body"), { color: c.ink }]}>Loading your trends…</Text>
+          <Text style={[textStyle("footnote"), { color: c.ink2, textAlign: "center" }]}>
+            The server may take a moment to wake up.
+          </Text>
         </View>
-      </ScreenBackground>
+      </Screen>
     );
   }
 
   // ── Main ──────────────────────────────────────────────────────────────────
 
   return (
-    <ScreenBackground edges={["top", "left", "right"]}>
-      <ScrollView
-        ref={tipScroll.scrollRef}
+    <>
+      <Screen
+        scrollRef={tipScroll.scrollRef}
         onScroll={tipScroll.onScroll}
-        scrollEventThrottle={16}
-        style={{ flex: 1 }}
-        contentContainerStyle={styles.scroll}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor="rgba(255,255,255,0.8)"
-          />
-        }
-        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.accent} />}
       >
-        {/* Page header + range pills (shared by all charts) */}
-        <View style={styles.pageHeader}>
-          <View style={styles.pageTitleRow}>
-            <Text style={styles.pageTitle}>Trends</Text>
-            <View style={styles.titleLinks}>
-              <TipAnchor id="trends.flares">
-                <TouchableOpacity
-                  onPress={() => { fetchFlares(); setShowFlares(true); }}
-                  style={styles.flareLinkBtn}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel="Your flares"
-                >
-                  <Text style={styles.flareLinkText}>Your flares</Text>
-                </TouchableOpacity>
-              </TipAnchor>
-              <TouchableOpacity
-                onPress={openCustomize}
-                disabled={exporting}
-                style={[styles.flareLinkBtn, exporting && styles.linkDisabled]}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="Doctor report"
-                accessibilityState={{ disabled: exporting, busy: exporting }}
-              >
-                <Text style={styles.flareLinkText}>{exporting ? "Preparing…" : "Doctor report"}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-        {exportError ? (
-          <Text style={styles.exportErrorText} accessibilityLiveRegion="polite">
-            Failed to prepare report. Please try again.
-          </Text>
-        ) : null}
+        <LargeTitle title="Trends" />
+
         <TipAnchor id="trends.range">
-        <View style={styles.timeframePills}>
-          {TREND_RANGES.map((r) => {
-            const selected = rangeDays === r.days;
-            return (
-              <TouchableOpacity
-                key={r.days}
-                style={[styles.pill, selected && styles.pillActive]}
-                onPress={() => chooseRange(r.days)}
-                activeOpacity={0.8}
-                hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                accessibilityLabel={r.label}
-              >
-                <Text style={[styles.pillText, selected && styles.pillTextActive]}>{r.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+          <SegmentedControl
+            label="Time range"
+            options={TREND_RANGES.map((r) => ({ value: r.days, label: r.label }))}
+            value={rangeDays}
+            onChange={chooseRange}
+          />
         </TipAnchor>
 
-        {error && (
-          <View style={[styles.card, styles.errorCard]}>
-            <Text style={styles.errorText}>{error}</Text>
-            <TouchableOpacity style={styles.retryBtn} onPress={onRefresh}>
-              <Text style={styles.retryText}>Retry</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        {error ? (
+          <Card>
+            <Text style={[textStyle("secondary"), { color: c.ink3, marginBottom: space[5] }]}>{error}</Text>
+            <Button kind="soft" label="Retry" onPress={onRefresh} />
+          </Card>
+        ) : null}
 
-        {/* ── Insights ─────────────────────────────────────────────────────── */}
-        {insights && (
-          <TipAnchor id="trends.insights">
-          <View style={styles.insightsSection}>
-            <Text style={styles.adherenceHeader}>Insights</Text>
-            {insights.cards.length > 0 ? (
-              insights.cards.map((card, i) => (
-                <TipAnchor key={card.id} id={i === 0 ? "trends.insightCard" : null}>
-                  <View style={styles.card}>
-                    <Text style={styles.insightHeadline}>{card.headline}</Text>
-                    <Text style={styles.insightBody}>{card.body}</Text>
-                    <Text style={styles.insightEvidence}>{card.evidence}</Text>
-                  </View>
-                </TipAnchor>
-              ))
-            ) : (
-              /* Chronicle keeps the empty state company. He appears only here —
-                 once there are real cards, they speak for themselves. */
-              <View style={[styles.card, styles.insightEmptyRow]}>
-                <ChronicleMark size={36} />
-                <Text style={[styles.insightBody, styles.insightEmptyText]}>
-                  {insights.meta.message}
-                </Text>
-              </View>
-            )}
-            {insights.cards.length > 0 && (
-              <Text style={styles.insightHint}>
-                Patterns from your own check-ins, not medical advice.
-              </Text>
-            )}
-            {insights.meta.sleepHint && (
-              <Text style={styles.insightHint}>
-                Answering the sleep question unlocks sleep insights.
-              </Text>
-            )}
-          </View>
-          </TipAnchor>
-        )}
-
-        {/* ── Health metrics chart ─────────────────────────────────────────── */}
+        {/* ── Chart, then the comparison — dimmed together while switching ── */}
         {summary && !summary.everLogged ? (
-          <View style={styles.card}>
-            <Text style={styles.emptyText}>
+          <Card>
+            <Text style={[textStyle("secondary"), { color: c.ink2 }]}>
               Nothing to chart yet. Your trends appear here after your first check-in.
             </Text>
-          </View>
+          </Card>
         ) : summary ? (
-          <View style={{ opacity: switching ? 0.55 : 1 }}>
+          <View style={{ opacity: switching ? 0.55 : 1, gap: space.gap }}>
             <TipAnchor id="trends.chart">
-            <View style={styles.card}>
-              <Text style={styles.cardSubtitle}>
-                Energy · Mood · Pain · Anxiety · Appetite · Sleep
-              </Text>
-              {rows.length === 0 ? (
-                <Text style={styles.emptyText}>{emptyRangeText(win.days)}</Text>
-              ) : (
-                <MetricsLineChart
-                  data={rows}
-                  width={chartWidth}
-                  win={win}
-                  bands={annotations.bands}
-                  markers={annotations.markers}
-                />
-              )}
-            </View>
+              <Card>
+                <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space[5], flexWrap: "wrap" }}>
+                  <Text style={[textStyle("cardTitle"), { color: c.ink }]}>{rangeTitle(win)}</Text>
+                  {footnote(`${plural(daysWithCheckIns, "day")} with check-ins`)}
+                </View>
+                {rows.length === 0 ? (
+                  <Text style={[textStyle("secondary"), { color: c.ink2, marginTop: space[5] }]}>{emptyRangeText(win.days)}</Text>
+                ) : (
+                  <>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3], marginVertical: space[5] }}>
+                      {withData.map((k) => (
+                        <Chip
+                          key={k}
+                          variant="metric"
+                          label={cap(k)}
+                          swatchColor={m[k]}
+                          selected={shown.includes(k)}
+                          onPress={() => toggleMetric(k)}
+                        />
+                      ))}
+                    </View>
+                    <MetricsLineChart
+                      data={rows}
+                      width={chartWidth}
+                      win={win}
+                      bands={annotations.bands}
+                      markers={annotations.markers}
+                      shown={shown}
+                    />
+                    <View style={{ marginTop: space[3] }}>
+                      {footnote("Higher on the chart is a better day, for every measure.")}
+                    </View>
+                  </>
+                )}
+              </Card>
             </TipAnchor>
 
             {/* ── Period comparison — numbers and day counts only ─────────── */}
             {rows.length > 0 ? (
-              <View style={styles.card}>
-                <Text style={styles.compareTitle}>{comparisonTitle(win.days)}</Text>
-                <Text style={styles.compareCaption}>{COMPARISON_CAPTION}</Text>
+              <ListGroup>
+                <View style={{ paddingHorizontal: space[7], paddingTop: space[6], paddingBottom: space[3] }}>
+                  <Text accessibilityRole="header" style={[textStyle("cardTitle"), { color: c.ink }]}>{comparisonTitle(win.days)}</Text>
+                  {footnote(COMPARISON_CAPTION)}
+                </View>
                 {comparable.length === 0 ? (
-                  <Text style={styles.compareRow}>{COMPARISON_NONE}</Text>
+                  <View style={{ paddingHorizontal: space[7], paddingBottom: space[6] }}>
+                    <Text style={[textStyle("secondary"), { color: c.ink3 }]}>{COMPARISON_NONE}</Text>
+                  </View>
                 ) : (
                   <>
-                    {comparable.map((k) => (
-                      <Text key={k} style={styles.compareRow}>
-                        {formatComparison(k.charAt(0).toUpperCase() + k.slice(1), summary.comparison[k], win.days)}
-                      </Text>
-                    ))}
+                    {comparable.map((k) => {
+                      const row = summary.comparison[k];
+                      return (
+                        <ListRow
+                          key={k}
+                          leading={dot(k)}
+                          label={cap(k)}
+                          accessibilityLabel={formatComparison(cap(k), row, win.days)}
+                          trailing={
+                            <View style={{ alignItems: "flex-end" }}>
+                              <Text style={[textStyle("secondary"), { color: c.ink, fontWeight: "600" }]}>
+                                {`${oneDp(row.current.mean)} vs ${oneDp(row.previous.mean)}`}
+                              </Text>
+                              {footnote(`${row.current.days} vs ${row.previous.days} days logged`)}
+                            </View>
+                          }
+                        />
+                      );
+                    })}
                     {notComparable.length > 0 ? (
-                      <Text style={styles.compareFoot}>{comparisonFootnote(notComparable)}</Text>
+                      <View style={{ paddingHorizontal: space[7], paddingVertical: space[5], borderTopWidth: 1, borderTopColor: c.line }}>
+                        {footnote(comparisonFootnote(notComparable))}
+                      </View>
                     ) : null}
                   </>
                 )}
-              </View>
+              </ListGroup>
             ) : null}
           </View>
         ) : null}
 
-        {/* ── Medication adherence section — follows the range, no markers ── */}
-        {adherence && hasActiveMeds && (() => {
-          const { medAdherence, dailyAdherence } = adherence;
-          return (
-          <View style={{ opacity: switching ? 0.55 : 1 }}>
-            <Text style={styles.adherenceHeader}>Medication Adherence</Text>
+        {/* ── Flares and the doctor report ───────────────────────────────── */}
+        <View style={{ gap: space[2] }}>
+          <ListGroup>
+            <TipAnchor id="trends.flares">
+              <ListRow
+                first
+                label="Your flares"
+                value={flaresThisYear > 0 ? `${flaresThisYear} this year` : undefined}
+                chevron
+                accessibilityLabel={flaresThisYear > 0 ? `Your flares, ${flaresThisYear} this year` : "Your flares"}
+                onPress={() => { fetchFlares(); setShowFlares(true); }}
+              />
+            </TipAnchor>
+            <ListRow
+              label="Doctor report"
+              value={exporting ? "Preparing…" : undefined}
+              chevron
+              accessibilityLabel={exporting ? "Doctor report, preparing" : "Doctor report"}
+              onPress={exporting ? undefined : openCustomize}
+            />
+          </ListGroup>
+          {exportError ? (
+            <Text style={[textStyle("caption"), { color: c.caution, fontWeight: "600", paddingHorizontal: space[7] }]} accessibilityLiveRegion="polite">
+              Failed to prepare report. Please try again.
+            </Text>
+          ) : null}
+        </View>
 
-            {medAdherence.length === 0 ? (
-              <View style={styles.card}>
-                <Text style={styles.emptyText}>
-                  No medication data for this period.
-                </Text>
+        {/* ── Patterns ───────────────────────────────────────────────────── */}
+        {insights ? (
+          <TipAnchor id="trends.insights">
+            <View style={{ gap: space.gap }}>
+              <SectionHeading title="Patterns" />
+              {insights.cards.length > 0 ? (
+                insights.cards.map((card, i) => {
+                  const fam = patternFamily(card);
+                  return (
+                    <TipAnchor key={card.id} id={i === 0 ? "trends.insightCard" : null}>
+                      <Card>
+                        {fam.word ? (
+                          <Text style={[textStyle("overline"), { color: fam.metric ? m[fam.metric] : c.accent }]}>{fam.word}</Text>
+                        ) : null}
+                        <Text style={[textStyle("cardTitle"), { color: c.ink, marginTop: space[1] }]}>{card.headline}</Text>
+                        <Text style={[textStyle("secondary"), { color: c.ink3, marginTop: space[2] }]}>{card.body}</Text>
+                        <Text style={[textStyle("caption"), { color: c.ink2, marginTop: space[3] }]}>{card.evidence}</Text>
+                      </Card>
+                    </TipAnchor>
+                  );
+                })
+              ) : (
+                <Card>
+                  <Text style={[textStyle("secondary"), { color: c.ink3 }]}>{insights.meta.message}</Text>
+                </Card>
+              )}
+              {insights.cards.length > 0 ? footnote("Patterns from your own check-ins, not medical advice.") : null}
+              {insights.meta.sleepHint ? footnote("Answering the sleep question unlocks sleep insights.") : null}
+            </View>
+          </TipAnchor>
+        ) : null}
+
+        {/* ── Most logged symptoms, in the selected range ────────────────── */}
+        {topSymptoms.length > 0 ? (
+          <View style={{ gap: space.gap, opacity: switching ? 0.55 : 1 }}>
+            <SectionHeading title="Most logged symptoms" />
+            <View style={{ gap: space[2] }}>
+              <ListGroup>
+                {topSymptoms.map((s, i) => (
+                  <ListRow key={s.name} first={i === 0} label={s.name} value={`on ${plural(s.days, "day")}`} />
+                ))}
+              </ListGroup>
+              <View style={{ paddingHorizontal: space[7] }}>
+                {footnote("Counted once per day, in the selected range.")}
               </View>
+            </View>
+          </View>
+        ) : null}
+
+        {/* ── Medications — follows the range, no markers ────────────────── */}
+        {adherence && hasActiveMeds ? (
+          <View style={{ gap: space.gap, opacity: switching ? 0.55 : 1 }}>
+            <SectionHeading title="Medications" />
+            {adherence.medAdherence.length === 0 ? (
+              <Card>
+                <Text style={[textStyle("secondary"), { color: c.ink2 }]}>No medication data for this period.</Text>
+              </Card>
             ) : (
               <>
-                <View style={styles.card}>
-                  <Text style={styles.cardTitle}>Adherence by medication</Text>
-                  <AdherenceBars data={medAdherence} />
-                </View>
-
-                {dailyAdherence.length > 1 && (
-                  <View style={styles.card}>
-                    <Text style={styles.cardTitle}>Daily adherence trend</Text>
-                    <AdherenceLineChart
-                      data={dailyAdherence}
-                      width={chartWidth}
-                    />
-                  </View>
-                )}
+                <Card>
+                  <Text style={[textStyle("cardTitle"), { color: c.ink, marginBottom: space[6] }]}>Adherence by medication</Text>
+                  <AdherenceBars data={adherence.medAdherence} />
+                </Card>
+                {adherence.dailyAdherence.length > 1 ? (
+                  <Card>
+                    <Text style={[textStyle("cardTitle"), { color: c.ink, marginBottom: space[6] }]}>Daily adherence trend</Text>
+                    <AdherenceLineChart data={adherence.dailyAdherence} width={chartWidth} />
+                  </Card>
+                ) : null}
               </>
             )}
           </View>
-          );
-        })()}
-      </ScrollView>
+        ) : null}
+      </Screen>
 
       {tips.show && (
         <TipsOverlay screen="trends" tipsSeen={tips.tipsSeen} onDone={tips.done} scroll={tipScroll} />
@@ -423,237 +480,6 @@ export default function TrendsScreen() {
           onChanged={() => { fetchFlares(); load(rangeRef.current); }}
         />
       ) : null}
-    </ScreenBackground>
+    </>
   );
 }
-
-// ── Styles ─────────────────────────────────────────────────────────────────────
-
-const styles = StyleSheet.create({
-  loadingPanel: {
-    alignItems: "center",
-    gap: 12,
-    padding: 24,
-    borderRadius: 20,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-  },
-  loadingCenter: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-    paddingHorizontal: 32,
-  },
-  loadingText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 16,
-    color: "rgba(255,255,255,0.85)",
-  },
-  loadingHint: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-  },
-  scroll: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 32,
-  },
-  pageHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  pageTitle: {
-    fontFamily: "PlayfairDisplay_500Medium",
-    fontSize: 28,
-    color: "white",
-  },
-  // wraps rather than shrinking: at 320pt with text scaled to 130% the links
-  // drop onto a second line under the title
-  pageTitleRow: {
-    flex: 1,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  titleLinks: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", marginLeft: "auto" },
-  linkDisabled: { opacity: 0.6 },
-  exportErrorText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: "rgba(255,255,255,0.85)",
-    marginBottom: 8,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    overflow: "hidden",
-    alignSelf: "flex-start",
-  },
-  flareLinkBtn: { minHeight: 44, justifyContent: "center", paddingLeft: 12 },
-  flareLinkText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: TEXT_SECONDARY,
-  },
-  timeframePills: {
-    flexDirection: "row",
-    gap: 6,
-    marginBottom: 16,
-  },
-  pill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
-  },
-  pillActive: {
-    backgroundColor: "#7C6BAE",
-    borderColor: "#7C6BAE",
-  },
-  pillText: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-  },
-  pillTextActive: {
-    color: "white",
-  },
-  insightEmptyRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  insightEmptyText: { flex: 1 },
-  card: {
-    backgroundColor: PANEL_BG,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    padding: 16,
-    marginBottom: 12,
-  },
-  errorCard: {
-    backgroundColor: "rgba(176,112,136,0.2)",
-    borderColor: "rgba(176,112,136,0.35)",
-    alignItems: "center",
-    gap: 10,
-  },
-  errorText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "rgba(255,255,255,0.85)",
-    textAlign: "center",
-  },
-  retryBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
-  },
-  retryText: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 13,
-    color: "white",
-  },
-  emptyText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: TEXT_SECONDARY,
-    lineHeight: 21,
-    textAlign: "center",
-    paddingVertical: 8,
-  },
-  cardSubtitle: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    marginBottom: 12,
-  },
-  cardTitle: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    marginBottom: 14,
-  },
-  adherenceHeader: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    marginTop: 4,
-    marginBottom: 10,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    alignSelf: "flex-start",
-    overflow: "hidden",
-  },
-  insightsSection: {
-    marginBottom: 4,
-  },
-  insightHeadline: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 15,
-    color: "white",
-  },
-  insightBody: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "rgba(255,255,255,0.8)",
-    lineHeight: 20,
-    marginTop: 4,
-  },
-  // the sample counts are always shown, so they are also readable
-  insightEvidence: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.85)",
-    marginTop: 6,
-  },
-  compareTitle: { fontFamily: "Lato_700Bold", fontSize: 14, color: "white" },
-  compareCaption: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    marginTop: 4,
-    marginBottom: 10,
-  },
-  compareRow: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "rgba(255,255,255,0.85)",
-    lineHeight: 20,
-    marginBottom: 6,
-  },
-  compareFoot: { fontFamily: "Lato_400Regular", fontSize: 12, color: TEXT_SECONDARY, marginTop: 2 },
-  insightHint: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-    marginBottom: 12,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    overflow: "hidden",
-    alignSelf: "center",
-  },
-});

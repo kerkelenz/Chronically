@@ -1,17 +1,27 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import axios from "axios";
-import FormModal, { ModalFooter, labelClass, ConfirmDialog, PLUM, SOFT_ERROR } from "./FormModal";
-import { formatFlareRange, localToday } from "../utils/flareHelpers";
+import { Sheet, Card, ListGroup, ListRow, Button, ConfirmDialog } from "../ui";
+import { c, textStyle } from "../theme/applyTheme";
+import { radius, size, space } from "../theme/tokens";
+import { formatFlareRange, flareSinceLabel, flareCardLabel, localToday } from "../utils/flareHelpers";
 
 const API = import.meta.env.VITE_API_URL;
-const PRIMARY = "#7C6BAE";
 const NOTE_MAX = 280;
 const NOTE_COUNTER_FROM = 240;
 
-const inputStyle = {
-  background: "rgba(255,255,255,0.15)",
-  border: "1px solid rgba(255,255,255,0.3)",
-  color: "white",
+const text = (name, color = "ink", extra) => ({ ...textStyle(name), color: c(color), margin: 0, ...extra });
+
+const fieldStyle = {
+  width: "100%",
+  boxSizing: "border-box",
+  minHeight: size.touch,
+  padding: `${space[3]}px ${space[5]}px`,
+  borderRadius: radius.button,
+  border: `1px solid ${c("line")}`,
+  background: c("bg"),
+  color: c("ink"),
+  fontSize: 16,
+  colorScheme: "light",
 };
 
 /**
@@ -22,8 +32,13 @@ const inputStyle = {
  *  - "start": Started + Note. Nothing opens it now: flares start at the end
  *             of a check-in, or from the list below
  *  - "ease":  the ongoing card's It's eased  → Ended
- *  - "list":  Trends → Your flares           → the history, and from it the
- *             full editor (Started, Ended, Still going, Note) and Add a past flare
+ *  - "list":  Trends → Your flares           → the ongoing flare, the history,
+ *             and from it the full editor (Started, Ended, Still going, Note)
+ *             and Add a past flare
+ *
+ * Built on the redesign's Sheet: Close (or Cancel) left, Save only while a
+ * form is open. Every failure — the server's one-ongoing-flare 409 included —
+ * shows in the sheet's error slot, and the sheet stays open.
  *
  * The mobile twin is mobile/components/FlaresSheet.jsx.
  */
@@ -32,6 +47,7 @@ export default function FlaresModal({
 }) {
   const today = localToday();
   const hdrs = { Authorization: `Bearer ${token}` };
+  const noteId = useId();
 
   // "list" | "start" | "ease" | "edit" | "add"
   const [view, setView] = useState(mode);
@@ -40,9 +56,8 @@ export default function FlaresModal({
   const [error, setError] = useState("");
   const [removing, setRemoving] = useState(null);
   const [removeBusy, setRemoveBusy] = useState(false);
-  const [removeError, setRemoveError] = useState("");
 
-  // the modal is mounted fresh each time it opens, so `mode` only has to seed
+  // the sheet is mounted fresh each time it opens, so `mode` only has to seed
   const openForm = (nextView, target) => {
     setForm(seed(nextView, target, today));
     setError("");
@@ -87,13 +102,16 @@ export default function FlaresModal({
   const remove = async () => {
     if (!removing || removeBusy) return;
     setRemoveBusy(true);
-    setRemoveError("");
+    setError("");
     try {
       await axios.delete(`${API}/api/flares/${removing.id}`, { headers: hdrs });
       await onChanged?.();
       setRemoving(null);
+      backToList();
     } catch (err) {
-      setRemoveError(err?.response?.data?.error || "Couldn't remove that. Please try again.");
+      // the confirm steps aside; the sheet says what went wrong
+      setRemoving(null);
+      setError(err?.response?.data?.error || "Couldn't remove that. Please try again.");
     } finally {
       setRemoveBusy(false);
     }
@@ -114,30 +132,9 @@ export default function FlaresModal({
     ? !!form.endDate
     : !!form.startDate && (view === "start" || form.stillGoing || !!form.endDate);
 
-  const noteField = (
-    <div>
-      <label htmlFor="flare-note" className={labelClass}>Note</label>
-      <textarea
-        id="flare-note"
-        rows={2}
-        maxLength={NOTE_MAX}
-        value={form.note}
-        onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-        placeholder="Anything you want to remember about it"
-        className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
-        style={inputStyle}
-      />
-      {form.note.length >= NOTE_COUNTER_FROM && (
-        <p className="text-xs text-right mt-1 text-white/80" aria-live="polite">
-          {form.note.length}/{NOTE_MAX}
-        </p>
-      )}
-    </div>
-  );
-
   const dateField = (id, label, value, onChange, { min, max } = {}) => (
-    <div>
-      <label htmlFor={id} className={labelClass}>{label}</label>
+    <label htmlFor={id} style={{ display: "flex", flexDirection: "column", gap: space[2], padding: space[7] }}>
+      <span style={text("caption", "ink2")}>{label}</span>
       <input
         id={id}
         type="date"
@@ -145,139 +142,162 @@ export default function FlaresModal({
         min={min}
         max={max}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-        style={{ ...inputStyle, colorScheme: "dark" }}
+        style={fieldStyle}
       />
-    </div>
+    </label>
   );
+
+  const noteField = (
+    <ListGroup>
+      <label htmlFor={noteId} style={{ display: "flex", flexDirection: "column", gap: space[2], padding: space[7] }}>
+        <span style={text("caption", "ink2")}>Note</span>
+        <textarea
+          id={noteId}
+          rows={2}
+          maxLength={NOTE_MAX}
+          value={form.note}
+          onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
+          placeholder="Anything you want to remember about it"
+          style={{ ...fieldStyle, resize: "none", fontFamily: "inherit" }}
+        />
+        {form.note.length >= NOTE_COUNTER_FROM && (
+          <span style={text("footnote", "ink2", { textAlign: "right" })} aria-live="polite">
+            {form.note.length}/{NOTE_MAX}
+          </span>
+        )}
+      </label>
+    </ListGroup>
+  );
+
+  const ongoing = flares.find((f) => !f.endDate) || null;
+  const past = flares.filter((f) => f !== ongoing);
+  // Remove lives with the history: offered on an edit opened from the list, as before
+  const editing = view === "edit" && mode === "list" ? flares.find((f) => f.id === form.id) || null : null;
+
+  let body;
+  if (view === "list") {
+    body = (
+      <>
+        {ongoing ? (
+          <section aria-label={flareCardLabel(ongoing.startDate, today)}>
+            <Card>
+              <p style={text("cardTitle")}>{flareSinceLabel(ongoing.startDate, today)}</p>
+              <div style={{ display: "flex", gap: space[3], marginTop: space[5], flexWrap: "wrap" }}>
+                <Button kind="soft" label="It's eased" accessibilityLabel="End this flare" onPress={() => openForm("ease", ongoing)} />
+                <Button kind="text" label="Edit" accessibilityLabel="Edit this flare" onPress={() => openForm("edit", ongoing)} />
+              </div>
+            </Card>
+          </section>
+        ) : null}
+        {flares.length === 0 ? (
+          <p style={text("secondary", "ink3")}>
+            When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.
+          </p>
+        ) : past.length > 0 ? (
+          <ListGroup label="Past flares">
+            {past.map((f, i) => (
+              <ListRow
+                key={f.id}
+                first={i === 0}
+                label={formatFlareRange(f, today)}
+                sublabel={f.note || undefined}
+                chevron
+                accessibilityLabel={`Edit flare ${formatFlareRange(f, today)}`}
+                onPress={() => openForm("edit", f)}
+              />
+            ))}
+          </ListGroup>
+        ) : null}
+        <Button kind="soft" label="Add a past flare" onPress={() => openForm("add", null)} />
+      </>
+    );
+  } else {
+    body = (
+      <>
+        {subtitles[view] ? <p style={text("secondary", "ink2")}>{subtitles[view]}</p> : null}
+        {view === "ease" ? (
+          <ListGroup>
+            {dateField("flare-end", "Ended", form.endDate,
+              (v) => setForm((f) => ({ ...f, endDate: v })),
+              { min: form.startDate, max: today })}
+          </ListGroup>
+        ) : (
+          <>
+            <ListGroup>
+              {dateField("flare-start", "Started", form.startDate,
+                (v) => setForm((f) => ({ ...f, startDate: v })), { max: today })}
+
+              {view !== "start" && (
+                <>
+                  <label
+                    htmlFor="flare-still-going"
+                    style={{
+                      display: "flex", alignItems: "center", gap: space[5], minHeight: size.row,
+                      padding: `0 ${space[7]}px`, borderTop: `1px solid ${c("line")}`, cursor: "pointer",
+                    }}
+                  >
+                    <span style={{ ...text("body"), flex: 1 }}>Still going</span>
+                    <input
+                      id="flare-still-going"
+                      type="checkbox"
+                      checked={form.stillGoing}
+                      onChange={(e) => setForm((f) => ({ ...f, stillGoing: e.target.checked }))}
+                      style={{ width: 20, height: 20, accentColor: c("accent"), cursor: "pointer" }}
+                    />
+                  </label>
+                  {!form.stillGoing && (
+                    <div style={{ borderTop: `1px solid ${c("line")}` }}>
+                      {dateField("flare-end", "Ended", form.endDate,
+                        (v) => setForm((f) => ({ ...f, endDate: v })),
+                        { min: form.startDate, max: today })}
+                    </div>
+                  )}
+                </>
+              )}
+            </ListGroup>
+
+            {noteField}
+          </>
+        )}
+        {editing ? (
+          <div style={{ alignSelf: "flex-start" }}>
+            <Button
+              kind="destructive"
+              label="Remove"
+              accessibilityLabel={`Remove flare ${formatFlareRange(editing, today)}`}
+              onPress={() => { setError(""); setRemoving(editing); }}
+            />
+          </div>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <>
-      <FormModal
-        open={open}
-        onClose={closeAll}
+      <Sheet
+        visible={open}
         title={titles[view]}
-        subtitle={subtitles[view]}
-        footer={
-          view === "list" ? (
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={closeAll}
-                className="px-4 py-2.5 rounded-full text-sm text-white/80 hover:text-white transition-colors"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => openForm("add", null)}
-                className="px-5 py-2.5 rounded-full text-sm font-bold transition-all hover:opacity-90"
-                style={{ background: "white", color: PRIMARY }}
-              >
-                Add a past flare
-              </button>
-            </div>
-          ) : (
-            <ModalFooter
-              onCancel={mode === "list" ? backToList : closeAll}
-              onSave={save}
-              saveLabel={view === "start" ? "Start" : "Save"}
-              saving={saving}
-              canSave={canSave}
-              error={error}
-            />
-          )
-        }
+        cancelLabel={view === "list" ? "Close" : "Cancel"}
+        onCancel={view === "list" ? closeAll : mode === "list" ? backToList : closeAll}
+        onSave={view === "list" ? undefined : save}
+        saveLabel={view === "start" ? "Start" : "Save"}
+        canSave={canSave}
+        busy={saving}
+        error={error}
       >
-        {view === "list" ? (
-          flares.length === 0 ? (
-            <p className="text-sm text-white/80 py-2">
-              When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-2 pb-1">
-              {flares.map((f) => (
-                <div
-                  key={f.id}
-                  className="px-3 py-2 rounded-xl"
-                  style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.18)" }}
-                >
-                  <p className="text-sm text-white">{formatFlareRange(f, today)}</p>
-                  {f.note ? (
-                    <p className="text-xs text-white/80 mt-0.5 line-clamp-2">{f.note}</p>
-                  ) : null}
-                  <div className="flex items-center gap-1 mt-1">
-                    <button
-                      type="button"
-                      onClick={() => openForm("edit", f)}
-                      className="text-xs text-white/80 hover:text-white transition-colors min-h-[44px] px-3 -ml-3"
-                      aria-label={`Edit flare ${formatFlareRange(f, today)}`}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setRemoveError(""); setRemoving(f); }}
-                      className="text-xs text-white/80 hover:text-white transition-colors min-h-[44px] px-3"
-                      aria-label={`Remove flare ${formatFlareRange(f, today)}`}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )
-        ) : (
-          <div className="flex flex-col gap-3 pb-1">
-            {view === "ease" ? (
-              dateField("flare-end", "Ended", form.endDate,
-                (v) => setForm((f) => ({ ...f, endDate: v })),
-                { min: form.startDate, max: today })
-            ) : (
-              <>
-                {dateField("flare-start", "Started", form.startDate,
-                  (v) => setForm((f) => ({ ...f, startDate: v })), { max: today })}
-
-                {view !== "start" && (
-                  <>
-                    <label
-                      htmlFor="flare-still-going"
-                      className="flex items-center gap-2.5 cursor-pointer"
-                      style={{ minHeight: 44 }}
-                    >
-                      <input
-                        id="flare-still-going"
-                        type="checkbox"
-                        checked={form.stillGoing}
-                        onChange={(e) => setForm((f) => ({ ...f, stillGoing: e.target.checked }))}
-                        className="w-4 h-4 flex-shrink-0 accent-white cursor-pointer"
-                      />
-                      <span className="text-sm text-white/80">Still going</span>
-                    </label>
-                    {!form.stillGoing && dateField("flare-end", "Ended", form.endDate,
-                      (v) => setForm((f) => ({ ...f, endDate: v })),
-                      { min: form.startDate, max: today })}
-                  </>
-                )}
-
-                {noteField}
-              </>
-            )}
-          </div>
-        )}
-      </FormModal>
+        {body}
+      </Sheet>
 
       <ConfirmDialog
-        open={!!removing}
+        visible={!!removing}
         onCancel={() => setRemoving(null)}
         onConfirm={remove}
         title="Remove this flare?"
         message="This only removes the dates you marked. Your check-ins aren't changed."
         confirmLabel="Remove"
         cancelLabel="Keep"
-        busy={removeBusy}
-        error={removeError}
+        destructive
       />
     </>
   );
@@ -307,5 +327,3 @@ function seed(view, flare, today) {
   // start, add
   return { id: null, startDate: today, endDate: today, note: "", stillGoing: view === "start" };
 }
-
-export { SOFT_ERROR, PLUM };

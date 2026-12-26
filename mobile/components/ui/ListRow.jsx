@@ -38,7 +38,12 @@ export default function ListRow({
     borderTopWidth: first ? 0 : 1,
     borderTopColor: c.line,
   };
-  if (!onPress) return <View style={style}>{body}</View>;
+  // a row that only shows something can still have one spoken name
+  if (!onPress) {
+    return accessibilityLabel
+      ? <View accessible accessibilityLabel={accessibilityLabel} style={style}>{body}</View>
+      : <View style={style}>{body}</View>;
+  }
   return (
     <Pressable
       accessibilityRole="button"

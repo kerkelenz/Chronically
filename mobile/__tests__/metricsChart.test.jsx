@@ -2,6 +2,7 @@ import { render } from "@testing-library/react-native";
 import MetricsLineChart from "../components/MetricsLineChart";
 import { rangeWindow, buildAnnotations } from "../theme/trendHelpers";
 import { formatFlareRange } from "../theme/flareHelpers";
+import { metricColors } from "../theme/tokens";
 
 // Draw the SVG as plain host elements that keep their props, so the geometry
 // can be read back. (The shared stub renders nothing.)
@@ -24,7 +25,7 @@ const pathStart = (d) => Number(d.match(/^M([\d.]+)/)[1]);
 
 test("x is the calendar day: Oct 1 and Oct 9 sit 8 day-columns apart, not at the two edges", () => {
   const { UNSAFE_root } = draw({ rows: [row("2026-10-01", 21), row("2026-10-09", 29)] });
-  const energy = UNSAFE_root.findAll((n) => n.type === "svg-path" && n.props.stroke === "#8FAF9B")[0];
+  const energy = UNSAFE_root.findAll((n) => n.type === "svg-path" && n.props.stroke === metricColors.light.energy)[0];
   const start = pathStart(energy.props.d);
   expect(start).toBeCloseTo(PAD_LEFT + (21.5 / 30) * PLOT_W, 1);
   // the path is "M x,y L x,y": its last point is Oct 9's column centre

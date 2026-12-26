@@ -10,7 +10,7 @@ import Button from "./Button";
  * confirm is plum when `destructive`, never red.
  */
 export default function ConfirmDialog({
-  visible, title, message, confirmLabel, destructive = false, onConfirm, onCancel,
+  visible, title, message, confirmLabel, destructive = false, onConfirm, onCancel, cancelLabel = "Cancel",
 }) {
   const { c, radius, space } = useTheme();
   useRegisterOverlay(!!visible);
@@ -30,7 +30,7 @@ export default function ConfirmDialog({
           <Text accessibilityRole="header" style={[textStyle("cardTitle"), { color: c.ink }]}>{title}</Text>
           {message ? <Text style={[textStyle("secondary"), { color: c.ink2 }]}>{message}</Text> : null}
           <View style={{ flexDirection: "row", justifyContent: "flex-end", flexWrap: "wrap", gap: space[3], marginTop: space[3] }}>
-            <Button kind="soft" label="Cancel" onPress={onCancel} />
+            <Button kind="soft" label={cancelLabel} onPress={onCancel} />
             <Button kind={destructive ? "destructive" : "primary"} label={confirmLabel} onPress={onConfirm} />
           </View>
         </View>

@@ -1,17 +1,12 @@
 import { useState } from "react";
-import {
-  View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Platform,
-} from "react-native";
+import { View, Text, TextInput, Pressable, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
-import BottomSheet from "./BottomSheet";
-import ConfirmDialog from "./ConfirmDialog";
-import { SheetHeader, SheetFooter, formStyles, PLUM } from "./FormSheet";
-import { formatFlareRange, localToday } from "../theme/flareHelpers";
+import { Sheet, ConfirmDialog, Card, Button, ListGroup, ListRow } from "./ui";
+import { useTheme, textStyle } from "../theme/useTheme";
+import { formatFlareRange, flareSinceLabel, localToday } from "../theme/flareHelpers";
 import api from "../lib/api";
 
-import { TEXT_SECONDARY } from "../theme/surfaces";
-const PRIMARY = "#7C6BAE";
 const NOTE_MAX = 280;
 const NOTE_COUNTER_FROM = 240;
 
@@ -23,8 +18,13 @@ const NOTE_COUNTER_FROM = 240;
  *  - "start": Started + Note. Nothing opens it now: flares start at the end
  *             of a check-in, or from the list below
  *  - "ease":  the ongoing card's It's eased → Ended
- *  - "list":  Trends → Your flares → the history, and from it the full editor
- *             (Started, Ended, Still going, Note) and Add a past flare
+ *  - "edit":  the full editor (Started, Ended, Still going, Note) for one flare
+ *  - "list":  Trends → Your flares: the ongoing one, the history, and from it
+ *             the full editor and Add a past flare
+ *
+ * On the shared Sheet: Close while listing, Cancel and Save while a form is
+ * open. Every failure, the server's own messages included (the one-ongoing
+ * 409), shows in the sheet's error slot and the sheet stays open.
  *
  * The web twin is client/src/components/FlaresModal.jsx.
  */
@@ -32,6 +32,7 @@ export default function FlaresSheet({
   visible, onClose, mode = "list", flare = null, flares = [], onChanged,
 }) {
   const today = localToday();
+  const { c, space } = useTheme();
 
   const [view, setView] = useState(mode);
   const [form, setForm] = useState(() => seed(mode, flare, today));
@@ -68,7 +69,7 @@ export default function FlaresSheet({
         },
       });
     } else {
-      setPicker(field);
+      setPicker((p) => (p === field ? null : field));
     }
   };
 
@@ -108,6 +109,8 @@ export default function FlaresSheet({
       await api.delete(`/api/flares/${removing.id}`);
       await onChanged?.();
       setRemoving(null);
+      if (mode === "list") backToList();
+      else closeAll();
     } catch {
       setError("Couldn't remove that. Please try again.");
       setRemoving(null);
@@ -128,181 +131,174 @@ export default function FlaresSheet({
     ? !!form.endDate
     : !!form.startDate && (view === "start" || form.stillGoing || !!form.endDate);
 
-  const dateRow = (field, label) => (
-    <View>
-      <Text style={formStyles.label}>{label}</Text>
-      <TouchableOpacity
-        style={styles.dateBtn}
-        onPress={() => pickDate(field)}
-        activeOpacity={0.8}
-        accessibilityRole="button"
+  const dateRow = (field, label, first) => (
+    <View key={field}>
+      <ListRow
+        first={first}
+        label={label}
+        value={form[field] || "Choose a date"}
+        trailing={<Ionicons name="calendar-outline" size={18} color={c.control} />}
         accessibilityLabel={`${label}, ${form[field] || "not set"}`}
-      >
-        <Text style={styles.dateText}>{form[field] || "Choose a date"}</Text>
-        <Ionicons name="calendar-outline" size={16} color="rgba(255,255,255,0.5)" />
-      </TouchableOpacity>
+        onPress={() => pickDate(field)}
+      />
       {picker === field && Platform.OS === "ios" ? (
-        <View style={styles.inlinePicker}>
+        <View style={{ alignItems: "center", paddingBottom: space[3] }}>
           <DateTimePicker
             value={form[field] ? new Date(`${form[field]}T12:00:00`) : new Date()}
             mode="date"
             display="spinner"
-            themeVariant="dark"
+            themeVariant="light"
             maximumDate={new Date(`${today}T12:00:00`)}
             minimumDate={field === "endDate" && form.startDate
               ? new Date(`${form.startDate}T12:00:00`) : undefined}
             onChange={(e, d) => { if (d) setForm((f) => ({ ...f, [field]: toYmd(d) })); }}
           />
-          <TouchableOpacity onPress={() => setPicker(null)} style={styles.pickerDone} activeOpacity={0.7}>
-            <Text style={styles.pickerDoneText}>Done</Text>
-          </TouchableOpacity>
+          <Button kind="text" label="Done" onPress={() => setPicker(null)} />
         </View>
       ) : null}
     </View>
   );
 
-  return (
-    <>
-      <BottomSheet
-        visible={visible}
-        onClose={closeAll}
-        scrollable={false}
-        cardStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
-      >
-        <SheetHeader
-          title={titles[view]}
-          subtitle={view === "start" ? "Mark the day it began. You can end it whenever it eases." : undefined}
-        />
+  const ongoing = flares.find((f) => !f.endDate) || null;
+  const past = flares.filter((f) => f.endDate);
+  // Remove lives with the history: offered on an edit opened from the list, as before
+  const editing = view === "edit" && mode === "list" ? flares.find((f) => f.id === form.id) || null : null;
 
-        <ScrollView
-          style={{ flexShrink: 1 }}
-          contentContainerStyle={styles.body}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {view === "list" ? (
-            flares.length === 0 ? (
-              <Text style={styles.empty}>
-                When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.
-              </Text>
-            ) : (
-              <View style={styles.list}>
-                {error ? <Text style={styles.listError}>{error}</Text> : null}
-                {flares.map((f) => (
-                  <View key={f.id} style={styles.row}>
-                    <Text style={styles.rowRange}>{formatFlareRange(f, today)}</Text>
-                    {f.note ? (
-                      <Text style={styles.rowNote} numberOfLines={2}>{f.note}</Text>
-                    ) : null}
-                    <View style={styles.rowActions}>
-                      <TouchableOpacity
-                        onPress={() => openForm("edit", f)}
-                        style={styles.rowBtn}
-                        activeOpacity={0.7}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Edit flare ${formatFlareRange(f, today)}`}
-                      >
-                        <Text style={styles.rowBtnText}>Edit</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => { setError(""); setRemoving(f); }}
-                        style={styles.rowBtn}
-                        activeOpacity={0.7}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Remove flare ${formatFlareRange(f, today)}`}
-                      >
-                        <Text style={styles.rowBtnText}>Remove</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )
-          ) : view === "ease" ? (
-            dateRow("endDate", "Ended")
-          ) : (
-            <>
-              {dateRow("startDate", "Started")}
-
-              {view !== "start" ? (
-                <>
-                  <TouchableOpacity
-                    style={styles.checkRow}
-                    onPress={() => setForm((f) => ({ ...f, stillGoing: !f.stillGoing }))}
-                    activeOpacity={0.75}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: !!form.stillGoing }}
-                    accessibilityLabel="Still going"
-                  >
-                    <View style={[styles.box, form.stillGoing && styles.boxChecked]}>
-                      {form.stillGoing ? <Text style={styles.tick}>✓</Text> : null}
-                    </View>
-                    <Text style={styles.checkLabel}>Still going</Text>
-                  </TouchableOpacity>
-                  {!form.stillGoing ? dateRow("endDate", "Ended") : null}
-                </>
-              ) : null}
-
-              <Text style={formStyles.label}>Note</Text>
-              <TextInput
-                style={styles.noteInput}
-                value={form.note}
-                onChangeText={(v) => setForm((f) => ({ ...f, note: v }))}
-                multiline
-                maxLength={NOTE_MAX}
-                blurOnSubmit
-                returnKeyType="done"
-                placeholder="Anything you want to remember about it"
-                placeholderTextColor="rgba(255,255,255,0.6)"
-                accessibilityLabel="Note"
+  let body;
+  if (view === "list") {
+    body = (
+      <>
+        {ongoing ? (
+          <Card>
+            <Text style={[textStyle("cardTitle"), { color: c.ink }]}>{flareSinceLabel(ongoing.startDate, today)}</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3], marginTop: space[5] }}>
+              <Button kind="soft" label="It's eased" accessibilityLabel="End this flare" onPress={() => openForm("ease", ongoing)} />
+              <Button kind="text" label="Edit" accessibilityLabel="Edit this flare" onPress={() => openForm("edit", ongoing)} />
+            </View>
+          </Card>
+        ) : null}
+        {flares.length === 0 ? (
+          <Text style={[textStyle("secondary"), { color: c.ink2 }]}>
+            When a flare starts, you can mark it here or at the end of a check-in. I&apos;ll shade it on your charts.
+          </Text>
+        ) : null}
+        {past.length > 0 ? (
+          <ListGroup label="Past flares">
+            {past.map((f, i) => (
+              <ListRow
+                key={f.id}
+                first={i === 0}
+                label={formatFlareRange(f, today)}
+                sublabel={f.note || undefined}
+                chevron
+                accessibilityLabel={`Edit flare ${formatFlareRange(f, today)}`}
+                onPress={() => openForm("edit", f)}
               />
-              {form.note.length >= NOTE_COUNTER_FROM ? (
-                <Text style={styles.counter} accessibilityLiveRegion="polite">
-                  {form.note.length}/{NOTE_MAX}
-                </Text>
-              ) : null}
+            ))}
+          </ListGroup>
+        ) : null}
+        <Button kind="soft" fill label="Add a past flare" onPress={() => openForm("add", null)} />
+      </>
+    );
+  } else if (view === "ease") {
+    body = <ListGroup>{dateRow("endDate", "Ended", true)}</ListGroup>;
+  } else {
+    body = (
+      <>
+        {view === "start" ? (
+          <Text style={[textStyle("secondary"), { color: c.ink2 }]}>
+            Mark the day it began. You can end it whenever it eases.
+          </Text>
+        ) : null}
+        <ListGroup label="Dates">
+          {dateRow("startDate", "Started", true)}
+          {view !== "start" ? (
+            <>
+              <Pressable
+                onPress={() => setForm((f) => ({ ...f, stillGoing: !f.stillGoing }))}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: !!form.stillGoing }}
+                accessibilityLabel="Still going"
+                style={{
+                  flexDirection: "row", alignItems: "center", gap: space[5], minHeight: 50,
+                  paddingHorizontal: space[7], borderTopWidth: 1, borderTopColor: c.line,
+                }}
+              >
+                <Text style={[textStyle("body"), { color: c.ink, flex: 1 }]}>Still going</Text>
+                <View
+                  style={{
+                    width: 24, height: 24, borderRadius: 6, alignItems: "center", justifyContent: "center",
+                    borderWidth: form.stillGoing ? 0 : 2, borderColor: c.control,
+                    backgroundColor: form.stillGoing ? c.accent : "transparent",
+                  }}
+                >
+                  {form.stillGoing ? <Ionicons name="checkmark" size={16} color={c.onAccent} /> : null}
+                </View>
+              </Pressable>
+              {!form.stillGoing ? dateRow("endDate", "Ended", false) : null}
             </>
-          )}
-        </ScrollView>
+          ) : null}
+        </ListGroup>
 
-        {view === "list" ? (
-          <View style={styles.listFooter}>
-            <TouchableOpacity style={styles.closeBtn} onPress={closeAll} activeOpacity={0.6}>
-              <Text style={styles.closeText}>Close</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.addBtn}
-              onPress={() => openForm("add", null)}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="Add a past flare"
-            >
-              <Text style={styles.addText}>Add a past flare</Text>
-            </TouchableOpacity>
+        <ListGroup label="Note">
+          <View style={{ padding: space[7] }}>
+            <TextInput
+              style={[textStyle("body"), { color: c.ink, minHeight: 64, textAlignVertical: "top", padding: 0 }]}
+              value={form.note}
+              onChangeText={(v) => setForm((f) => ({ ...f, note: v }))}
+              multiline
+              maxLength={NOTE_MAX}
+              blurOnSubmit
+              returnKeyType="done"
+              placeholder="Anything you want to remember about it"
+              placeholderTextColor={c.ink2}
+              accessibilityLabel="Note"
+            />
+            {form.note.length >= NOTE_COUNTER_FROM ? (
+              <Text style={[textStyle("footnote"), { color: c.ink2, textAlign: "right" }]} accessibilityLiveRegion="polite">
+                {form.note.length}/{NOTE_MAX}
+              </Text>
+            ) : null}
           </View>
-        ) : (
-          <SheetFooter
-            onCancel={mode === "list" ? backToList : closeAll}
-            onSave={save}
-            saveLabel={view === "start" ? "Start" : "Save"}
-            saving={saving}
-            canSave={canSave}
-            error={error}
-          />
-        )}
-      </BottomSheet>
+        </ListGroup>
 
+        {view === "edit" && editing ? (
+          <Button
+            kind="destructive"
+            label="Remove"
+            accessibilityLabel={`Remove flare ${formatFlareRange(editing, today)}`}
+            onPress={() => { setError(""); setRemoving(editing); }}
+          />
+        ) : null}
+      </>
+    );
+  }
+
+  return (
+    <Sheet
+      visible={visible}
+      title={titles[view]}
+      cancelLabel={view === "list" ? "Close" : "Cancel"}
+      onCancel={view === "list" ? closeAll : mode === "list" ? backToList : closeAll}
+      onSave={view === "list" ? undefined : save}
+      saveLabel={view === "start" ? "Start" : "Save"}
+      canSave={canSave}
+      busy={saving}
+      error={error || undefined}
+    >
+      {body}
+      {/* inside the sheet, so iOS can stack the two modals */}
       <ConfirmDialog
         visible={!!removing}
         title="Remove this flare?"
         message="This only removes the dates you marked. Your check-ins aren't changed."
         confirmLabel="Remove"
         cancelLabel="Keep"
-        busy={removeBusy}
+        destructive
         onCancel={() => setRemoving(null)}
         onConfirm={remove}
       />
-    </>
+    </Sheet>
   );
 }
 
@@ -329,120 +325,3 @@ function seed(view, flare, today) {
   }
   return { id: null, startDate: today, endDate: today, note: "", stillGoing: view === "start" };
 }
-
-const styles = StyleSheet.create({
-  body: { paddingHorizontal: 20, paddingBottom: 12 },
-  empty: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: TEXT_SECONDARY,
-    lineHeight: 20,
-    paddingVertical: 4,
-  },
-  list: { gap: 8, paddingTop: 4 },
-  listError: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.85)" },
-  row: {
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 2,
-  },
-  rowRange: { fontFamily: "Lato_400Regular", fontSize: 15, color: "white" },
-  rowNote: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    marginTop: 2,
-  },
-  rowActions: { flexDirection: "row", alignItems: "center", marginLeft: -8 },
-  rowBtn: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
-  rowBtnText: { fontFamily: "Lato_400Regular", fontSize: 13, color: TEXT_SECONDARY },
-
-  dateBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minHeight: 44,
-  },
-  dateText: { fontFamily: "Lato_400Regular", fontSize: 15, color: "white" },
-  inlinePicker: { marginTop: 8, alignItems: "center" },
-  pickerDone: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12 },
-  pickerDoneText: { fontFamily: "Lato_700Bold", fontSize: 15, color: "white" },
-
-  checkRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 44,
-    marginTop: 14,
-  },
-  box: {
-    width: 20,
-    height: 20,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: "rgba(255,255,255,0.5)",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  boxChecked: { backgroundColor: "white", borderColor: "white" },
-  tick: { color: PRIMARY, fontSize: 13, fontWeight: "700", lineHeight: 16 },
-  checkLabel: { fontFamily: "Lato_400Regular", fontSize: 14, color: "rgba(255,255,255,0.8)", flexShrink: 1 },
-
-  noteInput: {
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 12,
-    minHeight: 64,
-    fontFamily: "Lato_400Regular",
-    fontSize: 15,
-    color: "white",
-    textAlignVertical: "top",
-  },
-  counter: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    textAlign: "right",
-    marginTop: 4,
-  },
-
-  listFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 12,
-    borderTopWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-  },
-  closeBtn: { paddingVertical: 12, paddingHorizontal: 14 },
-  closeText: { fontFamily: "Lato_400Regular", fontSize: 15, color: TEXT_SECONDARY },
-  addBtn: {
-    backgroundColor: "white",
-    borderRadius: 999,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 44,
-  },
-  addText: { fontFamily: "Lato_700Bold", fontSize: 15, color: PRIMARY },
-});
-
-export { PLUM };
