@@ -192,6 +192,13 @@ describe("the check-in card, tiles and edit (phone)", () => {
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(3);
   });
 
+  test("a latest check-in without pain reads No pain on its tile, not a dash", async () => {
+    mockApi.checkIns = [recent({ painLevel: null })];
+    await open();
+    expect(screen.getByLabelText("Pain today: No pain")).toBeTruthy();
+    expect(screen.getByText("No pain")).toBeTruthy();
+  });
+
   test("a mind-only focus with no pain answer has no Pain tile", async () => {
     mockAuth.user = { ...baseUser(), trackingMode: "mental" };
     mockApi.checkIns = [recent({ painLevel: null })];

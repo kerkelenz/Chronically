@@ -18,11 +18,11 @@ const METRICS = [
   { key: "sleep", name: "Sleep" },
 ];
 
-// The five answers, best first, then "Not answered" (null) — except for mood,
-// the one required answer, which can't be cleared.
+// The five answers, best first, then "Not answered" (null) — "No pain" for pain —
+// except for mood, the one required answer, which can't be cleared.
 function optionsFor(key) {
   const levels = [5, 4, 3, 2, 1].map((v) => ({ value: v, label: METRIC_LABELS[key][v], level: v }));
-  return key === "mood" ? levels : [...levels, { value: null, label: "Not answered", level: 0 }];
+  return key === "mood" ? levels : [...levels, { value: null, label: key === "pain" ? "No pain" : "Not answered", level: 0 }];
 }
 
 // What the check-in already holds comes first (read from the saved copy, so

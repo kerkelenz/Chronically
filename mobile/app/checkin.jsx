@@ -712,8 +712,15 @@ export default function CheckInScreen() {
         ) : null}
       </>
     );
+    // pain's best answer is "Very Light", so a pain-free moment is "No pain" (null), not a skip
     const skip = key !== "mood" ? (
-      <Button kind="text" fill label="Skip" accessibilityLabel={`Skip ${key}`} onPress={SKIPS[key]} />
+      <Button
+        kind="text"
+        fill
+        label={key === "pain" ? "No pain" : "Skip"}
+        accessibilityLabel={key === "pain" ? "No pain" : `Skip ${key}`}
+        onPress={SKIPS[key]}
+      />
     ) : null;
     const showSkipRest = moodLevel != null && step > 2 && !prefilled && !returnToReview;
     footer = (
@@ -748,7 +755,7 @@ export default function CheckInScreen() {
       <Button kind="primary" footer label={symptoms.length > 0 ? "Continue" : "Skip"} onPress={finishSymptoms} />
     );
   } else if (step === 7) {
-    // one row per metric asked; null is "Skipped", never a value, never a zero
+    // one row per metric asked; null is "Skipped" (pain: "No pain"), never a value, never a zero
     const reviewKeys = [
       // sleep when answered, or asked and skipped (a prefilled review asks it inline first)
       ...(sleepLevel !== null || (askSleep && (!prefilled || sleepSkipped)) ? ["sleep"] : []),
@@ -798,14 +805,14 @@ export default function CheckInScreen() {
                   <Text
                     style={[
                       textStyle("secondary"),
-                      word ? { color: c.ink, fontWeight: "600" } : { color: c.ink2, fontWeight: "400" },
+                      word || key === "pain" ? { color: c.ink, fontWeight: "600" } : { color: c.ink2, fontWeight: "400" },
                     ]}
                   >
-                    {word ?? "Skipped"}
+                    {word ?? (key === "pain" ? "No pain" : "Skipped")}
                   </Text>
                 }
                 chevron
-                accessibilityLabel={`${NAMES[key]}, ${word ? word.toLowerCase() : "skipped"}. Change`}
+                accessibilityLabel={`${NAMES[key]}, ${word ? word.toLowerCase() : key === "pain" ? "no pain" : "skipped"}. Change`}
                 onPress={onEditMetric(key)}
               />
             );

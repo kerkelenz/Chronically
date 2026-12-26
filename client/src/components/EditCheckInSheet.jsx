@@ -86,7 +86,8 @@ export default function EditCheckInSheet({ checkIn, trackingMode, onCancel, onSa
       <Sheet visible title="Edit check-in" onCancel={onCancel} onSave={save} busy={busy} error={error}>
         {FIELDS.map(([name, field, key]) => {
           const options = [5, 4, 3, 2, 1].map((level) => ({ value: level, label: METRIC_LABELS[key][level], level }));
-          if (field !== "moodLevel") options.push({ value: NOT_ANSWERED, label: "Not answered", level: 0 });
+          // pain's null is "No pain" (its best answer is "Very Light"); mood can't be cleared
+          if (field !== "moodLevel") options.push({ value: NOT_ANSWERED, label: field === "painLevel" ? "No pain" : "Not answered", level: 0 });
           const value = form[field] ?? (field === "moodLevel" ? null : NOT_ANSWERED);
           return (
             <ListGroup key={field} label={name}>

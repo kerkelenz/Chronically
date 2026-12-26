@@ -242,6 +242,12 @@ describe("Today: title, check-in card, tiles and edit", () => {
     expect(screen.queryByText("0.0")).toBeNull();
   });
 
+  it("a latest check-in without pain reads No pain on its tile, not a dash", async () => {
+    api.checkIns = [withDate({ ...checkInAgo(1 * HOUR), painLevel: null })];
+    await open();
+    expect(await screen.findByRole("img", { name: "Pain today: No pain" })).toBeTruthy();
+  });
+
   it("a mind-only focus with no pain answer has no Pain tile", async () => {
     auth.user = { ...auth.user, trackingMode: "mental" };
     api.checkIns = [withDate({ ...checkInAgo(1 * HOUR), painLevel: null })];

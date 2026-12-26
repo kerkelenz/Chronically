@@ -74,7 +74,7 @@ async function pick(text) {
 
 // a quick way to the review: skip pain, mood Good, skip the rest one by one
 async function toReview() {
-  await pressRole("Skip pain");
+  await pressRole("No pain");
   await pick("Good"); // mood
   await pressRole("Skip energy");
   await pressRole("Skip anxiety");
@@ -88,7 +88,9 @@ describe("check-in: skipping the optional answers (phone)", () => {
     await open();
     await toReview();
     // the review calls the skipped answers what they are
-    expect(screen.getAllByText("Skipped")).toHaveLength(4);
+    // three skipped, and pain — whose best answer is Very Light — reads No pain
+    expect(screen.getAllByText("Skipped")).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "Pain, no pain. Change" })).toBeTruthy();
     await press("Save check-in");
     await waitFor(() => expect(mockApi.posts).toHaveLength(1));
     const [url, body] = mockApi.posts[0];
@@ -100,7 +102,7 @@ describe("check-in: skipping the optional answers (phone)", () => {
 
   test("mood has no Skip, and says why", async () => {
     await open();
-    await pressRole("Skip pain");
+    await pressRole("No pain");
     await question("How is your mood right now?");
     expect(screen.queryByRole("button", { name: /^Skip mood/ })).toBeNull();
     expect(screen.queryByText("Skip")).toBeNull();
@@ -111,7 +113,7 @@ describe("check-in: skipping the optional answers (phone)", () => {
 describe("check-in: answers are radios (phone)", () => {
   test("five radios, best first, with the chosen one checked when you come back", async () => {
     await open();
-    await pressRole("Skip pain");
+    await pressRole("No pain");
     await question("How is your mood right now?");
     const radios = screen.getAllByRole("radio");
     expect(radios.map((r) => r.props.accessibilityLabel)).toEqual(["Great", "Good", "Okay", "Low", "Very Low"]);
@@ -256,7 +258,7 @@ describe("check-in: answers survive going back and editing (phone)", () => {
     await open();
     await toReview();
     const steps = [
-      ["Pain, skipped. Change", "How is your pain right now?"],
+      ["Pain, no pain. Change", "How is your pain right now?"],
       ["Mood, good. Change", "How is your mood right now?"],
       ["Appetite, skipped. Change", "How is your appetite right now?"],
     ];
@@ -267,7 +269,8 @@ describe("check-in: answers survive going back and editing (phone)", () => {
         // Continue keeps the answer and goes straight back to the review
         fireEvent.press(screen.getByRole("button", { name: "Continue" }));
       } else {
-        await pressRole(`Skip ${row.split(",")[0].toLowerCase()}`);
+        const metric = row.split(",")[0].toLowerCase();
+        await pressRole(metric === "pain" ? "No pain" : `Skip ${metric}`);
       }
       await screen.findByText("Save check-in", {}, T);
     }
@@ -324,7 +327,7 @@ describe("check-in: back goes to the question that was shown (phone)", () => {
     useLocalSearchParams.mockReturnValue({});
     await open();
     await press("Skip"); // sleep → pain
-    await pressRole("Skip pain"); // pain → mood
+    await pressRole("No pain"); // pain → mood
     await question("How is your mood right now?");
     await pressRole("Previous question");
     await question("How is your pain right now?");
@@ -341,7 +344,7 @@ describe("check-in: back goes to the question that was shown (phone)", () => {
 describe("check-in: Android hardware back", () => {
   test("steps back one question, and leaves the screen from the first one", async () => {
     await open();
-    await pressRole("Skip pain"); // first question → mood
+    await pressRole("No pain"); // first question → mood
     await question("How is your mood right now?");
     expect(hardwareBack()).toBe(true);
     await question("How is your pain right now?");
@@ -351,7 +354,7 @@ describe("check-in: Android hardware back", () => {
 
   test("dismisses an ordinary toast before anything else", async () => {
     await open();
-    await pressRole("Skip pain");
+    await pressRole("No pain");
     await press("Good"); // mood → toast, and energy underneath
     await screen.findByHintText(HINT, {}, T);
     expect(hardwareBack()).toBe(true);
@@ -372,7 +375,7 @@ describe("check-in: Android hardware back", () => {
 describe("check-in: toasts (phone)", () => {
   test("a toast announces itself politely and says a tap continues", async () => {
     await open();
-    await pressRole("Skip pain");
+    await pressRole("No pain");
     await press("Good");
     const toast = await screen.findByHintText(HINT, {}, T);
     expect(toast.props.accessibilityLiveRegion).toBe("polite");
@@ -380,7 +383,7 @@ describe("check-in: toasts (phone)", () => {
 
   test("a toast with the support link makes no tap-to-continue promise and waits for Continue", async () => {
     await open();
-    await pressRole("Skip pain");
+    await pressRole("No pain");
     await press("Very Low"); // mood at its lowest
     const cont = await screen.findByRole("button", { name: "Continue the check-in" }, T);
     expect(screen.getByRole("link")).toBeTruthy();

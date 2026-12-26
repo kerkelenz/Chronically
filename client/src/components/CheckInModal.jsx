@@ -604,7 +604,13 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
           {stored != null ? <Button kind="primary" footer label="Continue" onPress={() => continueStep(key)} /> : null}
           {key !== "mood" ? (
             <span data-tip={key === "sleep" ? "checkin.skip" : undefined}>
-              <Button kind="text" label="Skip" accessibilityLabel={`Skip ${key}`} onPress={SKIPS[key]} />
+              {/* pain's best answer is "Very Light", so a pain-free moment is "No pain" (null), not a skip */}
+              <Button
+                kind="text"
+                label={key === "pain" ? "No pain" : "Skip"}
+                accessibilityLabel={key === "pain" ? "No pain" : `Skip ${key}`}
+                onPress={SKIPS[key]}
+              />
             </span>
           ) : null}
           {laterStep && moodLevel != null && !prefilled && !returnToReview ? (
@@ -661,9 +667,9 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
               first={i === 0}
               leading={<Dot metric={key} />}
               label={NAMES[key]}
-              value={word ? <span style={{ color: c("ink"), fontWeight: 600 }}>{word}</span> : "Skipped"}
+              value={word || key === "pain" ? <span style={{ color: c("ink"), fontWeight: 600 }}>{word ?? "No pain"}</span> : "Skipped"}
               chevron
-              accessibilityLabel={`${NAMES[key]}, ${word ? word.toLowerCase() : "skipped"}. Change`}
+              accessibilityLabel={`${NAMES[key]}, ${word ? word.toLowerCase() : key === "pain" ? "no pain" : "skipped"}. Change`}
               onPress={onEditMetric(key)}
             />
           );

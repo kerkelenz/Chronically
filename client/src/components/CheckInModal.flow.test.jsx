@@ -62,15 +62,15 @@ async function pick(name) {
 describe("check-in: skipping the optional answers", () => {
   it("completes with mood alone; energy, anxiety and appetite go up as null", async () => {
     open();
-    await userEvent.click(await btn("Skip pain"));
+    await userEvent.click(await btn("No pain"));
     await pick("Good"); // mood
     await userEvent.click(await btn("Skip energy"));
     await userEvent.click(await btn("Skip anxiety"));
     await userEvent.click(await btn("Skip appetite"));
     await userEvent.click(await btn("Skip")); // symptoms
-    // the review calls the skipped answers what they are — pain included now,
-    // which every skipped metric shares — and says nothing else
-    expect(screen.getAllByText("Skipped")).toHaveLength(4);
+    // three skipped, and pain — whose best answer is Very Light — reads No pain
+    expect(screen.getAllByText("Skipped")).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "Pain, no pain. Change" })).toBeTruthy();
     await userEvent.click(await btn("Save check-in"));
     await waitFor(() => expect(api.posts).toHaveLength(1));
     const [url, body] = api.posts[0];
@@ -82,7 +82,7 @@ describe("check-in: skipping the optional answers", () => {
 
   it("mood has no Skip", async () => {
     open();
-    await userEvent.click(await btn("Skip pain"));
+    await userEvent.click(await btn("No pain"));
     await question("How is your mood right now?");
     expect(screen.queryByRole("button", { name: /^Skip/ })).toBeNull();
     expect(screen.getByText("Mood is the one question every check-in needs. Everything after it can be skipped.")).toBeTruthy();
@@ -124,7 +124,7 @@ describe("check-in: answers survive going back and editing", () => {
 
   it("Edit symptoms keeps the chosen symptoms", async () => {
     open();
-    await userEvent.click(await btn("Skip pain"));
+    await userEvent.click(await btn("No pain"));
     await pick("Good");
     await userEvent.click(await btn("Skip energy"));
     await userEvent.click(await btn("Skip anxiety"));
@@ -142,7 +142,7 @@ describe("check-in: answers survive going back and editing", () => {
 describe("check-in: Edit symptoms from the review", () => {
   it("with no symptoms chosen, Edit still comes back to the review", async () => {
     open();
-    await userEvent.click(await btn("Skip pain"));
+    await userEvent.click(await btn("No pain"));
     await pick("Good");
     await userEvent.click(await btn("Skip energy"));
     await userEvent.click(await btn("Skip anxiety"));
@@ -173,7 +173,7 @@ describe("check-in: back goes to the question that was shown", () => {
   it("tracking both: Back from mood does show pain", async () => {
     open({ askSleep: true });
     await userEvent.click(await btn("Skip sleep")); // sleep → pain
-    await userEvent.click(await btn("Skip pain")); // pain → mood
+    await userEvent.click(await btn("No pain")); // pain → mood
     await question("How is your mood right now?");
     await userEvent.click(await btn("Previous question"));
     await question("How is your pain right now?");
@@ -183,7 +183,7 @@ describe("check-in: back goes to the question that was shown", () => {
 describe("check-in: toasts", () => {
   it("a tap dismisses an ordinary toast at once", async () => {
     open();
-    await userEvent.click(await btn("Skip pain"));
+    await userEvent.click(await btn("No pain"));
     await userEvent.click(await screen.findByRole("radio", { name: "Good" }));
     const toast = await screen.findByRole("status");
     await tapToast(toast);
@@ -194,7 +194,7 @@ describe("check-in: toasts", () => {
   it("without reduced motion the toast fades before it is removed", async () => {
     setReducedMotion(false);
     open();
-    await userEvent.click(await btn("Skip pain"));
+    await userEvent.click(await btn("No pain"));
     await userEvent.click(await screen.findByRole("radio", { name: "Good" }));
     const toast = await screen.findByRole("status");
     expect(toast.style.opacity).toBe("1");
@@ -205,7 +205,7 @@ describe("check-in: toasts", () => {
 
   it("a toast with the support link ignores a tap on the background and waits for Continue", async () => {
     open();
-    await userEvent.click(await btn("Skip pain"));
+    await userEvent.click(await btn("No pain"));
     await userEvent.click(await screen.findByRole("radio", { name: "Very Low" })); // mood at its lowest
     const toast = await screen.findByRole("status");
     // no dismiss-on-tap button here: only the link and Continue
@@ -240,7 +240,7 @@ describe("check-in: one submit at a time", () => {
 describe("check-in: Continue on an answered step", () => {
   it("a first pass has none; going back to an answered step offers it, keeps the value, and shows no toast", async () => {
     open();
-    await userEvent.click(await btn("Skip pain"));
+    await userEvent.click(await btn("No pain"));
     await question("How is your mood right now?");
     expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
     await pick("Good");
@@ -276,7 +276,7 @@ describe("check-in: Skip the rest and review", () => {
     open();
     await question("How is your pain right now?");
     expect(screen.queryByRole("button", { name: "Skip the rest and review" })).toBeNull();
-    await userEvent.click(await btn("Skip pain"));
+    await userEvent.click(await btn("No pain"));
     await question("How is your mood right now?");
     expect(screen.queryByRole("button", { name: "Skip the rest and review" })).toBeNull();
     await pick("Good");
@@ -367,7 +367,7 @@ describe("check-in: the review", () => {
 describe("check-in: the answers are radios", () => {
   it("real radio inputs, best first, with the chosen one checked", async () => {
     open();
-    await userEvent.click(await btn("Skip pain"));
+    await userEvent.click(await btn("No pain"));
     await question("How is your mood right now?");
     const radios = screen.getAllByRole("radio");
     expect(radios.map((r) => r.tagName)).toEqual(["INPUT", "INPUT", "INPUT", "INPUT", "INPUT"]);
@@ -386,7 +386,7 @@ describe("check-in: the answers are radios", () => {
     globalThis.CSS ??= {};
     globalThis.CSS.escape ??= (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, (ch) => `\\${ch}`);
     open();
-    await userEvent.click(await btn("Skip pain"));
+    await userEvent.click(await btn("No pain"));
     await question("How is your mood right now?");
     screen.getByRole("radio", { name: "Great" }).focus();
     await userEvent.keyboard("{ArrowDown}");

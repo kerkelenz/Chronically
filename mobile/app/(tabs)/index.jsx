@@ -544,7 +544,7 @@ export default function TodayScreen() {
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[5] }}>
                     {tileMetrics.map((m) => (
                       <View key={m} style={{ width: "47%", flexGrow: 1 }}>
-                        <MetricTile metric={m} value={latest.values[m]} week={series[m]} />
+                        <MetricTile metric={m} value={m === "pain" && latest.values.pain == null ? "No pain" : latest.values[m]} week={series[m]} />
                       </View>
                     ))}
                   </View>

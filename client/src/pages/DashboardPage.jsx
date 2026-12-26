@@ -449,7 +449,7 @@ function DashboardPage() {
               </div>
               <div data-tip="dashboard.dials" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: space[5] }}>
                 {tileMetrics.map((m) => (
-                  <MetricTile key={m} metric={m} value={latest.values[m]} week={week[m]} />
+                  <MetricTile key={m} metric={m} value={m === "pain" && latest.values.pain == null ? "No pain" : latest.values[m]} week={week[m]} />
                 ))}
               </div>
             </>
