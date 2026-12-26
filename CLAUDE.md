@@ -44,7 +44,7 @@ that has run anywhere but your machine — write a new one.
 
 - **Commit locally when asked; never push.** Implement, verify, then report: files changed (path
   - one-line purpose), verification results, and anything that didn't land.
-    The developer tests on web + Android + iOS and commits himself.
+    The developer tests on web + Android + iOS and pushes himself.
 - Verification means observable outcomes, not "it builds". Say plainly when
   something is untested or couldn't be checked.
 - Changes land on **both platforms** unless the task is explicitly one-platform.
@@ -64,6 +64,8 @@ that has run anywhere but your machine — write a new one.
   - `mobile/theme/trendHelpers.js` ↔ `client/src/utils/trendHelpers.js`
   - `mobile/theme/tips.js` ↔ `client/src/utils/tips.js`
   - `mobile/theme/checkinCopy.js` ↔ `client/src/utils/checkinCopy.js`
+  - `mobile/theme/tokens.js` ↔ `client/src/theme/tokens.js`
+  - `mobile/theme/todayHelpers.js` ↔ `client/src/utils/todayHelpers.js`
 - **Missed medication doses are computed at read time, never written as rows.**
   A `MedicationLog` row only ever means "taken" or "skipped".
 - **All six metrics use a 5 = best scale**, pain and anxiety included. Never

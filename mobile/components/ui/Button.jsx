@@ -4,10 +4,14 @@ import { useTheme } from "../../theme/useTheme";
 /**
  * The four button kinds. `busy` disables it and swaps the label for
  * `busyLabel` ("Saving…"), so the change is read out as text, not a spinner.
- * `footer` is the full-width 52 button at the bottom of a screen.
+ * `footer` is the full-width 52 button at the bottom of a screen; `fill`
+ * stretches an ordinary 48 button to its container (two side by side).
+ * `accessibilityLabel` replaces the spoken name when the visible label alone
+ * would be unclear ("It's eased" → "End this flare").
  */
 export default function Button({
   kind = "primary", label, onPress, busy = false, busyLabel, disabled = false, footer = false,
+  fill = false, accessibilityLabel,
 }) {
   const { c, radius, size, space } = useTheme();
   const kinds = {
@@ -22,13 +26,13 @@ export default function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={text}
+      accessibilityLabel={busy && busyLabel ? busyLabel : accessibilityLabel ?? text}
       accessibilityState={{ disabled: off, busy }}
       onPress={onPress}
       disabled={off}
       style={({ pressed }) => ({
         minHeight: kind === "text" ? size.touch : footer ? size.footerButton : size.button,
-        alignSelf: footer ? "stretch" : "flex-start",
+        alignSelf: footer || fill ? "stretch" : "flex-start",
         paddingHorizontal: space[8],
         borderRadius: footer ? radius.footerButton : radius.button,
         backgroundColor: bg,

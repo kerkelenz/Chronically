@@ -11,10 +11,14 @@ const KINDS = {
 /**
  * The four button kinds. `busy` disables it and swaps the label for
  * `busyLabel` ("Saving…"), so the change is announced as text, not a spinner.
- * `footer` is the full-width 52 button at the bottom of a screen.
+ * `footer` is the full-width 52 button at the bottom of a screen; `fill`
+ * stretches an ordinary 48 button to its container (two side by side).
+ * `accessibilityLabel` replaces the accessible name when the visible label
+ * alone would be unclear ("It's eased" → "End this flare").
  */
 export default function Button({
   kind = "primary", label, onPress, busy = false, busyLabel, disabled = false, footer = false,
+  fill = false, accessibilityLabel,
 }) {
   const off = disabled || busy;
   const height = kind === "text" ? size.touch : footer ? size.footerButton : size.button;
@@ -24,10 +28,11 @@ export default function Button({
       onClick={onPress}
       disabled={off}
       aria-busy={busy || undefined}
+      aria-label={busy && busyLabel ? undefined : accessibilityLabel}
       style={{
         ...KINDS[kind],
         height,
-        width: footer ? "100%" : undefined,
+        width: footer || fill ? "100%" : undefined,
         padding: `0 ${space[8]}px`,
         borderRadius: footer ? radius.footerButton : radius.button,
         border: "none",

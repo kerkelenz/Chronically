@@ -1,80 +1,134 @@
 import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
 import CheckInModal from "../components/CheckInModal";
-import { FiEdit2, FiTrash2, FiCalendar, FiFileText } from "react-icons/fi";
 import { useDoctorReport } from "../lib/useDoctorReport";
 import { prefsSummary } from "../utils/reportOptions";
 import ReportOptionsModal from "../components/ReportOptionsModal";
-import Navigation from "../components/Navigation";
-import PageHeader from "../components/PageHeader";
-import { CircularProgressbar, buildStyles } from "react-circular-progressbar";
-import "react-circular-progressbar/dist/styles.css";
-import { SymptomIcon } from "../components/SymptomIcon";
-import Avatar from "../components/Avatar";
 import MilestoneCelebration from "../components/MilestoneCelebration";
 import WelcomeModal from "../components/WelcomeModal";
-import { ConfirmDialog, PLUM_TINT, SOFT_ERROR } from "../components/FormModal";
 import FlaresModal from "../components/FlaresModal";
+import AnnouncementCard from "../components/AnnouncementCard";
+import TipsOverlay from "../components/TipsOverlay";
+import EditCheckInSheet from "../components/EditCheckInSheet";
+import {
+  Screen, LargeTitle, Card, ListGroup, ListRow, SectionHeading, Button, PillButton, MetricTile, ProgressBar,
+} from "../ui";
+import LogoMark from "../ui/LogoMark";
+import UserAvatar from "../ui/UserAvatar";
+import { c, textStyle } from "../theme/applyTheme";
+import { radius, size, space } from "../theme/tokens";
 import { flareSinceLabel, flareCardLabel, localToday } from "../utils/flareHelpers";
 import { METRIC_LABELS } from "../utils/metricLabels";
-import { COMMON_SYMPTOMS, COMMON_MENTAL_SYMPTOMS } from "../utils/symptomCatalog";
-
-// Mirrors NOTE_MAX in server/lib/checkInNote.js, which is the authority.
-const NOTE_MAX = 280;
-const NOTE_COUNTER_FROM = 240;
-
-const FLARE_CARD_BG = "rgba(52,38,86,0.98)";
-import AnnouncementCard from "../components/AnnouncementCard";
+import { formatTime } from "../utils/medicationHelpers";
 import { formatWeatherLine, deviceLocale } from "../utils/weatherFormat";
 import { MILESTONES, totalCheckInDays } from "../utils/milestones";
-import TipsOverlay from "../components/TipsOverlay";
+import { latestValues, weekSeries, daypartLabel, latestFromLabel, checkInSummary } from "../utils/todayHelpers";
+import { fetchMedsAndLogs, buildTodayDoses, logTakenDose } from "../lib/todayDoses";
 import { useScreenTips } from "../lib/tipsStore";
 
-const BAR_HEIGHTS = [8, 10, 12, 14, 16];
-const COLORS_BETTER = [
-  "rgba(255,255,255,0.2)",
-  "rgba(255,255,255,0.35)",
-  "rgba(255,255,255,0.55)",
-  "rgba(255,255,255,0.75)",
-  "rgba(255,255,255,0.95)",
-];
+const API = import.meta.env.VITE_API_URL;
+const HOUR = 60 * 60 * 1000;
+const MED_ROWS = 3;
+// the tiles' order; sleep joins once it has ever been answered
+const TILE_METRICS = ["pain", "mood", "energy", "anxiety", "appetite", "sleep"];
+// the order a check-in's summary names its answers in
+const SUMMARY_ORDER = ["mood", "pain", "energy", "anxiety", "appetite", "sleep"];
 
-function BarRating({ value, colors = COLORS_BETTER }) {
-  const activeColor = value > 0 ? colors[value - 1] : "rgba(255,255,255,0.2)";
+const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const nowHHMM = () => {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+// the upcoming-appointments label, unchanged
+function formatApptLabel(dateStr) {
+  const appt = new Date(dateStr);
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const tomorrowStart = new Date(todayStart); tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+  const apptDay = new Date(appt); apptDay.setHours(0, 0, 0, 0);
+  if (apptDay.getTime() === todayStart.getTime()) return "Today";
+  if (apptDay.getTime() === tomorrowStart.getTime()) return "Tomorrow";
+  return appt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+const textP = (name, color = "ink", extra) => ({ ...textStyle(name), color: c(color), margin: 0, ...extra });
+
+/** A pressable card: the whole card is one button. */
+function CardButton({ onPress, label, children }) {
   return (
-    <div className="flex items-end gap-0.5">
-      {colors.map((_, i) => (
-        <div
-          key={i}
-          style={{
-            width: "4px",
-            height: `${BAR_HEIGHTS[i]}px`,
-            borderRadius: "1px",
-            background: i < value ? activeColor : "rgba(255,255,255,0.2)",
-          }}
-        />
-      ))}
+    <button
+      type="button"
+      onClick={onPress}
+      aria-label={label}
+      style={{ display: "block", width: "100%", padding: 0, border: "none", background: "none", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer", borderRadius: radius.card }}
+    >
+      <Card>{children}</Card>
+    </button>
+  );
+}
+
+function Tick() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <circle cx="8" cy="8" r="8" fill={c("success")} />
+      <path d="M4.5 8.2l2.3 2.3 4.7-4.9" fill="none" stroke={c("onAccent")} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function DoseRow({ dose, primary, onTake, error, first }) {
+  const { med, slot, log } = dose;
+  const name = med.dosage ? `${med.name} ${med.dosage}` : med.name;
+  return (
+    <div style={{ borderTop: first ? "none" : `1px solid ${c("line")}`, padding: `${space[3]}px ${space[7]}px` }}>
+      <div style={{ display: "flex", alignItems: "center", gap: space[5], minHeight: size.rowTwoLine - 2 * space[3] }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p style={textP("bodyStrong")}>{name}</p>
+          {log?.status === "taken" ? (
+            <p style={{ ...textP("caption", "successInk"), display: "flex", alignItems: "center", gap: space[2] }}>
+              <Tick /> Taken at {timeOf(log.takenAt)}
+            </p>
+          ) : (
+            <p style={textP("caption", "ink2")}>{slot ? `Due at ${formatTime(slot)}` : "Any time today"}</p>
+          )}
+        </div>
+        {log ? null : (
+          <PillButton label="Take" kind={primary ? "primary" : "soft"} accessibilityLabel={`Take ${med.name}`} onPress={() => onTake(dose)} />
+        )}
+      </div>
+      {error ? (
+        <p role="alert" style={textP("caption", "caution", { fontWeight: 600, marginTop: space[1] })}>
+          Couldn&apos;t log that dose. Please try again.
+        </p>
+      ) : null}
     </div>
   );
 }
 
 function DashboardPage() {
   const { user, token, updateUser } = useAuth();
+  const navigate = useNavigate();
 
   const [checkIns, setCheckIns] = useState([]);
   const [todaysDone, setTodaysDone] = useState(false);
   const [showCheckIn, setShowCheckIn] = useState(false);
   const [checkInPrefill, setCheckInPrefill] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [editingCheckIn, setEditingCheckIn] = useState(null);
-  const [editError, setEditError] = useState("");
   // Flares are a convenience on this screen, so a failed fetch leaves `flares`
   // null and the whole block renders nothing — we never offer to start a
   // second flare without knowing whether one is already going.
   const [flares, setFlares] = useState(null);
   const [flareView, setFlareView] = useState(null); // "ease" | "edit", from the ongoing card
 
+  const [medications, setMedications] = useState([]);
+  const [medLogs, setMedLogs] = useState([]);
+  const [takenHere, setTakenHere] = useState(() => new Set()); // doses taken from this screen keep their row
+  const [doseError, setDoseError] = useState(null);
+  const [spoonDay, setSpoonDay] = useState(null);
   const [appointments, setAppointments] = useState([]);
   const [announcement, setAnnouncement] = useState(null);
   const [weather, setWeather] = useState([]);
@@ -90,32 +144,24 @@ function DashboardPage() {
     if (user && user.hasSeenWelcome === false) setShowWelcome(true);
   }, [user]);
 
-  const [deleteCheckInId, setDeleteCheckInId] = useState(null);
-  const [deletingCheckIn, setDeletingCheckIn] = useState(false);
+  useEffect(() => {
+    const previous = document.title;
+    document.title = "Today";
+    return () => { document.title = previous; };
+  }, []);
 
-  const handleDelete = (id) => setDeleteCheckInId(id);
+  const hdrs = { Authorization: `Bearer ${token}` };
+  const today = localToday();
 
-  const confirmDelete = async () => {
-    if (!deleteCheckInId) return;
-    setDeletingCheckIn(true);
-    try {
-      await axios.delete(`${import.meta.env.VITE_API_URL}/api/checkins/${deleteCheckInId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setCheckIns(checkIns.filter((c) => c.id !== deleteCheckInId));
-    } catch (error) {
-      console.error("Error deleting check-in:", error);
-    } finally {
-      setDeletingCheckIn(false);
-      setDeleteCheckInId(null);
-    }
+  const applyCheckIns = (list) => {
+    setCheckIns(list);
+    const fourHoursAgo = Date.now() - 4 * HOUR;
+    setTodaysDone(list.length > 0 && new Date(list[0].createdAt).getTime() > fourHoursAgo);
   };
 
   const fetchFlares = async () => {
     try {
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/flares`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await axios.get(`${API}/api/flares`, { headers: hdrs });
       setFlares(res.data.flares || []);
     } catch (err) {
       console.error("Failed to fetch flares:", err);
@@ -123,82 +169,63 @@ function DashboardPage() {
     }
   };
 
+  // The screen's own data: check-ins and today's doses. If either fails, Today
+  // says so and offers a retry, rather than looking like an empty account.
+  // "Try again" bumps reloadKey, which runs this again.
+  const [reloadKey, setReloadKey] = useState(0);
+  useEffect(() => {
+    if (!token) return;
+    const h = { Authorization: `Bearer ${token}` };
+    const loadCore = async () => {
+      try {
+        const todayYmd = localToday();
+        const [checkInsRes, meds] = await Promise.all([
+          axios.get(`${API}/api/checkins`, { headers: h }),
+          fetchMedsAndLogs({ token, startDate: todayYmd, endDate: todayYmd }),
+        ]);
+        const list = checkInsRes.data.checkIns;
+        setCheckIns(list);
+        setTodaysDone(list.length > 0 && new Date(list[0].createdAt).getTime() > Date.now() - 4 * HOUR);
+        setWeather(checkInsRes.data.weather || []);
+        setMedications(meds.medications || []);
+        setMedLogs(meds.logs || []);
+        setLoadError(false);
+      } catch (error) {
+        console.error("Error loading today:", error);
+        setLoadError(true);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadCore();
+  }, [token, reloadKey]);
+
+  const retryLoad = () => {
+    setLoading(true);
+    setLoadError(false);
+    setReloadKey((k) => k + 1);
+  };
+
   useEffect(() => {
     if (token) fetchFlares();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
-  const handleUpdate = async (
-    id, painLevel, moodLevel, energyLevel, anxietyLevel, appetiteLevel, sleepLevel, symptoms, note,
-  ) => {
-    setEditError("");
-    try {
-      const response = await axios.put(
-        `${import.meta.env.VITE_API_URL}/api/checkins/${id}`,
-        { painLevel, moodLevel, energyLevel, anxietyLevel, appetiteLevel, sleepLevel, symptoms, note },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-      setCheckIns(checkIns.map((c) => (c.id === id ? response.data.checkIn : c)));
-      setEditingCheckIn(null);
-    } catch (error) {
-      console.error("Error updating check-in:", error);
-      // a rejected note used to vanish into the console while the dialog sat
-      // there looking as though nothing had happened
-      setEditError(error.response?.data?.error || "Couldn't save that change. Please try again.");
-    }
-  };
-
   useEffect(() => {
-    const fetchCheckIns = async () => {
-      try {
-        const response = await axios.get(
-          `${import.meta.env.VITE_API_URL}/api/checkins`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
-        setCheckIns(response.data.checkIns);
-        setWeather(response.data.weather || []);
-        const fourHoursAgo = Date.now() - 4 * 60 * 60 * 1000;
-        const recentlyDone =
-          response.data.checkIns.length > 0 &&
-          new Date(response.data.checkIns[0].createdAt).getTime() > fourHoursAgo;
-        setTodaysDone(recentlyDone);
-      } catch (error) {
-        console.error("Error fetching check-ins:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    if (token) fetchCheckIns();
-  }, [token]);
-
-  useEffect(() => {
-    const fetchAppointments = async () => {
-      try {
-        const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/appointments`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setAppointments(res.data.appointments);
-      } catch (err) {
-        console.error("Error fetching appointments:", err);
-      }
-    };
-    if (token) fetchAppointments();
-  }, [token]);
-
-  // Chronicle's update card. Silent-fail by design: an announcement is a bonus,
-  // so any error just means no card rather than an error on the dashboard.
-  useEffect(() => {
-    const fetchAnnouncement = async () => {
-      try {
-        const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/announcements`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setAnnouncement(res.data.announcement || null);
-      } catch {
-        setAnnouncement(null);
-      }
-    };
-    if (token) fetchAnnouncement();
+    if (!token) return;
+    const h = { Authorization: `Bearer ${token}` };
+    axios.get(`${API}/api/appointments`, { headers: h })
+      .then((res) => setAppointments(res.data.appointments))
+      .catch((err) => console.error("Error fetching appointments:", err));
+    // Chronicle's update card. Silent-fail by design: an announcement is a bonus.
+    axios.get(`${API}/api/announcements`, { headers: h })
+      .then((res) => setAnnouncement(res.data.announcement || null))
+      .catch(() => setAnnouncement(null));
+    // Read-only: the week summary never creates a spoon day the way opening a
+    // day does, so Today can show the budget without seeding anything.
+    axios.get(`${API}/api/spoons/week?date=${localToday()}`, { headers: h })
+      .then((res) => setSpoonDay((res.data.days || []).find((d) => d.date === localToday()) || null))
+      .catch(() => setSpoonDay(null));
   }, [token]);
 
   // Optimistic: the card animates itself out, so drop it locally either way —
@@ -206,11 +233,7 @@ function DashboardPage() {
   const dismissAnnouncement = async (id) => {
     setAnnouncement(null);
     try {
-      await axios.post(
-        `${import.meta.env.VITE_API_URL}/api/announcements/${id}/dismiss`,
-        {},
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
+      await axios.post(`${API}/api/announcements/${id}/dismiss`, {}, { headers: hdrs });
     } catch {
       // nothing to surface — it will simply be offered again next time
     }
@@ -218,7 +241,7 @@ function DashboardPage() {
 
   // Path A: silently seed already-achieved milestones for existing accounts (no confetti)
   useEffect(() => {
-    if (!user || !token || loading || seededRef.current) return;
+    if (!user || !token || loading || loadError || seededRef.current) return;
     seededRef.current = true;
     const total = totalCheckInDays(checkIns);
     const already = MILESTONES.filter((m) => total >= m);
@@ -228,21 +251,63 @@ function DashboardPage() {
     if (unsaved.length === 0) return;
     const merged = [...current, ...unsaved];
     axios
-      .put(
-        `${import.meta.env.VITE_API_URL}/api/users/milestones`,
-        { celebratedMilestones: merged },
-        { headers: { Authorization: `Bearer ${token}` } },
-      )
+      .put(`${API}/api/users/milestones`, { celebratedMilestones: merged }, { headers: { Authorization: `Bearer ${token}` } })
       .then(() => updateUser({ ...user, celebratedMilestones: merged }))
       .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, token, loading]);
+
+  // ── check-ins: edit and delete ─────────────────────────────────────────────
+
+  const saveEdit = async (values) => {
+    const id = editingCheckIn.id;
+    try {
+      const response = await axios.put(`${API}/api/checkins/${id}`, values, { headers: hdrs });
+      setCheckIns((list) => list.map((ci) => (ci.id === id ? response.data.checkIn : ci)));
+      setEditingCheckIn(null);
+    } catch (error) {
+      console.error("Error updating check-in:", error);
+      // a rejected note used to vanish into the console; the sheet shows it
+      throw new Error(error.response?.data?.error || "Couldn't save that change. Please try again.", { cause: error });
+    }
+  };
+
+  const deleteEditing = async () => {
+    const id = editingCheckIn.id;
+    try {
+      await axios.delete(`${API}/api/checkins/${id}`, { headers: hdrs });
+      setCheckIns((list) => list.filter((ci) => ci.id !== id));
+      setEditingCheckIn(null);
+    } catch (error) {
+      console.error("Error deleting check-in:", error);
+      throw new Error("Couldn't delete that check-in. Please try again.", { cause: error });
+    }
+  };
+
+  // ── doses ───────────────────────────────────────────────────────────────────
+
+  const take = async (dose) => {
+    setDoseError(null);
+    try {
+      const res = await logTakenDose({ token, dose, today });
+      setMedLogs((prev) => [...prev, res.data.log]);
+      // log responses carry the medication with its recomputed supply
+      const med = res?.data?.medication;
+      if (med) setMedications((prev) => prev.map((m) => (m.id === med.id ? med : m)));
+      setTakenHere((prev) => new Set(prev).add(dose.doseKey));
+    } catch (err) {
+      console.error("Error logging take:", err);
+      setDoseError(dose.doseKey);
+    }
+  };
+
+  // ── derived ─────────────────────────────────────────────────────────────────
 
   // "Same as last time" — only offered when there's a check-in recent enough to
   // still mean something. Sleep is deliberately left out of the copy.
   const lastCheckIn = checkIns[0];
   const repeatPrefill =
-    lastCheckIn &&
-    Date.now() - new Date(lastCheckIn.createdAt).getTime() <= 7 * 24 * 60 * 60 * 1000
+    lastCheckIn && Date.now() - new Date(lastCheckIn.createdAt).getTime() <= 7 * 24 * HOUR
       ? {
           painLevel: lastCheckIn.painLevel,
           moodLevel: lastCheckIn.moodLevel,
@@ -252,683 +317,247 @@ function DashboardPage() {
           symptoms: Array.isArray(lastCheckIn.symptoms) ? lastCheckIn.symptoms : [],
         }
       : null;
-
   // the re-check nudge waits an hour so it doesn't nag right after a check-in
-  const overAnHourSinceCheckIn =
-    checkIns[0] &&
-    Date.now() - new Date(checkIns[0].createdAt).getTime() >= 60 * 60 * 1000;
-
-  // A flare is started at the end of a check-in or from Trends → Your flares;
-  // the dashboard shows one only while it's ongoing, as the card below.
+  const overAnHourSinceCheckIn = lastCheckIn && Date.now() - new Date(lastCheckIn.createdAt).getTime() >= HOUR;
   const showCheckInPrompt = checkIns.length === 0 || !todaysDone;
+  const showRecheck = todaysDone && overAnHourSinceCheckIn;
+
+  const latest = latestValues(checkIns, today);
+  const week = weekSeries(checkIns, today);
+  const everSlept = checkIns.some((ci) => ci.sleepLevel != null);
+  const tileMetrics = TILE_METRICS.filter((m) => m !== "sleep" || everSlept);
+
+  const doses = buildTodayDoses(medications, medLogs, today);
+  const loggedCount = doses.filter((d) => d.log).length;
+  const openDoses = doses.filter((d) => !d.log || takenHere.has(d.doseKey));
+  const remaining = doses.filter((d) => !d.log).length;
+  const medRows = openDoses.slice(0, MED_ROWS);
+  const now = nowHHMM();
+  const firstDueKey = doses.find((d) => !d.log && (!d.slot || d.slot <= now))?.doseKey;
+
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const weekAhead = new Date(Date.now() + 7 * 24 * HOUR);
+  const nextAppt = appointments
+    .filter((a) => a.status === "upcoming" && new Date(a.date) >= todayStart && new Date(a.date) <= weekAhead)
+    .sort((a, b) => new Date(a.date) - new Date(b.date))[0];
+
+  const recent = checkIns.filter((ci) => new Date(ci.createdAt) >= new Date(Date.now() - 24 * HOUR));
+  const weatherToday = formatWeatherLine((weather || []).find((w) => w.date === today), deviceLocale());
 
   // First-visit tips wait for everything that already competes for this screen:
   // the welcome, a milestone, an announcement, and any dialog or sheet.
   const tips = useScreenTips("dashboard", {
     blocked: loading || showWelcome || celebrationMilestone !== null || announcement !== null ||
-      showCheckIn || editingCheckIn !== null || flareView !== null || deleteCheckInId !== null || customizeOpen,
+      showCheckIn || editingCheckIn !== null || flareView !== null || customizeOpen,
   });
 
+  const openCheckIn = (prefill) => { setCheckInPrefill(prefill); setShowCheckIn(true); };
+
   return (
-    <div
-      className="min-h-screen"
-      style={{
-        background: "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
-        position: "relative",
-        overflowX: "hidden",
-      }}
-    >
-      {/* Background blobs */}
-      <div className="absolute rounded-full opacity-20" style={{ width: "300px", height: "300px", background: "#5C4E8A", filter: "blur(80px)", top: "-50px", left: "-100px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "250px", height: "250px", background: "#DEC8DA", filter: "blur(70px)", top: "200px", right: "-80px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "280px", height: "280px", background: "#9B8EC4", filter: "blur(75px)", bottom: "300px", left: "-50px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "200px", height: "200px", background: "#C4A8C0", filter: "blur(60px)", bottom: "100px", right: "-30px", pointerEvents: "none" }} />
-
-      {/* Header */}
-      <div className="relative z-20">
-        {/* the dashboard is home, so it leads with the avatar, not the mark */}
-        <PageHeader
-          leading={<Avatar user={user} size={40} />}
-          title={
-            <>
-              {(() => {
-                const hour = new Date().getHours();
-                if (hour < 12) return "Good morning,";
-                if (hour < 17) return "Good afternoon,";
-                return "Good evening,";
-              })()}{" "}
-              {user?.username}
-            </>
-          }
-          subtitle={
-            todaysDone
-              ? `Checked in at ${new Date(checkIns[0].createdAt).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}`
-              : "Ready to check in?"
-          }
-        />
-      </div>
-
-      {/* Main content */}
-      <div
-        className="relative z-10 p-6 pb-20 flex flex-col gap-4"
-        style={{ maxWidth: "1024px", margin: "0 auto" }}
-      >
-        {loading ? (
-          <div className="flex flex-col items-center justify-center py-10 gap-3 rounded-2xl surface-panel">
-            <div
-              className="w-8 h-8 rounded-full border-2 animate-spin"
-              style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }}
-            />
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>Loading...</p>
-          </div>
-        ) : (
-          <>
-        <AnnouncementCard announcement={announcement} onDismiss={dismissAnnouncement} />
-
-        {showCheckInPrompt && (
-          <div className="flex flex-col items-center justify-center py-5 px-5 gap-3 rounded-2xl surface-panel">
-            <p
-              className="text-2xl font-medium"
-              style={{ color: "white", fontFamily: "Playfair Display, Georgia, serif" }}
-            >
-              How are you feeling right now?
-            </p>
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-              It only takes a moment.
-            </p>
-            <button
-              data-tip="dashboard.checkin"
-              onClick={() => { setCheckInPrefill(null); setShowCheckIn(true); }}
-              className="mt-2 px-8 py-3 rounded-full text-white font-medium hover:scale-105 transition-all duration-200 shockwave-btn"
-              style={{ background: "rgba(255,255,255,0.25)" }}
-            >
-              Start Check-in
-            </button>
-            {repeatPrefill && (
-              // a quieter secondary action, with a full 44px touch target
-              <button
-                onClick={() => { setCheckInPrefill(repeatPrefill); setShowCheckIn(true); }}
-                className="text-sm text-white/80 hover:text-white transition-colors min-h-[44px] px-3"
-              >
-                Same as last time
-              </button>
-            )}
-          </div>
-        )}
-
-        {todaysDone && overAnHourSinceCheckIn && (
-          <div className="flex flex-col items-center justify-center py-5 px-5 gap-2 rounded-2xl surface-panel">
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-              Feeling different than earlier?
-            </p>
-            <button
-              onClick={() => { setCheckInPrefill(null); setShowCheckIn(true); }}
-              className="px-6 py-2.5 rounded-full text-white font-medium hover:scale-105 transition-all duration-200"
-              style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)" }}
-            >
-              Check in now
-            </button>
-          </div>
-        )}
-
-        {/* An ongoing flare. Nothing otherwise: starting one lives at the end of
-            a check-in and in Trends → Your flares. Nothing renders if the fetch
-            failed (flares === null). */}
-        {flares !== null && (() => {
-          const ongoing = flares.find((f) => !f.endDate);
-          const today = localToday();
-          if (!ongoing) return null;
-          return (
-            <div
-              data-tip="dashboard.flare"
-              className="w-full p-4 rounded-2xl flex flex-col gap-3"
-              style={{ background: FLARE_CARD_BG, border: "1px solid rgba(255,255,255,0.18)" }}
-              aria-label={flareCardLabel(ongoing.startDate, today)}
-            >
-              <p
-                className="text-white text-base"
-                style={{ fontFamily: "Playfair Display, Georgia, serif" }}
-              >
-                {flareSinceLabel(ongoing.startDate, today)}
-              </p>
-              {ongoing.note ? (
-                <p className="text-xs text-white/80 truncate">{ongoing.note}</p>
-              ) : null}
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setFlareView("ease")}
-                  aria-label="End this flare"
-                  className="px-5 py-2.5 rounded-full text-sm font-bold transition-all hover:opacity-90"
-                  style={{ background: "white", color: "#7C6BAE", minHeight: 44 }}
-                >
-                  It&apos;s eased
-                </button>
-                <button
-                  onClick={() => setFlareView("edit")}
-                  className="text-sm text-white/80 hover:text-white transition-colors min-h-[44px] px-3"
-                >
-                  Edit
-                </button>
-              </div>
-            </div>
-          );
-        })()}
-
-        {checkIns.length > 0 && (
-          <div className="flex flex-col gap-4">
-            {/* stat cards */}
-            {(() => {
-              const fourteenDaysAgo = new Date();
-              fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
-              // Use noon to avoid timezone-edge-case shifts
-              const recent = checkIns.filter(
-                (c) => new Date(c.date + "T12:00:00") >= fourteenDaysAgo,
-              );
-              // pain is optional now, so it filters like the others — an
-               // unanswered day must not drag the average toward zero
-              const recentPain     = recent.filter((c) => c.painLevel);
-              const recentEnergy   = recent.filter((c) => c.energyLevel);
-              const recentAnxiety  = recent.filter((c) => c.anxietyLevel);
-              const recentAppetite = recent.filter((c) => c.appetiteLevel);
-              const recentSleep    = recent.filter((c) => c.sleepLevel);
-              const uniqueSymptomDays = [
-                ...new Set(
-                  recent
-                    .filter((c) => c.symptoms && c.symptoms.length > 0)
-                    .map((c) => c.date),
-                ),
-              ].length;
-              const symptomDayCounts = {};
-              recent
-                .filter((c) => c.symptoms && c.symptoms.length > 0)
-                .forEach((c) => {
-                  c.symptoms.forEach((s) => {
-                    if (!symptomDayCounts[s]) symptomDayCounts[s] = new Set();
-                    symptomDayCounts[s].add(c.date);
-                  });
-                });
-              const topSymptoms = Object.entries(symptomDayCounts)
-                .map(([s, dates]) => ({ s, n: dates.size }))
-                .filter(({ n }) => n >= uniqueSymptomDays * 0.3)
-                .sort((a, b) => b.n - a.n)
-                .slice(0, 3);
-              // null when nothing was answered in the window — never 0, which
-              // would read as the worst possible day
-              const avgPain     = recentPain.length > 0     ? recentPain.reduce((s, c) => s + c.painLevel, 0) / recentPain.length : null;
-              const avgMood     = recent.length > 0         ? recent.reduce((s, c) => s + c.moodLevel, 0) / recent.length : null;
-              const avgEnergy   = recentEnergy.length > 0   ? recentEnergy.reduce((s, c) => s + c.energyLevel, 0) / recentEnergy.length : null;
-              const avgAnxiety  = recentAnxiety.length > 0  ? recentAnxiety.reduce((s, c) => s + c.anxietyLevel, 0) / recentAnxiety.length : null;
-              const avgAppetite = recentAppetite.length > 0 ? recentAppetite.reduce((s, c) => s + c.appetiteLevel, 0) / recentAppetite.length : null;
-              const avgSleep    = recentSleep.length > 0    ? recentSleep.reduce((s, c) => s + c.sleepLevel, 0) / recentSleep.length : null;
-
-              // Six dials in a fixed 3×2 grid — Sleep is always present; a metric
-              // with no answers in the window shows "—" and no ring at all
-              const dials = [
-                { label: "Pain",     value: avgPain,     color: "rgba(255,255,255,0.9)"   },
-                { label: "Mood",     value: avgMood,     color: "rgba(222,200,218,0.95)"  },
-                { label: "Energy",   value: avgEnergy,   color: "rgba(143,175,155,0.95)"  },
-                { label: "Anxiety",  value: avgAnxiety,  color: "rgba(155,175,196,0.95)"  },
-                { label: "Appetite", value: avgAppetite, color: "rgba(196,168,130,0.95)"  },
-                { label: "Sleep",    value: avgSleep,    color: "#9AD0C8"                 },
-              ];
-
-              return (
-                <>
-                  <div className="flex flex-col gap-3" data-tip="dashboard.dials">
-                    {/* Circular progress dials, under their label, on one panel */}
-                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-4 items-start p-4 rounded-2xl surface-panel">
-                      <p className="col-span-full text-xs uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
-                        Last 14 days
-                      </p>
-                      {dials.map(({ label, value, color }) => {
-                        const hasValue = value != null;
-                        return (
-                          <div key={label} className="flex flex-col items-center gap-1">
-                            <div className="w-full max-w-[128px] aspect-square mx-auto">
-                              {hasValue ? (
-                                <CircularProgressbar
-                                  value={(value / 5) * 100}
-                                  text={value.toFixed(1)}
-                                  styles={buildStyles({
-                                    textSize: "28px",
-                                    textColor: "white",
-                                    pathColor: color,
-                                    trailColor: "rgba(255,255,255,0.2)",
-                                    strokeLinecap: "round",
-                                  })}
-                                />
-                              ) : (
-                                // nothing answered: no ring, so it can't read as "worst"
-                                <div
-                                  role="img"
-                                  className="w-full h-full flex items-center justify-center text-white"
-                                  style={{ fontSize: "1.5rem" }}
-                                  aria-label={`${label}: no data`}
-                                >
-                                  —
-                                </div>
-                              )}
-                            </div>
-                            <p className="text-xs" style={{ color: "rgba(255,255,255,0.8)" }}>{label}</p>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Common symptoms */}
-                    <div
-                      className="px-4 py-3 rounded-2xl surface-panel"
-                    >
-                      <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>Common symptoms</p>
-                      {topSymptoms.length > 0 ? (
-                        <div className="grid grid-cols-3 gap-1">
-                          {topSymptoms.slice(0, 3).map(({ s, n }) => (
-                            <div key={s} className="flex flex-col items-center gap-0.5">
-                              <SymptomIcon name={s} size={36} />
-                              <span
-                                className="text-xs text-center leading-tight"
-                                style={{ color: "rgba(255,255,255,0.8)" }}
-                              >
-                                {s}
-                              </span>
-                              <span className="text-xs" style={{ color: "var(--text-secondary)" }}>{n}d</span>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                          No symptoms logged recently
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </>
-              );
-            })()}
-
-            {/* upcoming appointments reminder */}
-            {(() => {
-              const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
-              const sevenDaysFromNow = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-              const upcomingAppts = appointments
-                .filter((a) => a.status === "upcoming" && new Date(a.date) >= todayStart && new Date(a.date) <= sevenDaysFromNow)
-                .sort((a, b) => new Date(a.date) - new Date(b.date));
-              if (upcomingAppts.length === 0) return null;
-              const formatApptLabel = (dateStr) => {
-                const appt = new Date(dateStr);
-                const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
-                const tomorrowStart = new Date(todayStart); tomorrowStart.setDate(tomorrowStart.getDate() + 1);
-                const apptDay = new Date(appt); apptDay.setHours(0, 0, 0, 0);
-                if (apptDay.getTime() === todayStart.getTime()) return "Today";
-                if (apptDay.getTime() === tomorrowStart.getTime()) return "Tomorrow";
-                return appt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-              };
-              return (
-                <div
-                  className="p-4 rounded-2xl flex flex-col gap-2 surface-panel"
-                >
-                  <p className="text-sm font-medium" style={{ color: "white" }}>Upcoming appointments</p>
-                  {upcomingAppts.map((appt) => (
-                    <a
-                      key={appt.id}
-                      href="/appointments"
-                      className="flex items-center gap-3 p-2.5 rounded-xl transition-all duration-200 hover:opacity-80"
-                      style={{ background: "rgba(255,255,255,0.1)" }}
-                    >
-                      <div
-                        className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0"
-                        style={{ background: "rgba(255,255,255,0.2)" }}
-                      >
-                        <FiCalendar size={13} color="white" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium leading-tight" style={{ color: "white" }}>
-                          {appt.doctorName}
-                          {appt.specialty ? ` — ${appt.specialty}` : ""}
-                        </p>
-                        <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                          {formatApptLabel(appt.date)} at {new Date(appt.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                        </p>
-                      </div>
-                    </a>
-                  ))}
-                  <div className="mt-2 flex items-center gap-1 flex-wrap">
-                  <button
-                    onClick={() => exportWith()}
-                    disabled={exporting}
-                    className="px-4 py-2 rounded-full text-xs font-medium flex items-center gap-2 transition-all duration-200 hover:opacity-90"
-                    style={{ background: "rgba(255,255,255,0.25)", border: "1px solid rgba(255,255,255,0.4)", color: "white" }}
-                  >
-                    {exporting ? (
-                      <>
-                        <div className="w-3 h-3 rounded-full border-2 animate-spin"
-                          style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }} />
-                        Preparing...
-                      </>
-                    ) : (
-                      <>
-                        <FiFileText size={13} />
-                        Prepare doctor report
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={openCustomize}
-                    disabled={exporting}
-                    aria-label="Customize doctor report"
-                    className="px-3 text-xs text-white/80 hover:text-white hover:underline transition-colors"
-                    style={{ minHeight: 44 }}
-                  >
-                    Customize
-                  </button>
-                  </div>
-                  {prefsSummary(reportPrefs) && (
-                    <p className="text-xs text-white/80">{prefsSummary(reportPrefs)}</p>
-                  )}
-                  {exportError && (
-                    <p className="text-xs" style={{ color: SOFT_ERROR }}>
-                      Failed to prepare report. Please try again.
-                    </p>
-                  )}
-                </div>
-              );
-            })()}
-
-            {/* check-in history */}
-            <div
-              className="p-4 rounded-2xl surface-panel"
-            >
-              <p className="text-sm font-medium mb-3" style={{ color: "white" }}>
-                Last 24 hours
-              </p>
-              {(() => {
-                const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
-                const recentCheckIns = checkIns.filter((c) => new Date(c.createdAt) >= cutoff);
-                const locale = deviceLocale();
-                const weatherByDate = Object.fromEntries((weather || []).map((w) => [w.date, w]));
-                if (recentCheckIns.length === 0) {
-                  return (
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      No check-ins in the last 24 hours
-                    </p>
-                  );
-                }
-                return (
-                  <div className="flex flex-col gap-2">
-                    {recentCheckIns.map((c, i) => {
-                    // the rolling 24h window can straddle two dates, and weather
-                    // belongs to the day — so it shows once, above that date's
-                    // first row, rather than repeating on every check-in
-                    const newDay = i === 0 || c.date !== recentCheckIns[i - 1].date;
-                    const weatherLine = newDay
-                      ? formatWeatherLine(weatherByDate[c.date], locale)
-                      : null;
-                    return (
-                      <div key={c.id}>
-                      {weatherLine ? (
-                        <p className="text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
-                          {weatherLine}
-                        </p>
-                      ) : null}
-                      <div
-                        className="flex items-start gap-3 p-3 rounded-xl"
-                        style={{ background: "rgba(255,255,255,0.1)" }}
-                        data-tip={i === 0 ? "dashboard.history" : undefined}
-                      >
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                            {new Date(c.createdAt).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </p>
-                          <div className="flex flex-col gap-y-1 mt-1">
-                            <div className="flex flex-wrap gap-x-3 gap-y-1">
-                              {[
-                                { label: "Energy",   value: c.energyLevel   ?? null, colors: COLORS_BETTER },
-                                { label: "Mood",     value: c.moodLevel,              colors: COLORS_BETTER },
-                                { label: "Appetite", value: c.appetiteLevel ?? null,  colors: COLORS_BETTER },
-                                { label: "Pain",     value: c.painLevel,              colors: COLORS_BETTER },
-                                { label: "Anxiety",  value: c.anxietyLevel  ?? null,  colors: COLORS_BETTER },
-                                { label: "Sleep",    value: c.sleepLevel    ?? null,  colors: COLORS_BETTER },
-                              ]
-                                .filter(({ value }) => value != null)
-                                .map(({ label, value, colors }) => (
-                                  <div
-                                    key={label}
-                                    className="flex items-center gap-1 shrink-0"
-                                    style={{ width: "80px" }}
-                                  >
-                                    <span
-                                      className="text-xs shrink-0"
-                                      style={{ color: "var(--text-secondary)", width: "46px" }}
-                                    >
-                                      {label}
-                                    </span>
-                                    <BarRating value={value} colors={colors} />
-                                  </div>
-                                ))}
-                            </div>
-                            {c.symptoms && c.symptoms.length > 0 && (
-                              <div className="flex items-center gap-1 mt-0.5">
-                                {c.symptoms.map((s) => (
-                                  <SymptomIcon key={s} name={s} size={18} />
-                                ))}
-                              </div>
-                            )}
-                            {/* their own words, shown back as written; nothing
-                                renders at all when there is no note */}
-                            {c.note && (
-                              <p className="text-xs italic break-words mt-1" style={{ color: "rgba(255,255,255,0.8)" }}>
-                                {c.note}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex-shrink-0 flex flex-col gap-2 self-center">
-                          <button aria-label={`Edit the ${new Date(c.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} check-in`}
-                            onClick={() => setEditingCheckIn(c)}
-                            className="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 hover:opacity-80"
-                            style={{ background: "rgba(255,255,255,0.25)" }}
-                          >
-                            <FiEdit2 size={12} color="white" />
-                          </button>
-                          {c.id === recentCheckIns[0].id && (
-                            <button aria-label={`Delete the ${new Date(c.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} check-in`}
-                              onClick={() => handleDelete(c.id)}
-                              className="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 hover:opacity-80"
-                              style={{ background: PLUM_TINT }}
-                            >
-                              <FiTrash2 size={12} color="white" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      </div>
-                    );
-                    })}
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
-        )}
-          </>
-        )}
-      </div>
-
-      {/* edit modal */}
-      {editingCheckIn && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          style={{ background: "rgba(0,0,0,0.5)" }}
-        >
-          <div
-            className="w-full max-w-sm mx-4 p-6 rounded-2xl flex flex-col gap-4"
-            style={{
-              background: "rgba(255,255,255,0.2)",
-              backdropFilter: "blur(20px)",
-              border: "1px solid rgba(255,255,255,0.3)",
-            }}
+    <Screen>
+      <LargeTitle
+        overline={new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
+        title="Today"
+        leading={<LogoMark width={42} height={44} label="Chronically" />}
+        trailing={
+          <button
+            type="button"
+            aria-label="Profile and settings"
+            onClick={() => navigate("/profile")}
+            style={{ width: size.iconButton, height: size.iconButton, borderRadius: radius.round, padding: 0, border: "none", background: "none", cursor: "pointer" }}
           >
-            <p
-              className="font-medium"
-              style={{ color: "white", fontFamily: "Playfair Display, Georgia, serif" }}
-            >
-              Edit Check-in
-            </p>
-            {/* One row per metric, worded by METRIC_LABELS (5 = best on all six).
-                Tapping the selected level again clears it — every metric but mood,
-                the one required answer. */}
-            {[
-              ["Pain level", "painLevel", "pain"],
-              ["Mood level", "moodLevel", "mood"],
-              ["Energy level", "energyLevel", "energy"],
-              ["Anxiety level", "anxietyLevel", "anxiety"],
-              ["Appetite level", "appetiteLevel", "appetite"],
-              ["Sleep", "sleepLevel", "sleep"],
-            ].map(([title, field, labelKey]) => (
-              <div key={field}>
-                <p className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>{title}</p>
-                {/* labels are 12px now, so the five levels wrap onto a second row instead of shrinking */}
-                <div className="flex flex-wrap gap-2">
-                  {[5, 4, 3, 2, 1].map((level) => {
-                    const selected = editingCheckIn[field] === level;
-                    return (
-                      <button
-                        key={level}
-                        aria-pressed={selected}
-                        onClick={() =>
-                          setEditingCheckIn({
-                            ...editingCheckIn,
-                            [field]: selected && field !== "moodLevel" ? null : level,
-                          })
-                        }
-                        className="flex-1 basis-[28%] min-w-[5.5rem] min-h-[44px] px-1 py-2 rounded-xl text-xs font-medium leading-tight break-words transition-all duration-200"
-                        style={{
-                          background: selected ? "#7C6BAE" : "rgba(255,255,255,0.15)",
-                          color: "white",
-                        }}
-                      >
-                        {METRIC_LABELS[labelKey][level]}
-                      </button>
-                    );
-                  })}
+            <UserAvatar user={user} size={size.iconButton} />
+          </button>
+        }
+      />
+      {weatherToday ? <p style={textP("caption", "ink2", { marginTop: -space[5] })}>{weatherToday}</p> : null}
+
+      {loading ? (
+        <p role="status" style={textP("secondary", "ink2")}>Loading…</p>
+      ) : loadError ? (
+        <Card>
+          <p style={textP("secondary", "ink3", { marginBottom: space[7] })}>
+            We couldn&apos;t load today. Check your connection and try again.
+          </p>
+          <Button kind="soft" label="Try again" onPress={retryLoad} />
+        </Card>
+      ) : (
+        <>
+          <AnnouncementCard announcement={announcement} onDismiss={dismissAnnouncement} />
+
+          {(showCheckInPrompt || showRecheck) && (
+            <Card>
+              <p style={textP("heading")}>
+                {showCheckInPrompt ? "How are you feeling right now?" : "Feeling different than earlier?"}
+              </p>
+              <p style={textP("secondary", "ink2", { marginTop: space[1], marginBottom: space[7] })}>
+                {latest.isToday ? `Last check-in at ${timeOf(latest.checkIn.createdAt)}.` : "No check-in yet today."}
+              </p>
+              <div style={{ display: "flex", gap: space[5] }}>
+                <div data-tip="dashboard.checkin" style={{ flex: 1 }}>
+                  <Button kind="primary" label="Check in" fill onPress={() => openCheckIn(null)} />
                 </div>
+                {showCheckInPrompt && repeatPrefill ? (
+                  <div style={{ flex: 1 }}>
+                    <Button kind="soft" label="Same as last time" fill onPress={() => openCheckIn(repeatPrefill)} />
+                  </div>
+                ) : null}
               </div>
-            ))}
-            <div>
-              <p className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>Symptoms</p>
-              <div className="flex flex-wrap gap-2">
-                {(() => {
-                  // What this check-in already holds comes first (read from the
-                  // saved copy, so un-ticking one never makes it vanish), then
-                  // the quick-picks for the user's tracking focus.
-                  const saved = checkIns.find((c) => c.id === editingCheckIn.id)?.symptoms;
-                  const mode = user?.trackingMode || "both";
-                  const options = [
-                    ...(Array.isArray(saved) ? saved : []),
-                    ...(editingCheckIn.symptoms || []),
-                    ...(mode === "mental" ? [] : COMMON_SYMPTOMS),
-                    ...(mode === "physical" ? [] : COMMON_MENTAL_SYMPTOMS),
-                  ];
-                  const seen = new Set();
-                  return options.filter((s) => {
-                    const k = s.toLowerCase();
-                    if (seen.has(k)) return false;
-                    seen.add(k);
-                    return true;
-                  });
-                })().map((s) => {
-                  const active = (editingCheckIn.symptoms || []).includes(s);
-                  return (
-                    <button
-                      key={s}
-                      aria-pressed={active}
-                      onClick={() => {
-                        const current = editingCheckIn.symptoms || [];
-                        setEditingCheckIn({
-                          ...editingCheckIn,
-                          symptoms: active ? current.filter((x) => x !== s) : [...current, s],
-                        });
-                      }}
-                      className="px-3 py-1 rounded-full text-xs font-medium transition-all duration-200"
-                      style={{
-                        background: active ? "#7C6BAE" : "rgba(255,255,255,0.15)",
-                        color: "white",
-                      }}
-                    >
-                      {s}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            </Card>
+          )}
 
-            {/* Note — always shown here, unlike the check-in review: this is an
-                edit form, and an existing note has to be visible to be changed.
-                Emptying the field and saving clears it. */}
-            <div className="mb-4">
-              <label htmlFor="edit-note" className="block text-xs mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>
-                Note
-              </label>
-              <textarea
-                id="edit-note"
-                rows={2}
-                maxLength={NOTE_MAX}
-                value={editingCheckIn.note ?? ""}
-                onChange={(e) => setEditingCheckIn({ ...editingCheckIn, note: e.target.value })}
-                onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
-                placeholder="A few words, if you like"
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
-                style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)", color: "white" }}
+          {/* An ongoing flare. Nothing otherwise: starting one lives at the end of
+              a check-in and in Trends → Your flares. Nothing renders if the fetch
+              failed (flares === null). */}
+          {flares !== null && (() => {
+            const ongoing = flares.find((f) => !f.endDate);
+            if (!ongoing) return null;
+            return (
+              <section data-tip="dashboard.flare" aria-label={flareCardLabel(ongoing.startDate, today)}>
+                <Card>
+                  <p style={textP("cardTitle")}>{flareSinceLabel(ongoing.startDate, today)}</p>
+                  {ongoing.note ? (
+                    <p style={textP("caption", "ink2", { marginTop: space[1], overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" })}>
+                      {ongoing.note}
+                    </p>
+                  ) : null}
+                  <div style={{ display: "flex", gap: space[3], marginTop: space[6], alignItems: "center" }}>
+                    <Button kind="soft" label="It's eased" accessibilityLabel="End this flare" onPress={() => setFlareView("ease")} />
+                    <Button kind="text" label="Edit" onPress={() => setFlareView("edit")} />
+                  </div>
+                </Card>
+              </section>
+            );
+          })()}
+
+          {checkIns.length > 0 && (
+            <>
+              <div>
+                <SectionHeading
+                  title={latest.isToday ? daypartLabel(latest.checkIn.createdAt) : "Latest"}
+                  action="Trends"
+                  onAction={() => navigate("/trends")}
+                />
+                {!latest.isToday && latest.checkIn ? (
+                  <p style={textP("caption", "ink2")}>{latestFromLabel(latest.checkIn, today)}</p>
+                ) : null}
+              </div>
+              <div data-tip="dashboard.dials" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: space[5] }}>
+                {tileMetrics.map((m) => (
+                  <MetricTile key={m} metric={m} value={latest.values[m]} week={week[m]} />
+                ))}
+              </div>
+            </>
+          )}
+
+          {doses.length > 0 && (
+            <ListGroup>
+              <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: space[5], padding: `${space[6]}px ${space[7]}px ${space[3]}px` }}>
+                <p style={textP("cardTitle")}>Medications</p>
+                <p style={textP("footnote", "ink2")}>{loggedCount} of {doses.length} today</p>
+              </div>
+              {medRows.map((dose) => (
+                <DoseRow
+                  key={dose.doseKey}
+                  dose={dose}
+                  primary={dose.doseKey === firstDueKey}
+                  error={doseError === dose.doseKey}
+                  onTake={take}
+                />
+              ))}
+              {remaining > MED_ROWS ? (
+                <ListRow label="All medications" chevron onPress={() => navigate("/medications")} />
+              ) : null}
+            </ListGroup>
+          )}
+
+          {spoonDay && spoonDay.budget > 0 && (() => {
+            const sentence = `${spoonDay.spent} of ${spoonDay.budget} used`;
+            return (
+              <CardButton onPress={() => navigate("/spoons")} label={`Spoons: ${sentence}`}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: space[5] }}>
+                  <p style={textP("cardTitle")}>Spoons</p>
+                  <p style={textP("secondary", "ink2")}>{sentence}</p>
+                </div>
+                <ProgressBar value={spoonDay.spent} max={spoonDay.budget} label={sentence} />
+              </CardButton>
+            );
+          })()}
+
+          {nextAppt && (
+            <ListGroup>
+              <button
+                type="button"
+                onClick={() => navigate("/appointments")}
+                style={{ display: "flex", alignItems: "center", gap: space[5], width: "100%", minHeight: size.rowTwoLine, padding: `${space[5]}px ${space[7]}px`, border: "none", background: "none", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer" }}
+              >
+                <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+                  <span style={textP("overline", "ink2")}>Next visit</span>
+                  <span style={textP("bodyStrong")}>
+                    {nextAppt.doctorName}
+                    {nextAppt.specialty ? ` — ${nextAppt.specialty}` : ""}
+                  </span>
+                  <span style={textP("caption", "ink2")}>
+                    {formatApptLabel(nextAppt.date)} at {new Date(nextAppt.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                </span>
+                <svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" style={{ flexShrink: 0, color: c("control") }}>
+                  <path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              {/* the doctor report lived on the old appointments card; it keeps
+                  that place, under the next visit */}
+              <ListRow
+                label={exporting ? "Preparing…" : "Prepare doctor report"}
+                sublabel={prefsSummary(reportPrefs) || undefined}
+                onPress={exporting ? undefined : () => exportWith()}
               />
-              {(editingCheckIn.note ?? "").length >= NOTE_COUNTER_FROM && (
-                <p className="text-xs text-right mt-1" style={{ color: "var(--text-secondary)" }} aria-live="polite">
-                  {(editingCheckIn.note ?? "").length}/{NOTE_MAX}
+              <ListRow label="Customize" accessibilityLabel="Customize doctor report" chevron onPress={exporting ? undefined : openCustomize} />
+              {exportError ? (
+                <p role="alert" style={textP("caption", "caution", { fontWeight: 600, padding: `0 ${space[7]}px ${space[5]}px` })}>
+                  Failed to prepare report. Please try again.
                 </p>
-              )}
-            </div>
+              ) : null}
+            </ListGroup>
+          )}
 
-            {editError && (
-              <p className="text-xs mb-3" style={{ color: SOFT_ERROR }}>{editError}</p>
-            )}
+          <SectionHeading title="Last 24 hours" />
+          {recent.length === 0 ? (
+            <Card>
+              <p style={textP("secondary", "ink2")}>No check-ins in the last 24 hours.</p>
+            </Card>
+          ) : (
+            <ListGroup>
+              {recent.map((ci, i) => {
+                const summary = checkInSummary(ci, METRIC_LABELS, SUMMARY_ORDER);
+                const row = (
+                  <ListRow
+                    key={ci.id}
+                    first={i === 0}
+                    label={timeOf(ci.createdAt)}
+                    sublabel={summary}
+                    chevron
+                    accessibilityLabel={`Edit the ${timeOf(ci.createdAt)} check-in: ${summary}`}
+                    onPress={() => setEditingCheckIn(ci)}
+                  />
+                );
+                return i === 0 ? <div key={ci.id} data-tip="dashboard.history">{row}</div> : row;
+              })}
+            </ListGroup>
+          )}
+        </>
+      )}
 
-            <div className="flex gap-3">
-              <button
-                onClick={() => { setEditError(""); setEditingCheckIn(null); }}
-                className="flex-1 py-2 rounded-full text-sm"
-                style={{ background: "rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.8)" }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() =>
-                  handleUpdate(
-                    editingCheckIn.id,
-                    editingCheckIn.painLevel,
-                    editingCheckIn.moodLevel,
-                    editingCheckIn.energyLevel,
-                    editingCheckIn.anxietyLevel,
-                    editingCheckIn.appetiteLevel,
-                    editingCheckIn.sleepLevel,
-                    editingCheckIn.symptoms?.length > 0 ? editingCheckIn.symptoms : null,
-                    // always sent, so emptying the field clears the note
-                    (editingCheckIn.note ?? "").trim() || null,
-                  )
-                }
-                className="flex-1 py-2 rounded-full text-sm text-white"
-                style={{ background: "#7C6BAE" }}
-              >
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
+      {editingCheckIn && (
+        <EditCheckInSheet
+          checkIn={editingCheckIn}
+          trackingMode={user?.trackingMode}
+          onCancel={() => setEditingCheckIn(null)}
+          onSave={saveEdit}
+          // deleting was only ever offered on the newest check-in
+          canDelete={recent[0]?.id === editingCheckIn.id}
+          onDelete={deleteEditing}
+        />
       )}
 
       <ReportOptionsModal
@@ -953,10 +582,9 @@ function DashboardPage() {
         />
       )}
 
-      {/* check-in modal */}
       {showCheckIn && (
         <CheckInModal
-          askSleep={!checkIns.some((c) => c.date === new Date().toLocaleDateString("en-CA"))}
+          askSleep={!checkIns.some((ci) => ci.date === new Date().toLocaleDateString("en-CA"))}
           prefill={checkInPrefill}
           onClose={() => { setShowCheckIn(false); setCheckInPrefill(null); }}
           onComplete={async () => {
@@ -964,16 +592,8 @@ function DashboardPage() {
             setCheckInPrefill(null);
             // the check-in may have started a flare: the ongoing card shows now
             fetchFlares();
-            const response = await axios.get(
-              `${import.meta.env.VITE_API_URL}/api/checkins`,
-              { headers: { Authorization: `Bearer ${token}` } },
-            );
-            setCheckIns(response.data.checkIns);
-            const fourHoursAgo = Date.now() - 4 * 60 * 60 * 1000;
-            const recentlyDone =
-              response.data.checkIns.length > 0 &&
-              new Date(response.data.checkIns[0].createdAt).getTime() > fourHoursAgo;
-            setTodaysDone(recentlyDone);
+            const response = await axios.get(`${API}/api/checkins`, { headers: hdrs });
+            applyCheckIns(response.data.checkIns);
 
             // Path B: celebrate genuinely new milestone crossings
             const newTotal = totalCheckInDays(response.data.checkIns);
@@ -982,11 +602,7 @@ function DashboardPage() {
             if (newlyCrossed.length > 0) {
               const updated = [...current, ...newlyCrossed];
               try {
-                await axios.put(
-                  `${import.meta.env.VITE_API_URL}/api/users/milestones`,
-                  { celebratedMilestones: updated },
-                  { headers: { Authorization: `Bearer ${token}` } },
-                );
+                await axios.put(`${API}/api/users/milestones`, { celebratedMilestones: updated }, { headers: hdrs });
                 updateUser({ ...user, celebratedMilestones: updated });
                 setCelebrationMilestone(Math.max(...newlyCrossed));
               } catch {
@@ -1002,25 +618,10 @@ function DashboardPage() {
 
       {tips.show && <TipsOverlay screen="dashboard" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
 
-      <ConfirmDialog
-        open={!!deleteCheckInId}
-        title="Delete this check-in?"
-        message="This can't be undone."
-        confirmLabel="Delete"
-        onCancel={() => setDeleteCheckInId(null)}
-        onConfirm={confirmDelete}
-        busy={deletingCheckIn}
-      />
-
       {celebrationMilestone && (
-        <MilestoneCelebration
-          milestone={celebrationMilestone}
-          onDismiss={() => setCelebrationMilestone(null)}
-        />
+        <MilestoneCelebration milestone={celebrationMilestone} onDismiss={() => setCelebrationMilestone(null)} />
       )}
-
-      <Navigation />
-    </div>
+    </Screen>
   );
 }
 

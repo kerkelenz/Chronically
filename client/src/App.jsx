@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -7,6 +7,7 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AppShell from "./ui/AppShell";
 import DashboardPage from "./pages/DashboardPage";
 import ProfilePage from "./pages/ProfilePage";
 import TrendsPage from "./pages/TrendsPage";
@@ -40,70 +41,32 @@ function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        {/* every signed-in page, inside the one app shell (sidebar or tab bar) */}
         <Route
-          path="/dashboard"
           element={
             <ProtectedRoute>
-              <DashboardPage />
+              <AppShell>
+                <Outlet />
+              </AppShell>
             </ProtectedRoute>
           }
-        />
-        <Route
-          path="/profile"
-          element={
-            <ProtectedRoute>
-              <ProfilePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/trends"
-          element={
-            <ProtectedRoute>
-              <TrendsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/medications"
-          element={
-            <ProtectedRoute>
-              <MedicationsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/appointments"
-          element={
-            <ProtectedRoute>
-              <AppointmentsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/spoons"
-          element={
-            <ProtectedRoute>
-              <SpoonCenterPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/chronicle"
-          element={
-            <ProtectedRoute>
-              <ChroniclePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/announcements"
-          element={
-            <ProtectedRoute requireAdmin>
-              <AdminAnnouncementsPage />
-            </ProtectedRoute>
-          }
-        />
+        >
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/trends" element={<TrendsPage />} />
+          <Route path="/medications" element={<MedicationsPage />} />
+          <Route path="/appointments" element={<AppointmentsPage />} />
+          <Route path="/spoons" element={<SpoonCenterPage />} />
+          <Route path="/chronicle" element={<ChroniclePage />} />
+          <Route
+            path="/admin/announcements"
+            element={
+              <ProtectedRoute requireAdmin>
+                <AdminAnnouncementsPage />
+              </ProtectedRoute>
+            }
+          />
+        </Route>
         {DevUiPage && (
           <Route
             path="/dev/ui"

@@ -4,7 +4,6 @@ import axios from "axios";
 import Cropper from "react-easy-crop";
 import { useAuth } from "../hooks/useAuth";
 import { track } from "../lib/analytics";
-import Navigation from "../components/Navigation";
 import PageHeader from "../components/PageHeader";
 import Avatar from "../components/Avatar";
 import MilestoneBadges from "../components/MilestoneBadges";
@@ -854,7 +853,6 @@ function ProfilePage() {
         onSaved={onWeatherSaved}
       />
 
-      <Navigation />
 
       {tips.show && <TipsOverlay screen="profile" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
       {showWelcome && (

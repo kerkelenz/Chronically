@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import { FiPlus, FiEdit2, FiTrash2 } from "react-icons/fi";
 import { useAuth } from "../hooks/useAuth";
-import Navigation from "../components/Navigation";
 import PageHeader from "../components/PageHeader";
 import FormModal, { ModalFooter, ConfirmDialog, labelClass } from "../components/FormModal";
 import AnnouncementCard from "../components/AnnouncementCard";
@@ -383,7 +382,6 @@ function AdminAnnouncementsPage() {
         }
       />
 
-      <Navigation />
     </div>
   );
 }

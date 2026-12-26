@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import PageHeader from "./PageHeader";
 
@@ -45,7 +44,7 @@ describe("PageHeader", () => {
     expect(heading.nextElementSibling.textContent).toBe("Ready to check in?");
   });
 
-  it("places actions before the menu button, in order", () => {
+  it("places a page's actions in order", () => {
     renderHeader({
       title: "Appointments",
       actions: (
@@ -56,7 +55,8 @@ describe("PageHeader", () => {
       ),
     });
     const names = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") || b.textContent);
-    expect(names).toEqual(["My doctors", "Add", "Open menu"]);
+    // the menu button is gone: the app shell carries navigation now
+    expect(names).toEqual(["My doctors", "Add"]);
   });
 
   it("owns the spacing, so pages cannot drift", () => {
@@ -69,16 +69,11 @@ describe("PageHeader", () => {
 });
 
 describe("the menu button", () => {
-  it("has a name, and says whether it is open", async () => {
-    const user = userEvent.setup();
+  // Navigation, the admin link and Log out moved out of the header: the app
+  // shell's sidebar and tab bar (ui/AppShell.test.jsx) and Profile carry them.
+  it("is no longer rendered: the app shell navigates", () => {
     renderHeader({ title: "Trends" });
-    const menu = screen.getByRole("button", { name: "Open menu" });
-    expect(menu.getAttribute("aria-expanded")).toBe("false");
-
-    await user.click(menu);
-    const close = screen.getByRole("button", { name: "Close menu" });
-    expect(close.getAttribute("aria-expanded")).toBe("true");
-    // the menu itself is now on screen
-    expect(within(document.body).getByRole("link", { name: /Spoon Center/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /menu/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Spoon Center/ })).toBeNull();
   });
 });

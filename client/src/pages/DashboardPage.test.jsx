@@ -7,8 +7,11 @@ import DashboardPage from "./DashboardPage";
 import { exportDoctorReport } from "../utils/exportReport";
 import { SECTION_KEYS } from "../utils/reportOptions";
 
-// ── a fake API: just the reads the dashboard makes on load ──────────────────
-const api = vi.hoisted(() => ({ checkIns: [], flares: [], failFlares: false, appointments: [] }));
+// ── a fake API: the reads Today makes on load, and the writes it can make ───
+const api = vi.hoisted(() => ({
+  checkIns: [], flares: [], failFlares: false, failCheckIns: false, appointments: [],
+  medications: [], logs: [], spoonDays: [],
+}));
 const auth = vi.hoisted(() => ({
   // welcome seen and every milestone celebrated, so no modal covers the page
   user: { id: 1, username: "Megan", hasSeenWelcome: true, celebratedMilestones: [7, 30, 90, 180, 365] },
@@ -19,12 +22,16 @@ vi.mock("axios", () => ({
     get: vi.fn(async (url) => {
       if (url.endsWith("/api/checkins")) {
         api.loadedCheckIns = true;
+        if (api.failCheckIns) throw new Error("network down");
         return { data: { checkIns: api.checkIns, weather: [] } };
       }
       if (url.endsWith("/api/flares")) {
         if (api.failFlares) throw new Error("network down");
         return { data: { flares: api.flares } };
       }
+      if (url.endsWith("/api/medications")) return { data: { medications: api.medications } };
+      if (url.includes("/api/medications/logs?")) return { data: { logs: api.logs } };
+      if (url.includes("/api/spoons/week")) return { data: { days: api.spoonDays } };
       if (url.endsWith("/api/appointments")) return { data: { appointments: api.appointments } };
       if (url.endsWith("/api/announcements")) return { data: { announcement: null } };
       return { data: {} };
@@ -43,8 +50,10 @@ vi.mock("../hooks/useAuth", () => ({
   }),
 }));
 vi.mock("../utils/exportReport", () => ({ exportDoctorReport: vi.fn(async () => {}) }));
+vi.mock("../lib/analytics", () => ({ track: vi.fn() }));
 
 const NOW = new Date("2026-10-09T12:00:00"); // local time, in the pinned zone
+const TODAY = "2026-10-09";
 const HOUR = 60 * 60 * 1000;
 
 const checkInAgo = (ms) => ({
@@ -54,21 +63,29 @@ const checkInAgo = (ms) => ({
   createdAt: new Date(NOW.getTime() - ms).toISOString(),
 });
 const ONGOING_FLARE = { id: 5, startDate: "2026-10-07", endDate: null, note: null };
+const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 async function open() {
   render(<MemoryRouter><DashboardPage /></MemoryRouter>);
   // the check-in list loads first; wait for it so states are not read mid-load
   await vi.waitFor(() => expect(api.loadedCheckIns).toBe(true));
+  await act(async () => {});
 }
 const flareLinks = () => screen.queryAllByRole("button", { name: "Having a flare?" });
+// the check-in card: the Card around its heading
 const prompt = () => screen.queryByText("How are you feeling right now?")?.parentElement;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  Object.assign(api, { checkIns: [], flares: [], failFlares: false, loadedCheckIns: false, appointments: [] });
+  Object.assign(api, {
+    checkIns: [], flares: [], failFlares: false, failCheckIns: false, loadedCheckIns: false, appointments: [],
+    medications: [], logs: [], spoonDays: [],
+  });
   localStorage.clear();
   exportDoctorReport.mockClear();
+  axios.post.mockClear();
+  axios.put.mockClear();
   auth.user = { id: 1, username: "Megan", hasSeenWelcome: true, celebratedMilestones: [7, 30, 90, 180, 365] };
 });
 afterEach(() => vi.useRealTimers());
@@ -136,7 +153,7 @@ describe("flares on the dashboard", () => {
 });
 
 describe("doctor report", () => {
-  // the report button sits on the upcoming-appointments card
+  // the report actions sit under the next visit
   const soon = { id: 1, doctorName: "Dr. Lee", specialty: "Rheumatology", status: "upcoming", date: new Date(NOW.getTime() + 2 * 24 * HOUR).toISOString() };
   const lastOptions = () => exportDoctorReport.mock.calls.at(-1)[0].options;
 
@@ -177,65 +194,143 @@ describe("doctor report", () => {
     });
     expect(await screen.findByText("Last 90 days · 1 section off")).toBeTruthy();
   });
+
+  it("the next visit row names the doctor and opens Visits' appointments", async () => {
+    api.appointments = [soon];
+    await open();
+    const row = await screen.findByRole("button", { name: /Next visit/ });
+    expect(row.textContent).toContain("Dr. Lee — Rheumatology");
+  });
 });
 
-describe("check-in header, dials and edit", () => {
-  const TODAY = "2026-10-09";
-  const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const withDate = (c) => ({ ...c, date: TODAY });
+describe("Today: title, check-in card, tiles and edit", () => {
+  const withDate = (c, date = TODAY) => ({ ...c, date });
   const openEdit = async (c) => {
     await open();
-    await userEvent.click(await screen.findByRole("button", { name: `Edit the ${timeOf(c.createdAt)} check-in` }));
-    return (await screen.findByText("Edit Check-in")).parentElement;
+    await userEvent.click(await screen.findByRole("button", { name: new RegExp(`^Edit the ${timeOf(c.createdAt)} check-in`) }));
+    return screen.findByRole("dialog", { name: "Edit check-in" });
   };
 
-  it("after a check-in the header says when, not when to do the next", async () => {
+  it("is titled Today, with the date above and the profile button", async () => {
+    await open();
+    expect(screen.getByRole("heading", { level: 1, name: "Today" })).toBeTruthy();
+    expect(screen.getByText("Friday, Oct 9")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Chronically" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Profile and settings" })).toBeTruthy();
+    expect(document.title).toBe("Today");
+  });
+
+  it("after a check-in the card says when, not when to do the next", async () => {
     const c = withDate(checkInAgo(1 * HOUR));
     api.checkIns = [c];
     await open();
-    expect(await screen.findByText(`Checked in at ${timeOf(c.createdAt)}`)).toBeTruthy();
+    expect(await screen.findByText(`Last check-in at ${timeOf(c.createdAt)}.`)).toBeTruthy();
+    expect(screen.getByText("Feeling different than earlier?")).toBeTruthy();
     expect(screen.queryByText(/Next check-in/)).toBeNull();
   });
 
-  it("a metric nobody answered shows a dash and no ring — never 0", async () => {
+  it("a metric the latest check-in skipped shows — on its tile, never 0", async () => {
     api.checkIns = [withDate({ ...checkInAgo(1 * HOUR), energyLevel: null, anxietyLevel: null, appetiteLevel: null })];
     await open();
     for (const name of ["Energy", "Anxiety", "Appetite"]) {
-      expect(await screen.findByRole("img", { name: `${name}: no data` })).toBeTruthy();
+      expect(await screen.findByRole("img", { name: `${name} today: not logged` })).toBeTruthy();
     }
-    // the answered ones still draw as dials, and nothing reads 0
-    expect(screen.getAllByText("3.0").length).toBeGreaterThan(0);
-    expect(screen.queryByText("0.0")).toBeNull();
+    // the answered ones name their level, and nothing reads 0
+    expect(screen.getByRole("img", { name: "Pain today: Moderate" })).toBeTruthy();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(3);
     expect(screen.queryByText("0")).toBeNull();
+    expect(screen.queryByText("0.0")).toBeNull();
   });
 
-  it("the edit modal words pain with METRIC_LABELS", async () => {
+  it("no check-in today: the section is Latest, said when, and the card says none yet", async () => {
+    api.checkIns = [withDate({ ...checkInAgo(18 * HOUR) }, "2026-10-08")]; // 6 PM yesterday
+    await open();
+    expect(await screen.findByRole("heading", { level: 2, name: "Latest" })).toBeTruthy();
+    expect(screen.getByText("From yesterday evening.")).toBeTruthy();
+    expect(within(prompt()).getByText("No check-in yet today.")).toBeTruthy();
+  });
+
+  it("a check-in this morning titles the section This morning", async () => {
+    api.checkIns = [withDate(checkInAgo(3 * HOUR))]; // 9 AM
+    await open();
+    expect(await screen.findByRole("heading", { level: 2, name: "This morning" })).toBeTruthy();
+  });
+
+  it("a brand-new account shows no tiles at all", async () => {
+    await open();
+    expect(screen.queryAllByRole("img", { name: /today:/ })).toHaveLength(0);
+    expect(screen.getByText("No check-ins in the last 24 hours.")).toBeTruthy();
+  });
+
+  it("a failed load says so, offers Try again, and shows no tiles", async () => {
+    api.checkIns = [withDate(checkInAgo(1 * HOUR))];
+    api.failCheckIns = true;
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    await open();
+    expect(await screen.findByText("We couldn't load today. Check your connection and try again.")).toBeTruthy();
+    expect(screen.queryAllByRole("img", { name: /today:/ })).toHaveLength(0);
+    expect(screen.queryByText("No check-ins in the last 24 hours.")).toBeNull();
+
+    api.failCheckIns = false;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("img", { name: "Pain today: Moderate" })).toBeTruthy();
+    logged.mockRestore();
+  });
+
+  it("the edit sheet words pain with METRIC_LABELS", async () => {
     const c = withDate(checkInAgo(1 * HOUR));
     api.checkIns = [c];
     const dialog = await openEdit(c);
-    expect(within(dialog).getAllByText("Very Severe")).toHaveLength(1);
-    expect(within(dialog).getByText("Very Light")).toBeTruthy();
+    const pain = within(dialog).getByRole("group", { name: "Pain" });
+    expect(within(pain).getAllByRole("radio", { name: "Very Severe" })).toHaveLength(1);
+    expect(within(pain).getByRole("radio", { name: "Very Light" })).toBeTruthy();
+    expect(within(pain).getByRole("radio", { name: "Moderate" }).checked).toBe(true);
   });
 
-  it("tapping the selected level again clears it — except mood", async () => {
+  it("Not answered saves null for energy; mood can't be cleared", async () => {
     const c = withDate(checkInAgo(1 * HOUR));
     api.checkIns = [c];
     const dialog = await openEdit(c);
-    const row = (title) => within(screen.getByText(title).parentElement);
-    const pain = row("Pain level").getByRole("button", { name: "Moderate" });
-    expect(pain.getAttribute("aria-pressed")).toBe("true");
-    await userEvent.click(pain);
-    expect(row("Pain level").getByRole("button", { name: "Moderate" }).getAttribute("aria-pressed")).toBe("false");
+    const group = (name) => within(within(dialog).getByRole("group", { name }));
+    expect(group("Mood").queryByRole("radio", { name: "Not answered" })).toBeNull();
+    await userEvent.click(group("Energy").getByRole("radio", { name: "Not answered" }));
+    expect(group("Energy").getByRole("radio", { name: "Not answered" }).checked).toBe(true);
 
-    const mood = row("Mood level").getByRole("button", { name: "Okay" });
-    await userEvent.click(mood);
-    expect(row("Mood level").getByRole("button", { name: "Okay" }).getAttribute("aria-pressed")).toBe("true");
-
-    // and the cleared answer is what gets saved
     axios.put.mockImplementationOnce(async (_url, body) => ({ data: { checkIn: { ...c, ...body } } }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await vi.waitFor(() => expect(axios.put).toHaveBeenCalled());
-    expect(axios.put.mock.calls.at(-1)[1]).toMatchObject({ painLevel: null, moodLevel: 3 });
+    expect(axios.put.mock.calls.at(-1)[1]).toMatchObject({ energyLevel: null, moodLevel: 3, painLevel: 3 });
+    // saved: the sheet closes and the tile shows the dash
+    expect(await screen.findByRole("img", { name: "Energy today: not logged" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Edit check-in" })).toBeNull();
+  });
+
+  it("a failed save shows in the sheet, which stays open", async () => {
+    const c = withDate(checkInAgo(1 * HOUR));
+    api.checkIns = [c];
+    const dialog = await openEdit(c);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    axios.put.mockImplementationOnce(async () => {
+      const err = new Error("400");
+      err.response = { data: { error: "Notes can be at most 280 characters." } };
+      throw err;
+    });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(dialog).findByRole("alert")).toBeTruthy();
+    expect(within(dialog).getByRole("alert").textContent).toBe("Notes can be at most 280 characters.");
+    expect(screen.getByRole("dialog", { name: "Edit check-in" })).toBeTruthy();
+    logged.mockRestore();
+  });
+
+  it("delete is offered on the newest check-in and confirms first", async () => {
+    const c = withDate(checkInAgo(1 * HOUR));
+    api.checkIns = [c];
+    const dialog = await openEdit(c);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete this check-in" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete this check-in?" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
+    await vi.waitFor(() => expect(axios.delete).toHaveBeenCalledWith(expect.stringMatching(/\/api\/checkins\/1$/), expect.anything()));
+    expect(await screen.findByText("No check-ins in the last 24 hours.")).toBeTruthy();
   });
 
   it("tracking mind: the check-in's own symptoms lead, then Mood & Mind ones, no physical quick-picks", async () => {
@@ -243,8 +338,7 @@ describe("check-in header, dials and edit", () => {
     const c = withDate({ ...checkInAgo(1 * HOUR), symptoms: ["Fatigue", "My own thing"] });
     api.checkIns = [c];
     const dialog = await openEdit(c);
-    // after the 6 metric rows × 5 levels come the symptom chips
-    const chips = within(dialog).getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed")).slice(30);
+    const chips = within(within(dialog).getByRole("group", { name: "Symptoms" })).getAllByRole("button");
     expect(chips.slice(0, 2).map((b) => b.textContent)).toEqual(["Fatigue", "My own thing"]);
     expect(within(dialog).getByRole("button", { name: "Emotional numbness" })).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Nausea" })).toBeNull();
@@ -260,5 +354,74 @@ describe("check-in header, dials and edit", () => {
     const dialog = await openEdit(c);
     expect(within(dialog).getByRole("button", { name: "Nausea" })).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Emotional numbness" })).toBeNull();
+  });
+});
+
+describe("Today: medications and spoons", () => {
+  const MED = {
+    id: 10, name: "Tecfidera", dosage: "240 mg", type: "pill", active: true, frequency: "daily",
+    scheduledTimes: ["08:00", "11:00", "16:00", "20:00"], createdAt: "2026-01-01T00:00:00Z", startDate: null,
+  };
+  const logAt = (id, slot) => ({ id, medicationId: 10, date: TODAY, scheduledTime: slot, status: "taken", takenAt: `${TODAY}T${slot}:05` });
+
+  it("Take logs the dose through the Medications endpoint, once, and the count goes up", async () => {
+    api.medications = [MED];
+    api.logs = [logAt(1, "08:00"), logAt(2, "11:00")];
+    axios.post.mockImplementation(async (url, body) =>
+      (url.endsWith("/api/medications/logs") ? { data: { log: { id: 3, ...body } } } : { data: {} }));
+    await open();
+    expect(await screen.findByText("2 of 4 today")).toBeTruthy();
+    expect(screen.getByText("Due at 4:00 PM")).toBeTruthy();
+
+    const takes = screen.getAllByRole("button", { name: "Take Tecfidera" });
+    expect(takes).toHaveLength(2);
+    await userEvent.click(takes[0]);
+    expect(await screen.findByText("3 of 4 today")).toBeTruthy();
+    const logCalls = axios.post.mock.calls.filter(([url]) => url === "http://api.test/api/medications/logs");
+    expect(logCalls).toHaveLength(1);
+    expect(logCalls[0][1]).toMatchObject({ medicationId: 10, date: TODAY, scheduledTime: "16:00", status: "taken" });
+    // the row stays, now saying it was taken
+    expect(screen.getByText(/^Taken at/)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Take Tecfidera" })).toHaveLength(1);
+    axios.post.mockReset();
+    axios.post.mockImplementation(async () => ({ data: {} }));
+  });
+
+  it("a failed Take says so under the row, not in the console only", async () => {
+    api.medications = [MED];
+    axios.post.mockImplementationOnce(async () => { throw new Error("offline"); });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    await open();
+    await userEvent.click((await screen.findAllByRole("button", { name: "Take Tecfidera" }))[0]);
+    expect((await screen.findByRole("alert")).textContent).toBe("Couldn't log that dose. Please try again.");
+    expect(screen.getByText("0 of 4 today")).toBeTruthy();
+    logged.mockRestore();
+  });
+
+  it("more than three doses left: three rows and All medications", async () => {
+    api.medications = [MED];
+    await open();
+    expect(await screen.findAllByRole("button", { name: "Take Tecfidera" })).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "All medications" })).toBeTruthy();
+  });
+
+  it("no scheduled medication today: no medications card", async () => {
+    api.medications = [{ ...MED, frequency: "as_needed", scheduledTimes: [] }];
+    await open();
+    expect(screen.queryByText(/of \d+ today/)).toBeNull();
+  });
+
+  it("a spoon budget today shows used of budget; over budget just reads over", async () => {
+    api.spoonDays = [{ date: TODAY, budget: 12, spent: 13, planned: 4, completed: 1 }];
+    await open();
+    const bar = await screen.findByRole("progressbar", { name: "13 of 12 used" });
+    expect(bar.getAttribute("aria-valuemax")).toBe("12");
+    expect(screen.getByRole("button", { name: "Spoons: 13 of 12 used" })).toBeTruthy();
+  });
+
+  it("no spoon day for today: no spoons card, and Today never creates one", async () => {
+    await open();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(axios.get.mock.calls.some(([url]) => url.includes("/api/spoons/day"))).toBe(false);
   });
 });

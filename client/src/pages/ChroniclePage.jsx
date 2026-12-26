@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
-import Navigation from "../components/Navigation";
 import PageHeader from "../components/PageHeader";
 import ChronicleMark from "../components/ChronicleMark";
 
@@ -112,7 +111,6 @@ function ChroniclePage() {
         )}
       </div>
 
-      <Navigation />
     </div>
   );
 }

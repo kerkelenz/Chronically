@@ -6,7 +6,6 @@ import {
   FiEdit2, FiTrash2, FiRotateCcw, FiPlus, FiPause, FiPlay, FiX,
   FiSunrise, FiSun, FiMoon, FiClock, FiChevronDown, FiChevronRight,
 } from "react-icons/fi";
-import Navigation from "../components/Navigation";
 import PageHeader from "../components/PageHeader";
 import FormModal, { ModalFooter, labelClass, ConfirmDialog, PLUM_TINT, SOFT_ERROR } from "../components/FormModal";
 import MedHistoryModal from "../components/MedHistoryModal";
@@ -24,6 +23,7 @@ import {
 import { MedicationTypeIcon } from "../components/SymptomIcon";
 import TipsOverlay from "../components/TipsOverlay";
 import { useScreenTips } from "../lib/tipsStore";
+import { fetchMedsAndLogs, buildTodayDoses, logTakenDose } from "../lib/todayDoses";
 
 const EMPTY_FORM = {
   name: "",
@@ -686,15 +686,9 @@ function MedicationsPage() {
   useEffect(() => {
     const fetchMedications = async () => {
       try {
-        const [medsRes, logsRes] = await Promise.all([
-          axios.get(`${import.meta.env.VITE_API_URL}/api/medications`, { headers: hdrs }),
-          axios.get(
-            `${import.meta.env.VITE_API_URL}/api/medications/logs?startDate=${weekDates[0]}&endDate=${today}`,
-            { headers: hdrs },
-          ),
-        ]);
-        setMedications(medsRes.data.medications);
-        setWeekLogs(logsRes.data.logs);
+        const { medications: meds, logs } = await fetchMedsAndLogs({ token, startDate: weekDates[0], endDate: today });
+        setMedications(meds);
+        setWeekLogs(logs);
       } catch (err) {
         console.error("Error fetching medications:", err);
       } finally {
@@ -857,15 +851,10 @@ function MedicationsPage() {
   };
 
   const handleTake = async (dose) => {
-    const { med, slot, doseKey } = dose;
+    const { doseKey } = dose;
     setActionError(null);
     try {
-      const res = await axios.post(
-        `${import.meta.env.VITE_API_URL}/api/medications/logs`,
-        { medicationId: med.id, date: today, scheduledTime: slot, takenAt: new Date().toISOString(), status: "taken" },
-        { headers: hdrs },
-      );
-      track("medication_logged", { status: "taken" });
+      const res = await logTakenDose({ token, dose, today });
       setWeekLogs((prev) => [...prev, res.data.log]);
       applyMedFromLog(res);
     } catch (err) {
@@ -970,17 +959,9 @@ function MedicationsPage() {
   const activeMeds = medications.filter((m) => m.active);
   const pausedMeds = medications.filter((m) => !m.active);
   const prnMeds = activeMeds.filter((m) => resolvePattern(m).kind === "as_needed");
-  const scheduledMeds = activeMeds.filter((m) => resolvePattern(m).kind !== "as_needed");
 
-  const doses = [];
-  scheduledMeds.forEach((med) => {
-    expectedDosesOn(med, today).forEach((slot) => {
-      const doseKey = `${med.id}-${slot || "anytime"}`;
-      const log = todayLogs.find((l) => l.medicationId === med.id && l.scheduledTime === slot);
-      doses.push({ med, slot, doseKey, log, group: slotGroup(slot) });
-    });
-  });
-  doses.sort((a, b) => (a.slot || "99:99").localeCompare(b.slot || "99:99"));
+  // built by the shared module Today uses too; the grouping is this page's own
+  const doses = buildTodayDoses(medications, weekLogs, today).map((d) => ({ ...d, group: slotGroup(d.slot) }));
 
   const groups = GROUP_ORDER.map((g) => ({
     ...g,
@@ -1502,7 +1483,6 @@ function MedicationsPage() {
         busy={deleting}
       />
 
-      <Navigation />
 
       {tips.show && <TipsOverlay screen="medications" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
     </div>

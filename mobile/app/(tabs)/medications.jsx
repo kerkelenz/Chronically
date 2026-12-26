@@ -26,6 +26,7 @@ import TipAnchor from "../../components/TipAnchor";
 import TipsOverlay from "../../components/TipsOverlay";
 import { useScreenTips } from "../../lib/tipsStore";
 import { useTipScroll } from "../../lib/tipAnchors";
+import { buildTodayDoses, logDoseTaken } from "../../lib/todayDoses";
 import {
   SKIP_REASONS,
   formatTime,
@@ -134,15 +135,8 @@ function lastNDates(n, endYmd) {
   });
 }
 
-// Today groups: Morning < 12:00 · Afternoon 12:00–16:59 · Evening ≥ 17:00 · null = anytime
-function slotGroup(slot) {
-  if (!slot) return "anytime";
-  const hour = Number(slot.split(":")[0]);
-  if (hour < 12) return "morning";
-  if (hour < 17) return "afternoon";
-  return "evening";
-}
-
+// Today groups (slotGroup in lib/todayDoses): Morning < 12:00 · Afternoon
+// 12:00–16:59 · Evening ≥ 17:00 · null = anytime
 const GROUP_ORDER = [
   { key: "morning", label: "Morning", icon: "sunny-outline" },
   { key: "afternoon", label: "Afternoon", icon: "partly-sunny-outline" },
@@ -982,18 +976,12 @@ export default function MedicationsScreen() {
   // ── Dose actions ──────────────────────────────────────────────────────────
 
   async function handleTake(dose) {
-    const { med, slot, doseKey } = dose;
+    const { doseKey } = dose;
     setActionLoading(doseKey);
     setActionError(null);
     try {
-      const res = await api.post("/api/medications/logs", {
-        medicationId: med.id,
-        date: today,
-        scheduledTime: slot,
-        takenAt: new Date().toISOString(),
-        status: "taken",
-      });
-      track("medication_logged", { status: "taken" });
+      // shared with Today (lib/todayDoses), so both log a dose the same way
+      const res = await logDoseTaken(dose, today);
       setWeekLogs((prev) => [...prev, res.data.log]);
       applyMedFromLog(res);
     } catch {
@@ -1292,19 +1280,9 @@ export default function MedicationsScreen() {
   const activeMeds = medications.filter((m) => m.active);
   const pausedMeds = medications.filter((m) => !m.active);
   const prnMeds = activeMeds.filter((m) => resolvePattern(m).kind === "as_needed");
-  const scheduledMeds = activeMeds.filter((m) => resolvePattern(m).kind !== "as_needed");
 
-  const doses = [];
-  scheduledMeds.forEach((med) => {
-    expectedDosesOn(med, today).forEach((slot) => {
-      const doseKey = `${med.id}-${slot || "anytime"}`;
-      const log = todayLogs.find(
-        (l) => l.medicationId === med.id && l.scheduledTime === slot
-      );
-      doses.push({ med, slot, doseKey, log, group: slotGroup(slot) });
-    });
-  });
-  doses.sort((a, b) => (a.slot || "99:99").localeCompare(b.slot || "99:99"));
+  // today's scheduled doses, built the same way Today builds them (lib/todayDoses)
+  const doses = buildTodayDoses(medications, weekLogs, today);
 
   const groups = GROUP_ORDER.map((g) => ({
     ...g,

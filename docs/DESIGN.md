@@ -1,0 +1,158 @@
+# Chronically design system
+
+The reference for the 2.0 redesign. Mockups: https://claude.ai/artifact/3F7E9JZfqFsYgh61o67k6L
+
+This file describes the look of every screen **inside** the app. The front door keeps the original brand and is described at the end.
+
+## Principles
+
+1. **Calm and flat.** A plain, faintly lavender-grey background with solid cards. No gradient, no frosted glass, no blur, no shadows on cards.
+2. **Lavender is the accent, not the surface.** It marks the one primary action on a screen, links, and the selected state.
+3. **One sans-serif family, the platform's own.** Hierarchy comes from size and weight.
+4. **Every colour is a named token** with a light and a dark value. No hex values in screen files.
+5. **Readable first.** Text that carries information meets 4.5:1 against its background. Nothing informational is below 13px, except tab labels at 11.
+6. **Every tap target is at least 44 by 44.**
+7. **Never red.** Destructive actions are plum. Pain is amber.
+8. **No mascot.** The app speaks in its own plain voice.
+
+Unchanged from before: copy is warm, brief, never salesy, never guilt-driven; no causal language about patterns; an empty value is never shown as 0 and never averaged.
+
+## Colour tokens
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `bg` | `#F4F2F8` | `#100E15` | Screen background |
+| `card` | `#FFFFFF` | `#1C1926` | Cards, list groups, tab bar, sheets' inner groups |
+| `ink` | `#1C1B22` | `#F3F1F8` | Primary text |
+| `ink2` | `#5E5A6B` | `#A9A4B8` | Secondary text, captions, inactive tabs |
+| `ink3` | `#3B3846` | `#D0CCDA` | Long body text inside cards |
+| `line` | `#E7E3EF` | `#2C2838` | Hairlines between list rows, tab bar border |
+| `accent` | `#6A57A5` | `#B9AAE8` | Primary buttons, links, selected state, active tab |
+| `onAccent` | `#FFFFFF` | `#1C1530` | Text and icons on `accent` |
+| `accentSoft` | `#EEEAF7` | `#2A2440` | Secondary buttons, chips, avatar, date tile |
+| `accentSoftInk` | `#4A3B85` | `#D6CCF5` | Text on `accentSoft` when it is a label, not a link |
+| `track` | `#E4E0EC` | `#2C2838` | Empty part of progress bars, pips, sparkline bars |
+| `segment` | `#E6E1F0` | `#262233` | Segmented control trough |
+| `control` | `#8D879C` | `#8D879C` | Chevrons, unselected radio rings, sheet grabber |
+| `destructive` | `#5A3A60` | `#D9B8DE` | Delete, remove |
+| `success` | `#0F7B5F` | `#5FD0A8` | "Taken" tick fill |
+| `successInk` | `#0B6B52` | `#5FD0A8` | "Taken" text |
+| `caution` | `#8A4208` | `#F0A860` | Low supply, things worth a look. Never an error colour |
+| `scrim` | `rgba(28,27,34,0.55)` | `rgba(0,0,0,0.6)` | Behind sheets and dialogs |
+
+### Metric colours
+
+Each of the six metrics has one colour, used for its label, its dot, its chart line and its "today" sparkline bar.
+
+| Metric | Light | Dark |
+|---|---|---|
+| Pain | `#B45309` | `#F0A860` |
+| Mood | `#6A57A5` | `#B9AAE8` |
+| Energy | `#0F7B5F` | `#5FD0A8` |
+| Anxiety | `#1D6FB8` | `#7DB8EE` |
+| Appetite | `#0E7490` | `#5CC8DC` |
+| Sleep | `#4F46A5` | `#A5A0F0` |
+
+Colour is never the only signal: every metric is also named in text, and chart lines for metrics shown together differ in lightness.
+
+### Measured contrast
+
+Computed with the WCAG formula. Body text needs 4.5; shapes and controls need 3.0.
+
+| Pair | Light | Dark |
+|---|---|---|
+| `ink` on `bg` | 15.4 | 15.4 (on `card`) |
+| `ink2` on `card` | 6.7 | 7.1 |
+| `ink2` on `bg` | 6.0 | 7.9 |
+| `accent` on `card` | 6.0 | 8.2 |
+| `accent` on `bg` | 5.4 | — |
+| `onAccent` on `accent` | 6.0 | 8.3 |
+| `accent` on `accentSoft` | 5.0 | 7.0 |
+| `accentSoftInk` on `accentSoft` | 7.9 | 9.7 |
+| `destructive` on `card` | 9.5 | 9.8 |
+| `caution` on `card` | 7.3 | 8.6 |
+| Lowest metric colour on `card` | 5.0 (pain) | 7.3 (sleep) |
+| `control` on `card` (shape) | 3.5 | — |
+
+## Type
+
+Font: the system sans-serif. iOS gets San Francisco, Android gets Roboto, web uses `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`. No font files are loaded for in-app screens.
+
+| Style | Size / line | Weight | Tracking | Use |
+|---|---|---|---|---|
+| `largeTitle` | 34 / 40 | 700 | -0.02em | Tab screen titles: Today, Trends, Medications, Spoons, Visits, Profile |
+| `title` | 30 / 36 | 700 | -0.02em | Check-in question, pushed-screen titles |
+| `heading` | 20 / 26 | 700 | -0.01em | Section headings on the background; a card's lead line |
+| `cardTitle` | 17 / 22 | 700 | 0 | Titles inside cards; sheet titles |
+| `body` | 16 / 21 | 500 | 0 | List row labels |
+| `bodyStrong` | 16 / 21 | 600 | 0 | Names: a medication, a doctor |
+| `secondary` | 15 / 21 | 400 | 0 | Supporting lines, row values |
+| `caption` | 14 / 19 | 400 | 0 | Second line of a two-line row |
+| `footnote` | 13 / 18 | 400 | 0 | Notes under a group; sample counts are `caption`, not this |
+| `overline` | 13 / 18 | 600 | 0.04em, uppercase | Date above a title; group labels in Profile and sheets |
+| `metricValue` | 20 / 24 | 700 | -0.01em | The word on a metric tile |
+| `display` | 44 / 46 | 700 | -0.03em | The spoon count |
+| `tab` | 11 / 13 | 500, active 700 | 0 | Tab bar labels |
+
+Mobile respects the system text size. Never disable font scaling; let rows grow.
+
+## Space, shape, size
+
+- **Spacing scale:** 2, 4, 6, 8, 10, 12, 14, 16, 20, 28.
+- **Screen padding:** 16 left and right; 28 above the title on tab screens.
+- **Gap between cards:** 14. A section heading has 6 extra above it.
+- **Radii:** card 20, metric tile 16, primary button 14 (16 for the full-width footer button), pill button 22, chip 16, segmented trough 12 and thumb 9, sheet top corners 24, avatar and round icon buttons 22.
+- **Heights:** list row at least 50 (two-line rows at least 60), button 48 (footer button 52), pill button 44, segmented control 44 overall, tab bar 78 including the home indicator area, round icon button 44.
+- **Hairlines:** 1px `line`, between rows inside a card, never around a card.
+- **Web:** content max width 980, sidebar 220 to 240. Below 768 wide the sidebar becomes the bottom tab bar.
+
+## Components
+
+Each exists once per platform, in `client/src/ui/` and `mobile/components/ui/`.
+
+- **Screen.** `bg` background, safe areas, 16 padding, 14 gap. Scrolls.
+- **LargeTitle.** Optional overline above, optional trailing control (avatar or a round add button). On Today, the lavender logo mark (42 by 44) sits to the left of the date and title. The logo appears on no other in-app screen.
+- **Card.** `card` background, radius 20, padding 16. No border, no shadow.
+- **ListGroup and ListRow.** A card with zero vertical padding holding rows divided by hairlines. A row has a label, an optional value in `ink2`, and an optional chevron in `control`. The whole row is the tap target.
+- **SectionHeading.** `heading` text on the background, with an optional text link at the right.
+- **Button.** Four kinds:
+  - `primary`: `accent` fill, `onAccent` text, 16/600. One per screen or card.
+  - `soft`: `accentSoft` fill, `accent` text.
+  - `text`: no fill, `accent` text, 44 tall.
+  - `destructive`: no fill or `card` fill, `destructive` text. Never red.
+  - Busy state: disabled, label changes to a present participle ("Saving…"). A busy Save reads "Saving…".
+- **PillButton.** 44 tall, radius 22, for row actions: Take, Log a dose, Open, Call.
+- **SegmentedControl.** Trough in `segment`, selected thumb in `card` with 700 text. Exposes pressed state to assistive tech.
+- **OptionList.** The check-in answer list: rows with a five-bar level glyph, a label, and a 24px radio. Selected: `accent` fill with a white tick, label 700. Unselected ring: 2px `control`. Rows expose radio role and checked state.
+- **MetricTile.** Coloured dot and label, value word in `metricValue`, a seven-bar sparkline where only today's bar takes the metric colour. An absent value shows "—" and no highlighted bar.
+- **ProgressBar and Pips.** `track` behind, `accent` in front. Always paired with the same information as text.
+- **Chip.** 32 tall, `accentSoft` fill, `accentSoftInk` text.
+- **Sheet.** Slides up over `scrim`. Background `bg`, top radius 24, grabber in `control`. Header row: Cancel (text) left, title centre, Save (text, 700) right. Body is ListGroups. Web shows the same content as a centred dialog 480 wide.
+- **ConfirmDialog.** Card on `scrim`, title, one line, two buttons. Destructive confirm is plum. On the web it is `role="alertdialog"`, described by its message.
+- **TabBar.** Five tabs: Today, Trends, Meds, Spoons, Visits. Outline icons at 24. Active: `accent` and 700. Inactive: `ink2`. Profile is not a tab; it opens from the initials button on Today.
+- **Sidebar (web).** Wordmark at top, the same five destinations with full names, the user at the bottom. Active row: `accentSoft` fill, `accentSoftInk` text.
+- **Status text.** "Taken" is a `success` tick plus `successInk` text. "Due now" and "Later" are `ink2`. Low supply is `caution` at 600.
+
+## Voice in the interface
+
+- Screen titles are one word where possible.
+- Buttons say what happens: "Check in", "Taken", "Skip", "Prepare", "Add what happened".
+- Comparisons use words next to the number: "a little better", "about the same", "a little lower".
+- Every pattern card ends with its sample counts in `caption` size, and the list ends with "Patterns from your own check-ins, not medical advice."
+- No mascot voice. Where Chronicle used to speak, the app states the fact plainly.
+
+## The front door keeps the original brand
+
+Log in, register, forgot password, reset password and verify email keep the design they have today:
+
+- Lavender gradient `#7C6BAE` → `#9B8EC4` → `#C4A8C0`.
+- The Chronically wordmark: the logo mark as the C, then "hronically" in Playfair Display 500.
+- The tagline "your daily companion for the chronic life."
+- A translucent card, white inputs, a white button with `#7C6BAE` bold text.
+- Lato for body text.
+
+These screens are not migrated to the tokens above. The public web pages (landing, privacy, terms, delete account) also stay as they are for now.
+
+## Dark mode
+
+Every token has a dark value and components must read colours only through the theme, so dark mode is a switch, not a rewrite. It ships after the light redesign is complete on both platforms, following the system setting.

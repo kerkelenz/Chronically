@@ -6,7 +6,6 @@ import {
 import { BsPin, BsPinFill } from "react-icons/bs";
 import { useAuth } from "../hooks/useAuth";
 import { track } from "../lib/analytics";
-import Navigation from "../components/Navigation";
 import PageHeader from "../components/PageHeader";
 import TipsOverlay from "../components/TipsOverlay";
 import { useScreenTips } from "../lib/tipsStore";
@@ -1754,7 +1753,6 @@ export default function SpoonCenterPage() {
         </FormModal>
       )}
 
-      <Navigation />
 
       {tips.show && <TipsOverlay screen="spoons" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
     </div>

@@ -12,10 +12,11 @@ export function Chevron() {
 /**
  * One row of a ListGroup. With onPress or href the whole row is a single
  * button or link; its minimum height (50, or 60 with a sublabel) is above the
- * 44 target.
+ * 44 target. `accessibilityLabel` replaces the row's accessible name when the
+ * visible text alone would be ambiguous ("Edit the 9:40 AM check-in").
  */
 export default function ListRow({
-  label, value, sublabel, onPress, href, chevron, trailing, destructive, first,
+  label, value, sublabel, onPress, href, chevron, trailing, destructive, first, accessibilityLabel,
 }) {
   const body = (
     <>
@@ -48,7 +49,13 @@ export default function ListRow({
     textDecoration: "none",
     boxSizing: "border-box",
   };
-  if (href) return <a href={href} style={style}>{body}</a>;
-  if (onPress) return <button type="button" onClick={onPress} style={{ ...style, cursor: "pointer" }}>{body}</button>;
+  if (href) return <a href={href} aria-label={accessibilityLabel} style={style}>{body}</a>;
+  if (onPress) {
+    return (
+      <button type="button" onClick={onPress} aria-label={accessibilityLabel} style={{ ...style, cursor: "pointer" }}>
+        {body}
+      </button>
+    );
+  }
   return <div style={style}>{body}</div>;
 }

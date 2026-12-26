@@ -6,9 +6,11 @@ import { useTheme, textStyle } from "../../theme/useTheme";
  * One row of a ListGroup. With onPress the whole row is a single button; its
  * minimum height (50, or 60 with a sublabel) is above the 44 target, and it
  * grows with the system text size. `href` is web only and ignored here.
+ * `accessibilityLabel` replaces the row's spoken name when the visible text
+ * alone would be ambiguous ("Edit the 9:40 AM check-in").
  */
 export default function ListRow({
-  label, value, sublabel, onPress, chevron, trailing, destructive, first,
+  label, value, sublabel, onPress, chevron, trailing, destructive, first, accessibilityLabel,
 }) {
   const { c, size, space } = useTheme();
   const body = (
@@ -38,6 +40,7 @@ export default function ListRow({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       style={({ pressed }) => [style, pressed && { backgroundColor: c.bg }]}
     >

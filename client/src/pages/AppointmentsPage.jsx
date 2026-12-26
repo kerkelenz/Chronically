@@ -11,7 +11,6 @@ import { localToday } from "../utils/flareHelpers";
 import ReportOptionsModal from "../components/ReportOptionsModal";
 import TipsOverlay from "../components/TipsOverlay";
 import { useScreenTips } from "../lib/tipsStore";
-import Navigation from "../components/Navigation";
 import PageHeader from "../components/PageHeader";
 import FormModal, { ModalFooter, labelClass, ConfirmDialog, PLUM, PLUM_TINT, SOFT_ERROR } from "../components/FormModal";
 import DoctorPicker from "../components/DoctorPicker";
@@ -1263,7 +1262,6 @@ function AppointmentsPage() {
         onConfirm={() => handleDelete(deleteConfirmId)}
       />
 
-      <Navigation />
 
       {tips.show && <TipsOverlay screen="appointments" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
     </div>

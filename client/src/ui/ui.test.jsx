@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Button, SegmentedControl, OptionList, MetricTile, Sheet, ConfirmDialog } from ".";
+import { Button, SegmentedControl, OptionList, MetricTile, Sheet, ConfirmDialog, Chip } from ".";
 
 describe("Button", () => {
   it("busy disables it and changes its label", () => {
@@ -176,5 +176,25 @@ describe("ConfirmDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Chip as a toggle", () => {
+  function Toggle() {
+    const [on, setOn] = useState(false);
+    return <Chip label="Fatigue" selected={on} onPress={() => setOn((v) => !v)} />;
+  }
+  it("is a button that reports whether it is selected", async () => {
+    render(<Toggle />);
+    const chip = screen.getByRole("button", { name: "Fatigue" });
+    expect(chip.getAttribute("aria-pressed")).toBe("false");
+    await userEvent.click(chip);
+    expect(screen.getByRole("button", { name: "Fatigue" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("without onPress it is a plain tag, as before", () => {
+    render(<Chip label="Sample tag" />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText("Sample tag")).toBeTruthy();
   });
 });

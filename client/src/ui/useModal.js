@@ -1,6 +1,10 @@
 import { useEffect, useRef } from "react";
 import { useRegisterOverlay } from "../lib/overlayStack";
 
+// open modals, oldest first: only the topmost handles keys, so a ConfirmDialog
+// opened over a Sheet keeps Tab and Escape to itself
+const stack = [];
+
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
@@ -22,10 +26,14 @@ export function useModal(visible, onCancel) {
     if (!visible) return undefined;
     const opener = document.activeElement;
     const node = ref.current;
+    const token = {};
+    stack.push(token);
+    const isTop = () => stack[stack.length - 1] === token;
     const focusables = () => [...(node?.querySelectorAll(FOCUSABLE) ?? [])];
     (focusables()[0] ?? node)?.focus();
 
     const onKey = (e) => {
+      if (!isTop()) return;
       if (e.key === "Escape") {
         e.preventDefault();
         cancel.current?.();
@@ -44,13 +52,14 @@ export function useModal(visible, onCancel) {
       }
     };
     const onScrim = (e) => {
-      if (node && e.target === node.parentElement) cancel.current?.();
+      if (isTop() && node && e.target === node.parentElement) cancel.current?.();
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onScrim);
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("mousedown", onScrim);
+      stack.splice(stack.indexOf(token), 1);
       if (opener && typeof opener.focus === "function" && document.contains(opener)) opener.focus();
     };
   }, [visible]);

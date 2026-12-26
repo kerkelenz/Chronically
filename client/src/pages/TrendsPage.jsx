@@ -7,7 +7,6 @@ import {
   XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine,
 } from "recharts";
 import { curveCatmullRom } from "d3-shape";
-import Navigation from "../components/Navigation";
 import PageHeader from "../components/PageHeader";
 import { adherenceStats, describeChange } from "../utils/medicationHelpers";
 import ChronicleMark from "../components/ChronicleMark";
@@ -432,7 +431,6 @@ function TrendsPage() {
         )}
       </div>
 
-      <Navigation />
 
       {tips.show && <TipsOverlay screen="trends" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
 
