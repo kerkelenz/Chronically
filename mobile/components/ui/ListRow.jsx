@@ -10,11 +10,12 @@ import { useTheme, textStyle } from "../../theme/useTheme";
  * alone would be ambiguous ("Edit the 9:40 AM check-in"); a row with one and
  * no onPress is a single accessible element. `leading` sits before the label
  * (a metric dot on the check-in review). `disabled` turns the row off: not
- * pressable, exposed as disabled, label and value in ink2.
+ * pressable, exposed as disabled, label and value in ink2. `sublabelTone`
+ * "caution" draws the sublabel in caution at 600 (low supply); "default" is ink2.
  */
 export default function ListRow({
   label, value, sublabel, onPress, chevron, trailing, destructive, first, accessibilityLabel, leading,
-  disabled = false,
+  disabled = false, sublabelTone = "default",
 }) {
   const { c, size, space } = useTheme();
   const labelColor = disabled ? c.ink2 : destructive ? c.destructive : c.ink;
@@ -23,7 +24,16 @@ export default function ListRow({
       {leading ?? null}
       <View style={{ flex: 1 }}>
         <Text style={[textStyle("body"), { color: labelColor }]}>{label}</Text>
-        {sublabel ? <Text style={[textStyle("caption"), { color: c.ink2 }]}>{sublabel}</Text> : null}
+        {sublabel ? (
+          <Text
+            style={[
+              textStyle("caption"),
+              sublabelTone === "caution" ? { color: c.caution, fontWeight: "600" } : { color: c.ink2 },
+            ]}
+          >
+            {sublabel}
+          </Text>
+        ) : null}
       </View>
       {value != null && value !== "" ? (
         <Text style={[textStyle("secondary"), { color: c.ink2, textAlign: "right" }]}>{value}</Text>

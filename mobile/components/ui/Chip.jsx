@@ -18,14 +18,16 @@ import { useTheme, textStyle } from "../../theme/useTheme";
  * `ink` text and a short line swatch in `swatchColor`; unselected with a 1px
  * `line` border, `ink2` text and no swatch. Hit slop takes it to 44.
  */
-export default function Chip({ label, onRemove, onPress, selected = false, variant = "filled", removeLabel, swatchColor }) {
+export default function Chip({
+  label, onRemove, onPress, selected = false, variant = "filled", removeLabel, swatchColor, accessibilityLabel,
+}) {
   const { c, radius, size, space } = useTheme();
 
   if (onPress && variant === "metric") {
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel ?? label}
         accessibilityState={{ selected }}
         onPress={onPress}
         hitSlop={{ top: (size.touch - 36) / 2, bottom: (size.touch - 36) / 2 }}
@@ -66,7 +68,7 @@ export default function Chip({ label, onRemove, onPress, selected = false, varia
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={label}
+          accessibilityLabel={accessibilityLabel ?? label}
           accessibilityState={{ selected }}
           onPress={onPress}
           hitSlop={{ top: 4, bottom: 4 }}
@@ -102,7 +104,7 @@ export default function Chip({ label, onRemove, onPress, selected = false, varia
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel ?? label}
         accessibilityState={{ selected }}
         onPress={onPress}
         hitSlop={{ top: (size.touch - size.chip) / 2, bottom: (size.touch - size.chip) / 2 }}

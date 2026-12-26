@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import FormModal, { SOFT_ERROR } from "./FormModal";
+import { Sheet, ListGroup, ListRow, Button } from "../ui";
+import { c, textStyle } from "../theme/applyTheme";
 import { describeChange, describeChangeDate } from "../utils/medicationHelpers";
 
 const API = import.meta.env.VITE_API_URL;
@@ -38,62 +39,23 @@ export default function MedHistoryModal({ open, med, token, onClose }) {
   }, [open, med?.id]);
 
   return (
-    <FormModal
-      open={open}
-      onClose={onClose}
-      title={med ? `${med.name} history` : "History"}
-      footer={
-        <div className="flex items-center justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 rounded-full text-sm text-white/80 hover:text-white transition-colors"
-          >
-            Close
-          </button>
-        </div>
-      }
-    >
-      <div className="flex flex-col gap-3 pb-1">
-        {error ? (
-          <div className="flex flex-col items-start gap-2">
-            <p className="text-sm" style={{ color: SOFT_ERROR }}>{error}</p>
-            <button
-              type="button"
-              onClick={load}
-              className="text-xs text-white/80 hover:text-white transition-colors"
-              style={{ minHeight: 44 }}
-            >
-              Try again
-            </button>
-          </div>
-        ) : entries === null ? (
-          <div className="flex justify-center py-4">
-            <span
-              className="inline-block w-5 h-5 rounded-full border-2 animate-spin"
-              style={{ borderColor: "rgba(255,255,255,0.25)", borderTopColor: "white" }}
-              aria-label="Loading history"
+    <Sheet visible={open} title="History" cancelLabel="Close" onCancel={onClose} error={error}>
+      {error ? (
+        <Button kind="soft" label="Try again" onPress={load} />
+      ) : entries === null ? (
+        <p role="status" style={{ ...textStyle("secondary"), color: c("ink2"), margin: 0 }}>Loading history…</p>
+      ) : (
+        <ListGroup label={med?.name}>
+          {entries.map((entry, i) => (
+            <ListRow
+              key={entry.id ?? `derived-${i}`}
+              first={i === 0}
+              label={describeChange(entry).join(", ")}
+              sublabel={describeChangeDate(entry.changedAt)}
             />
-          </div>
-        ) : (
-          entries.map((entry, i) => {
-            const lines = describeChange(entry);
-            return (
-              <div
-                key={entry.id ?? `derived-${i}`}
-                className="px-3 py-2 rounded-xl"
-                style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.18)" }}
-                aria-label={`${describeChangeDate(entry.changedAt)}: ${lines.join(", ")}`}
-              >
-                <p className="text-xs text-white/80">{describeChangeDate(entry.changedAt)}</p>
-                {lines.map((line, j) => (
-                  <p key={j} className="text-sm text-white mt-0.5">{line}</p>
-                ))}
-              </div>
-            );
-          })
-        )}
-      </div>
-    </FormModal>
+          ))}
+        </ListGroup>
+      )}
+    </Sheet>
   );
 }

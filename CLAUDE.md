@@ -66,6 +66,7 @@ that has run anywhere but your machine — write a new one.
   - `mobile/theme/checkinCopy.js` ↔ `client/src/utils/checkinCopy.js`
   - `mobile/theme/tokens.js` ↔ `client/src/theme/tokens.js`
   - `mobile/theme/todayHelpers.js` ↔ `client/src/utils/todayHelpers.js`
+  - `mobile/theme/doseDisplay.js` ↔ `client/src/utils/doseDisplay.js`
 - **Missed medication doses are computed at read time, never written as rows.**
   A `MedicationLog` row only ever means "taken" or "skipped".
 - **All six metrics use a 5 = best scale**, pain and anxiety included. Never

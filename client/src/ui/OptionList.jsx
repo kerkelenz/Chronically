@@ -97,7 +97,7 @@ export default function OptionList({ options, value, onChange, onPreview, label 
                   onChange?.(o.value);
                 }}
               />
-              <LevelGlyph level={o.level} />
+              {o.level != null ? <LevelGlyph level={o.level} /> : null}
               <span style={{ ...textStyle("body"), fontWeight: checked ? 700 : 500, color: c("ink"), flex: 1 }}>{o.label}</span>
               <Radio checked={checked} />
             </label>

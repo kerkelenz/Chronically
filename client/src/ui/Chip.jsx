@@ -16,9 +16,10 @@ import { radius, size, space } from "../theme/tokens";
  * `variant="metric"` is a chart series toggle: selected, `accentSoft` with `ink`
  * text and a short line swatch in `swatchColor` (the metric's colour);
  * unselected, a 1px `line` border, `ink2` text and no swatch. 44 target.
+ * `accessibilityLabel` names a toggle whose visible label is short ("Mon" → "Monday").
  */
 export default function Chip({
-  label, onRemove, onPress, selected = false, variant = "filled", removeLabel, swatchColor,
+  label, onRemove, onPress, selected = false, variant = "filled", removeLabel, swatchColor, accessibilityLabel,
 }) {
   const base = {
     display: "inline-flex",
@@ -35,6 +36,7 @@ export default function Chip({
       <button
         type="button"
         aria-pressed={selected}
+        aria-label={accessibilityLabel}
         onClick={onPress}
         style={{
           ...base,
@@ -85,6 +87,7 @@ export default function Chip({
         <button
           type="button"
           aria-pressed={selected}
+          aria-label={accessibilityLabel}
           onClick={onPress}
           style={{ ...plain, position: "relative", display: "inline-flex", alignItems: "center", gap: space[2], padding: `0 ${onRemove ? space[2] : space[6]}px 0 ${space[6]}px` }}
         >
@@ -116,6 +119,7 @@ export default function Chip({
       <button
         type="button"
         aria-pressed={selected}
+        aria-label={accessibilityLabel}
         onClick={onPress}
         style={{
           ...base,

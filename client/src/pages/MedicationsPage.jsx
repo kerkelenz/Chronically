@@ -3,27 +3,27 @@ import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
 import { track } from "../lib/analytics";
 import {
-  FiEdit2, FiTrash2, FiRotateCcw, FiPlus, FiPause, FiPlay, FiX,
-  FiSunrise, FiSun, FiMoon, FiClock, FiChevronDown, FiChevronRight,
-} from "react-icons/fi";
-import PageHeader from "../components/PageHeader";
-import FormModal, { ModalFooter, labelClass, ConfirmDialog, PLUM_TINT, SOFT_ERROR } from "../components/FormModal";
+  Screen, LargeTitle, Card, ListGroup, ListRow, SectionHeading, Button, PillButton,
+  SegmentedControl, OptionList, ProgressBar, Sheet, ConfirmDialog,
+} from "../ui";
+import { c, textStyle } from "../theme/applyTheme";
+import { radius, size, space } from "../theme/tokens";
 import MedHistoryModal from "../components/MedHistoryModal";
+import MedFormSheet from "../components/MedFormSheet";
+import MedDetailSheet from "../components/MedDetailSheet";
 import {
   formatTime,
   resolvePattern,
-  expectedDosesOn,
   describeSchedule,
   nextDueDate,
   SKIP_REASONS,
   supplyLine,
-  helpedLine,
   HELPED_CHOICES,
 } from "../utils/medicationHelpers";
-import { MedicationTypeIcon } from "../components/SymptomIcon";
 import TipsOverlay from "../components/TipsOverlay";
 import { useScreenTips } from "../lib/tipsStore";
 import { fetchMedsAndLogs, buildTodayDoses, logTakenDose } from "../lib/todayDoses";
+import { doseAmount, doseState, dueOverline } from "../utils/doseDisplay";
 
 const EMPTY_FORM = {
   name: "",
@@ -32,7 +32,7 @@ const EMPTY_FORM = {
   pattern: "daily", // daily | specific_days | every_n_days | monthly | as_needed
   daysOfWeek: [],
   intervalDays: 2,
-  startDate: "", // filled with today when the modal opens
+  startDate: "", // filled with today when the sheet opens
   scheduledTimes: ["08:00"],
   notes: "",
   removalOffsetHours: 12, // patches only — ignored for every other form
@@ -47,34 +47,12 @@ const EMPTY_FORM = {
   supplyDirty: false,
 };
 
-// Shared by the medication form and the refill dialog. At module scope because
-// both need it and it never changes between renders.
-const inputStyle = {
-  background: "rgba(255,255,255,0.15)",
-  border: "1px solid rgba(255,255,255,0.3)",
-  color: "white",
-};
+// A dose is "due now" from its time until this many minutes after; past that
+// and still unanswered it reads "Not logged" — neutral, never "missed", and it
+// can still be answered. Nothing is stored for it.
 
-const PATTERN_OPTIONS = [
-  { key: "daily", label: "Every day" },
-  { key: "specific_days", label: "Specific days" },
-  { key: "every_n_days", label: "Every N days" },
-  { key: "monthly", label: "Monthly" },
-  { key: "as_needed", label: "As needed" },
-];
-
-// display Mon-first; stored ints stay 0=Sun … 6=Sat
-const DAY_CHIPS = [
-  { d: 1, label: "Mon" },
-  { d: 2, label: "Tue" },
-  { d: 3, label: "Wed" },
-  { d: 4, label: "Thu" },
-  { d: 5, label: "Fri" },
-  { d: 6, label: "Sat" },
-  { d: 0, label: "Sun" },
-];
-
-const MAX_TIMES = 4;
+const LOAD_ERROR = "We couldn't load your medications. Check your connection and try again.";
+const ROW_ERROR = "Couldn't save, try again";
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
 
@@ -84,7 +62,7 @@ function ymdToDate(ymd) {
 }
 
 function formatTakenAt(isoString) {
-  return new Date(isoString).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return new Date(isoString).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
 
 /** Last n local dates ending at endYmd, oldest → newest. */
@@ -96,22 +74,6 @@ function lastNDates(n, endYmd) {
     return d.toLocaleDateString("en-CA");
   });
 }
-
-// Today groups: Morning < 12:00 · Afternoon 12:00–16:59 · Evening ≥ 17:00 · null = anytime
-function slotGroup(slot) {
-  if (!slot) return "anytime";
-  const hour = Number(slot.split(":")[0]);
-  if (hour < 12) return "morning";
-  if (hour < 17) return "afternoon";
-  return "evening";
-}
-
-const GROUP_ORDER = [
-  { key: "morning", label: "Morning", Icon: FiSunrise },
-  { key: "afternoon", label: "Afternoon", Icon: FiSun },
-  { key: "evening", label: "Evening", Icon: FiMoon },
-  { key: "anytime", label: "Anytime today", Icon: FiClock },
-];
 
 /** "Next: today · 8:00 AM" / "Next: tomorrow" / "Next: Friday" / "Next: Aug 12" — null for PRN. */
 function nextDoseLabel(med, today) {
@@ -127,528 +89,41 @@ function nextDoseLabel(med, today) {
   return `Next: ${ymdToDate(next).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 }
 
-// ── Zone 2: adherence dots ────────────────────────────────────────────────────
+const nameOf = (med) => (med.dosage ? `${med.name} ${med.dosage}` : med.name);
+// due / later / "Not logged" windows and the dose words: utils/doseDisplay
+// (paired with mobile, so both screens say exactly the same thing)
 
-function AdherenceDot({ med, day, weekLogs, today }) {
-  const isToday = day === today;
-  const weekday = ymdToDate(day).toLocaleDateString("en-US", { weekday: "long" });
-  const isPrn = resolvePattern(med).kind === "as_needed";
-  const dayLogs = weekLogs.filter((l) => l.medicationId === med.id && l.date === day);
-  const takenLogs = dayLogs.filter((l) => l.status === "taken").length;
+const timeLabel = (slot) => (slot ? formatTime(slot) : "Any time");
+const scheduledLine = (dose) =>
+  `${doseAmount(dose.med)}, ${dose.slot ? `scheduled for ${formatTime(dose.slot)}` : "any time today"}`;
 
-  let expected = 0;
-  let pct = 0;
-  let label;
-  if (isPrn) {
-    pct = takenLogs > 0 ? 1 : 0;
-    label = `${weekday}: ${
-      takenLogs > 0
-        ? `${takenLogs} as-needed dose${takenLogs === 1 ? "" : "s"} logged`
-        : "no as-needed doses logged"
-    }`;
-  } else {
-    expected = expectedDosesOn(med, day).length;
-    if (expected === 0) {
-      label = `${weekday}: nothing scheduled`;
-    } else {
-      const taken = Math.min(takenLogs, expected);
-      pct = taken / expected;
-      label = `${weekday}: ${taken} of ${expected} dose${expected === 1 ? "" : "s"} taken`;
-    }
-  }
+const text = (name, color = "ink", extra) => ({ ...textStyle(name), color: c(color), margin: 0, ...extra });
 
-  const hasSchedule = isPrn ? pct > 0 : expected > 0;
-  const borderColor = isToday
-    ? "#B7A6D9"
-    : hasSchedule
-      ? "rgba(255,255,255,0.5)"
-      : "rgba(255,255,255,0.18)";
-  const fillColor = isToday ? "#B7A6D9" : "rgba(255,255,255,0.85)";
-
+function Tick() {
   return (
-    <div
-      role="img"
-      aria-label={label}
-      title={label}
-      className="overflow-hidden flex"
-      style={{
-        width: "12px",
-        height: "12px",
-        borderRadius: "6px",
-        border: `1.5px solid ${borderColor}`,
-      }}
-    >
-      {pct > 0 && (
-        <div style={{ width: `${Math.round(pct * 100)}%`, height: "100%", background: fillColor }} />
-      )}
-    </div>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <circle cx="8" cy="8" r="8" fill={c("success")} />
+      <path d="M4.5 8.2l2.3 2.3 4.7-4.9" fill="none" stroke={c("onAccent")} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
-// ── Zone 2: cabinet card ──────────────────────────────────────────────────────
-
-function CabinetCard({ med, weekDates, weekLogs, today, onEdit, onSetActive, onDelete, onRefill, onHistory }) {
-  const paused = !med.active;
-  const isPrn = resolvePattern(med).kind === "as_needed";
-  // computed on the server: the client only holds seven days of logs
-  const supply = supplyLine(med.supply, isPrn);
-  const rated = helpedLine(med.helped);
+function AddButton({ onPress }) {
   return (
-    <div
-      className="p-4 rounded-2xl flex flex-col gap-3 surface-panel"
+    <button
+      type="button"
+      onClick={onPress}
+      aria-label="Add a medication"
       style={{
-        opacity: paused ? 0.7 : 1,
+        width: size.iconButton, height: size.iconButton, borderRadius: radius.round, border: "none",
+        background: c("accentSoft"), color: c("accent"), cursor: "pointer",
+        display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
       }}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-start gap-2 flex-1 min-w-0">
-          <MedicationTypeIcon
-            type={med.type}
-            size={18}
-            style={{ marginTop: "2px", color: "var(--text-secondary)" }}
-          />
-          <div className="flex-1 min-w-0">
-            <p className="font-medium text-sm" style={{ color: "white" }}>
-              {med.name}
-              {med.dosage && (
-                <span className="font-normal ml-1" style={{ color: "var(--text-secondary)" }}>
-                  {med.dosage}
-                </span>
-              )}
-            </p>
-            <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-              {describeSchedule(med)}
-            </p>
-            {!paused && nextDoseLabel(med, today) && (
-              <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                {nextDoseLabel(med, today)}
-              </p>
-            )}
-            {supply && (
-              <p
-                className="text-xs mt-0.5 flex items-center gap-2 flex-wrap"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                <span>{supply}</span>
-                <button
-                  type="button"
-                  onClick={() => onRefill?.(med)}
-                  aria-label={`Refilled ${med.name}`}
-                  className="underline hover:text-white/80 transition-colors"
-                  style={{ minHeight: 44, color: "var(--text-secondary)" }}
-                >
-                  Refilled
-                </button>
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={() => onHistory?.(med)}
-              aria-label={`History for ${med.name}`}
-              className="text-xs underline self-start hover:text-white/80 transition-colors"
-              style={{ minHeight: 44, color: "var(--text-secondary)" }}
-            >
-              History
-            </button>
-            {rated && (
-              <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                {rated}
-              </p>
-            )}
-            {med.notes && med.notes.trim() !== "" && (
-              <p
-                className="text-[13px] mt-1.5 whitespace-pre-line"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                {med.notes}
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="flex gap-0.5 flex-shrink-0">
-          <button
-            onClick={() => onEdit(med)}
-            aria-label={`Edit ${med.name}`}
-            className="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 hover:opacity-80"
-            style={{ background: "rgba(255,255,255,0.25)" }}
-          >
-            <FiEdit2 size={12} color="white" />
-          </button>
-          <button
-            onClick={() => onSetActive(med, paused)}
-            aria-label={paused ? `Resume ${med.name}` : `Pause ${med.name}`}
-            className="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 hover:opacity-80"
-            style={{ background: "rgba(255,255,255,0.25)" }}
-          >
-            {paused ? <FiPlay size={12} color="white" /> : <FiPause size={12} color="white" />}
-          </button>
-          <button
-            onClick={() => onDelete(med.id)}
-            aria-label={`Remove ${med.name}`}
-            className="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 hover:opacity-80"
-            style={{ background: PLUM_TINT }}
-          >
-            <FiTrash2 size={12} color="white" />
-          </button>
-        </div>
-      </div>
-      {!paused && (
-        <div className="flex gap-2" style={{ paddingLeft: "26px" }} aria-label="Last 7 days">
-          {weekDates.map((day) => (
-            <AdherenceDot key={day} med={med} day={day} weekLogs={weekLogs} today={today} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Add/edit modal — five patterns ────────────────────────────────────────────
-
-function MedModal({ form, setForm, onSave, onClose, saving }) {
-  // open already when the medication is being tracked, so an existing count is
-  // visible rather than hidden behind a disclosure
-  const [supplyOpen, setSupplyOpen] = useState(form.supplyCount !== "");
-  const isPrnForm = form.pattern === "as_needed";
-  const showTimes = form.pattern !== "as_needed";
-  const showStartDate = form.pattern === "every_n_days" || form.pattern === "monthly";
-  const needsDays = form.pattern === "specific_days" && form.daysOfWeek.length === 0;
-  const canSave = form.name.trim() && !needsDays && !saving;
-
-  const handlePatternChange = (key) => {
-    let times = form.scheduledTimes;
-    if (key === "as_needed") times = [];
-    else if (times.length === 0) times = ["08:00"];
-    setForm({ ...form, pattern: key, scheduledTimes: times });
-  };
-
-  const toggleDay = (d) => {
-    const days = form.daysOfWeek.includes(d)
-      ? form.daysOfWeek.filter((x) => x !== d)
-      : [...form.daysOfWeek, d];
-    setForm({ ...form, daysOfWeek: days });
-  };
-
-  return (
-    <FormModal
-      open
-      onClose={onClose}
-      title={form.id ? "Edit Medication" : "Add Medication"}
-      footer={
-        <ModalFooter
-          onCancel={onClose}
-          onSave={onSave}
-          saving={saving}
-          canSave={canSave}
-        />
-      }
-    >
-      <div className="flex flex-col gap-4 pb-1">
-        {/* Name */}
-        <div>
-          <label htmlFor="med-name" className={labelClass}>Name</label>
-          <input id="med-name"
-            type="text"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-            style={inputStyle}
-            placeholder="e.g. Baclofen"
-          />
-        </div>
-
-        {/* Form */}
-        <div>
-          <p className={labelClass}>Form</p>
-          <div className="flex flex-wrap gap-2">
-            {[
-              { value: "pill",       label: "Pill" },
-              { value: "injection",  label: "Injection" },
-              { value: "infusion",   label: "Infusion" },
-              { value: "supplement", label: "Supplement" },
-              { value: "sublingual", label: "Sublingual" },
-              { value: "topical",    label: "Topical" },
-              { value: "patch",      label: "Patch" },
-              { value: "gummy",      label: "Gummy" },
-              { value: "drops",      label: "Drops" },
-            ].map(({ value, label }) => (
-              <button
-                key={value}
-                onClick={() => setForm({ ...form, type: value })}
-                className="grow basis-[18%] py-2 rounded-xl text-xs font-medium leading-tight transition-all duration-200 flex flex-col items-center gap-0.5"
-                style={{
-                  background: form.type === value ? "#7C6BAE" : "rgba(255,255,255,0.15)",
-                  color: "white",
-                }}
-              >
-                <MedicationTypeIcon type={value} size={20} />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Dosage */}
-        <div>
-          <label htmlFor="med-dosage" className={labelClass}>Dosage (optional)</label>
-          <input id="med-dosage"
-            type="text"
-            value={form.dosage}
-            onChange={(e) => setForm({ ...form, dosage: e.target.value })}
-            className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-            style={inputStyle}
-            placeholder="e.g. 20mg"
-          />
-        </div>
-
-        {/* Schedule pattern */}
-        <div>
-          <p className={labelClass}>Schedule</p>
-          <div className="flex flex-wrap gap-1.5">
-            {PATTERN_OPTIONS.map((p) => (
-              <button
-                key={p.key}
-                onClick={() => handlePatternChange(p.key)}
-                className="px-3 py-1.5 rounded-full text-xs transition-all duration-200"
-                style={{
-                  background: form.pattern === p.key ? "#7C6BAE" : "rgba(255,255,255,0.15)",
-                  color: "white",
-                  fontWeight: form.pattern === p.key ? 600 : 400,
-                }}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Specific days */}
-        {form.pattern === "specific_days" && (
-          <div>
-            <p className={labelClass}>Which days?</p>
-            <div className="flex gap-1">
-              {DAY_CHIPS.map(({ d, label }) => (
-                <button
-                  key={d}
-                  onClick={() => toggleDay(d)}
-                  className="flex-1 py-1.5 rounded-lg text-xs transition-all duration-200"
-                  style={{
-                    background: form.daysOfWeek.includes(d) ? "#7C6BAE" : "rgba(255,255,255,0.15)",
-                    color: "white",
-                    fontWeight: form.daysOfWeek.includes(d) ? 600 : 400,
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {needsDays && (
-              <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
-                Pick at least one day.
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Patch removal */}
-        {form.type === "patch" && (
-          <div>
-            <label htmlFor="med-remove-after-how-many-hours" className={labelClass}>Remove after how many hours?</label>
-            <input id="med-remove-after-how-many-hours"
-              type="number"
-              min={1}
-              max={168}
-              value={form.removalOffsetHours}
-              onChange={(e) => {
-                const n = parseInt(e.target.value, 10);
-                if (!isNaN(n)) setForm({ ...form, removalOffsetHours: Math.min(168, Math.max(1, n)) });
-              }}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-              style={inputStyle}
-            />
-            <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
-              We'll remind you this long after you log the patch on.
-            </p>
-          </div>
-        )}
-
-        {/* Every N days */}
-        {form.pattern === "every_n_days" && (
-          <div>
-            <label htmlFor="med-every-how-many-days" className={labelClass}>Every how many days?</label>
-            <input id="med-every-how-many-days"
-              type="number"
-              min={1}
-              max={90}
-              value={form.intervalDays}
-              onChange={(e) => {
-                const n = parseInt(e.target.value, 10);
-                if (!isNaN(n)) setForm({ ...form, intervalDays: Math.min(90, Math.max(1, n)) });
-              }}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-              style={inputStyle}
-            />
-          </div>
-        )}
-
-        {/* Start date (every N days + monthly) */}
-        {showStartDate && (
-          <div>
-            <label htmlFor="med-start-date" className={labelClass}>
-              {form.pattern === "monthly" ? "Starts on (sets the day of the month)" : "Starting from"}
-            </label>
-            <input
-              id="med-start-date"
-              type="date"
-              value={form.startDate}
-              onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-              style={inputStyle}
-            />
-          </div>
-        )}
-
-        {/* Times — free-form 1–4, empty = anytime */}
-        {showTimes && (
-          <div>
-            <p className={labelClass}>
-              Time{form.scheduledTimes.length === 1 ? "" : "s"} (optional — leave empty for anytime)
-            </p>
-            <div className="flex flex-col gap-2">
-              {form.scheduledTimes.map((t, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <input
-                    type="time" aria-label={`Dose time ${i + 1}`}
-                    value={t || "08:00"}
-                    onChange={(e) => {
-                      const times = [...form.scheduledTimes];
-                      times[i] = e.target.value;
-                      setForm({ ...form, scheduledTimes: times });
-                    }}
-                    className="flex-1 px-3 py-2 rounded-lg text-sm outline-none"
-                    style={inputStyle}
-                  />
-                  <button
-                    onClick={() =>
-                      setForm({
-                        ...form,
-                        scheduledTimes: form.scheduledTimes.filter((_, idx) => idx !== i),
-                      })
-                    }
-                    aria-label={`Remove ${formatTime(t || "08:00")}`}
-                    className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 transition-all duration-200 hover:opacity-80"
-                    style={{ background: "rgba(255,255,255,0.15)" }}
-                  >
-                    <FiX size={12} color="white" />
-                  </button>
-                </div>
-              ))}
-              {form.scheduledTimes.length < MAX_TIMES && (
-                <button
-                  onClick={() =>
-                    setForm({ ...form, scheduledTimes: [...form.scheduledTimes, "08:00"] })
-                  }
-                  className="py-2 rounded-lg text-xs transition-all duration-200 hover:opacity-80"
-                  style={{
-                    border: "1px dashed rgba(255,255,255,0.3)",
-                    color: "var(--text-secondary)",
-                  }}
-                >
-                  + Add time
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Notes */}
-        <div>
-          <label htmlFor="med-notes" className={labelClass}>Notes (optional)</label>
-          <textarea id="med-notes"
-            value={form.notes}
-            onChange={(e) => setForm({ ...form, notes: e.target.value })}
-            rows={2}
-            className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none"
-            style={inputStyle}
-            placeholder="Any notes…"
-          />
-        </div>
-
-        {/* Track supply — optional, and collapsed until asked for. The count is
-            the user's own; nothing here tells them what to do with it. */}
-        {!supplyOpen ? (
-          <button
-            type="button"
-            onClick={() => setSupplyOpen(true)}
-            className="text-xs text-white/80 hover:text-white/80 transition-colors text-left"
-            style={{ minHeight: 44 }}
-          >
-            + Track supply (optional)
-          </button>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <div>
-              <label htmlFor="med-how-many-on-hand" className={labelClass}>How many on hand</label>
-              <input id="med-how-many-on-hand"
-                type="number"
-                min={0}
-                max={9999}
-                value={form.supplyCount}
-                onChange={(e) => setForm({ ...form, supplyCount: e.target.value, supplyDirty: true })}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={inputStyle}
-                placeholder="e.g. 60"
-              />
-              <p className="text-xs mt-1 text-white/80">
-                Pills, patches, pens — whatever you count by.
-              </p>
-            </div>
-            <div>
-              <label htmlFor="med-per-dose" className={labelClass}>Per dose</label>
-              <input id="med-per-dose"
-                type="number"
-                min={0.5}
-                max={50}
-                step={0.5}
-                value={form.unitsPerDose}
-                onChange={(e) => setForm({ ...form, unitsPerDose: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={inputStyle}
-              />
-            </div>
-            {isPrnForm ? (
-              <p className="text-xs text-white/80">
-                As-needed medications show a count, without an estimate.
-              </p>
-            ) : (
-              <div className="flex items-center gap-2 flex-wrap">
-                <label className="flex items-center gap-2 cursor-pointer" style={{ minHeight: 44 }}>
-                  <input
-                    type="checkbox"
-                    checked={form.remindRefill}
-                    onChange={(e) => setForm({ ...form, remindRefill: e.target.checked })}
-                    className="w-4 h-4 accent-white cursor-pointer"
-                  />
-                  <span className="text-sm text-white/80">Remind me when about</span>
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={60}
-                  value={form.refillReminderDays} aria-label="Days left before reminding"
-                  disabled={!form.remindRefill}
-                  onChange={(e) => setForm({ ...form, refillReminderDays: e.target.value })}
-                  className="px-2 py-1.5 rounded-lg text-sm outline-none w-16"
-                  style={{ ...inputStyle, opacity: form.remindRefill ? 1 : 0.5 }}
-                />
-                <span className="text-sm text-white/80">days are left</span>
-              </div>
-            )}
-          </div>
-        )}
-
-      </div>
-    </FormModal>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 2v12M2 8h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    </button>
   );
 }
 
@@ -659,9 +134,11 @@ function MedicationsPage() {
   const [medications, setMedications] = useState([]);
   const [weekLogs, setWeekLogs] = useState([]); // last 7 days incl. today
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [refillFor, setRefillFor] = useState(null);
   const [historyFor, setHistoryFor] = useState(null);
@@ -669,37 +146,57 @@ function MedicationsPage() {
   const [refillBusy, setRefillBusy] = useState(false);
   const [refillError, setRefillError] = useState("");
   const [deleting, setDeleting] = useState(false);
-  const [reasonEditKey, setReasonEditKey] = useState(null);
   const [actionError, setActionError] = useState(null);
-  // cabinet collapse (session state only)
-  const [cabinetOpen, setCabinetOpen] = useState(false);
+  const [busyKey, setBusyKey] = useState(null); // the dose a request is in flight for
+  const [detailId, setDetailId] = useState(null);
+  const [detailError, setDetailError] = useState("");
+  const [answerFor, setAnswerFor] = useState(null); // a later or not-logged dose being answered early
+  const [skipFor, setSkipFor] = useState(null);
+  const [skipReason, setSkipReason] = useState(null);
+  const [skipBusy, setSkipBusy] = useState(false);
+  const [skipError, setSkipError] = useState("");
+  const [undoFor, setUndoFor] = useState(null); // { log, key, title, message }
+  const [loadNonce, setLoadNonce] = useState(0);
 
   const hdrs = { Authorization: `Bearer ${token}` };
   const today = new Date().toLocaleDateString("en-CA");
   const weekDates = lastNDates(7, today);
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const detailMed = detailId != null ? medications.find((m) => m.id === detailId) || null : null;
   const tips = useScreenTips("medications", {
-    blocked: loading || showModal || deleteConfirm !== null || refillFor !== null || historyFor !== null,
+    blocked:
+      loading || showModal || deleteConfirm !== null || refillFor !== null || historyFor !== null ||
+      detailMed !== null || answerFor !== null || skipFor !== null || undoFor !== null,
   });
 
-  // One range call covers both zones: today's checklist reads the today slice,
-  // the cabinet dots read the whole week.
+  // One range call covers both: today's list reads the today slice, the
+  // detail sheet's dots read the whole week.
   useEffect(() => {
+    let active = true;
     const fetchMedications = async () => {
+      setLoading(true);
+      setLoadError(false);
       try {
         const { medications: meds, logs } = await fetchMedsAndLogs({ token, startDate: weekDates[0], endDate: today });
+        if (!active) return;
         setMedications(meds);
         setWeekLogs(logs);
       } catch (err) {
         console.error("Error fetching medications:", err);
+        if (active) setLoadError(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     if (token) fetchMedications();
-  }, [token]);
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, loadNonce]);
 
   const openAdd = () => {
     setForm({ ...EMPTY_FORM, startDate: today });
+    setFormError("");
     setShowModal(true);
   };
 
@@ -729,14 +226,16 @@ function MedicationsPage() {
       remindRefill: med.refillReminderDays != null,
       supplyDirty: false,
     });
+    setFormError("");
     setShowModal(true);
   };
 
   // saving always writes the canonical shape — the legacy enums are never
   // written again, and `active` is omitted so editing a paused med keeps it paused
   const handleSave = async () => {
-    if (!form.name.trim()) return;
+    if (!form.name.trim() || saving) return;
     setSaving(true);
+    setFormError("");
     try {
       const times = form.pattern === "as_needed" ? [] : form.scheduledTimes.filter(Boolean);
       const payload = {
@@ -781,6 +280,7 @@ function MedicationsPage() {
       setShowModal(false);
     } catch (err) {
       console.error("Error saving medication:", err);
+      setFormError(err?.response?.data?.error || "Couldn't save that. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -814,6 +314,7 @@ function MedicationsPage() {
   };
 
   const handleSetActive = async (med, nextActive) => {
+    setDetailError("");
     try {
       const res = await axios.put(
         `${import.meta.env.VITE_API_URL}/api/medications/${med.id}`,
@@ -823,18 +324,23 @@ function MedicationsPage() {
       setMedications((prev) => prev.map((m) => (m.id === med.id ? res.data.medication : m)));
     } catch (err) {
       console.error("Error updating medication:", err);
+      setDetailError(nextActive ? "Couldn't resume it. Please try again." : "Couldn't pause it. Please try again.");
     }
   };
 
   const handleDelete = async (id) => {
     setDeleting(true);
+    setDetailError("");
     try {
       await axios.delete(`${import.meta.env.VITE_API_URL}/api/medications/${id}`, { headers: hdrs });
       setMedications((prev) => prev.filter((m) => m.id !== id));
       setWeekLogs((prev) => prev.filter((l) => l.medicationId !== id));
       setDeleteConfirm(null);
+      setDetailId(null);
     } catch (err) {
       console.error("Error deleting medication:", err);
+      setDeleteConfirm(null);
+      setDetailError("Couldn't delete it. Please try again.");
     } finally {
       setDeleting(false);
     }
@@ -843,7 +349,7 @@ function MedicationsPage() {
   // ── Dose actions ────────────────────────────────────────────────────────────
 
   // Log responses carry the medication, decorated with its recomputed supply
-  // and rating counts, so the card updates without a refetch. Older server
+  // and rating counts, so the list updates without a refetch. Older server
   // builds don't send it, hence the guard.
   const applyMedFromLog = (res) => {
     const med = res?.data?.medication;
@@ -852,55 +358,56 @@ function MedicationsPage() {
 
   const handleTake = async (dose) => {
     const { doseKey } = dose;
+    if (busyKey === doseKey) return;
+    setBusyKey(doseKey);
     setActionError(null);
     try {
+      // the same call Today makes (lib/todayDoses)
       const res = await logTakenDose({ token, dose, today });
       setWeekLogs((prev) => [...prev, res.data.log]);
       applyMedFromLog(res);
     } catch (err) {
       console.error("Error logging take:", err);
       setActionError(doseKey);
+    } finally {
+      setBusyKey(null);
     }
   };
 
-  // skip logs immediately, no reason required — the Skipped chip offers one after
-  const handleSkip = async (dose) => {
-    const { med, slot, doseKey } = dose;
-    setActionError(null);
+  const openSkip = (dose) => {
+    setSkipReason(null);
+    setSkipError("");
+    setSkipFor(dose);
+  };
+
+  // a skip is recorded with its reason, in the one request that creates the log
+  const handleSkip = async () => {
+    if (!skipFor || !skipReason || skipBusy) return;
+    const { med, slot } = skipFor;
+    setSkipBusy(true);
+    setSkipError("");
     try {
       const res = await axios.post(
         `${import.meta.env.VITE_API_URL}/api/medications/logs`,
-        { medicationId: med.id, date: today, scheduledTime: slot, status: "skipped" },
+        { medicationId: med.id, date: today, scheduledTime: slot, status: "skipped", skipReason },
         { headers: hdrs },
       );
       track("medication_logged", { status: "skipped" });
       setWeekLogs((prev) => [...prev, res.data.log]);
       applyMedFromLog(res);
+      setSkipFor(null);
     } catch (err) {
       console.error("Error logging skip:", err);
-      setActionError(doseKey);
-    }
-  };
-
-  const handleReasonPick = async (log, reason, doseKey) => {
-    setActionError(null);
-    try {
-      const res = await axios.put(
-        `${import.meta.env.VITE_API_URL}/api/medications/logs/${log.id}`,
-        { skipReason: reason },
-        { headers: hdrs },
-      );
-      setWeekLogs((prev) => prev.map((l) => (l.id === log.id ? res.data.log : l)));
-      applyMedFromLog(res);
-      setReasonEditKey(null);
-    } catch (err) {
-      console.error("Error saving skip reason:", err);
-      setActionError(doseKey);
+      setSkipError(err?.response?.data?.error || "Couldn't save that. Please try again.");
+    } finally {
+      setSkipBusy(false);
     }
   };
 
   const handlePrnLog = async (med) => {
     const doseKey = `prn-${med.id}`;
+    if (busyKey === doseKey) return;
+    setBusyKey(doseKey);
     setActionError(null);
     try {
       const res = await axios.post(
@@ -914,11 +421,13 @@ function MedicationsPage() {
     } catch (err) {
       console.error("Error logging dose:", err);
       setActionError(doseKey);
+    } finally {
+      setBusyKey(null);
     }
   };
 
-  // Optimistic: the chip responds at once and reverts if the save fails.
-  // Tapping the selected one again clears the rating back to null.
+  // Optimistic: the choice responds at once and reverts if the save fails.
+  // Choosing the selected one again clears the rating back to null.
   const handleHelped = async (log, value) => {
     const next = log.helped === value ? null : value;
     const previous = log.helped ?? null;
@@ -939,553 +448,391 @@ function MedicationsPage() {
     }
   };
 
-  const handleUndoLog = async (logId, doseKey) => {
+  const handleUndoLog = async () => {
+    if (!undoFor) return;
+    const { log, key } = undoFor;
+    setUndoFor(null);
     setActionError(null);
     try {
-      const res = await axios.delete(`${import.meta.env.VITE_API_URL}/api/medications/logs/${logId}`, {
+      const res = await axios.delete(`${import.meta.env.VITE_API_URL}/api/medications/logs/${log.id}`, {
         headers: hdrs,
       });
-      setWeekLogs((prev) => prev.filter((l) => l.id !== logId));
+      setWeekLogs((prev) => prev.filter((l) => l.id !== log.id));
       applyMedFromLog(res);
     } catch (err) {
       console.error("Error undoing log:", err);
-      setActionError(doseKey);
+      setActionError(key);
     }
   };
 
-  // ── Derived: today's checklist + cabinet groups ─────────────────────────────
+  // ── Derived ─────────────────────────────────────────────────────────────────
 
   const todayLogs = weekLogs.filter((l) => l.date === today);
   const activeMeds = medications.filter((m) => m.active);
   const pausedMeds = medications.filter((m) => !m.active);
   const prnMeds = activeMeds.filter((m) => resolvePattern(m).kind === "as_needed");
 
-  // built by the shared module Today uses too; the grouping is this page's own
-  const doses = buildTodayDoses(medications, weekLogs, today).map((d) => ({ ...d, group: slotGroup(d.slot) }));
-
-  const groups = GROUP_ORDER.map((g) => ({
-    ...g,
-    doses: doses.filter((d) => d.group === g.key),
-  })).filter((g) => g.doses.length > 0);
-
-  // today progress: expected scheduled slots (PRN excluded) vs those logged
+  // built by the shared module Today uses too, in time order (anytime last)
+  const doses = buildTodayDoses(medications, weekLogs, today).map((d) => ({ ...d, state: doseState(d, nowMinutes) }));
   const todayExpected = doses.length;
   const todayLogged = doses.filter((d) => d.log).length;
   const allLogged = todayExpected > 0 && todayLogged === todayExpected;
+  // the first dose whose time has come and that nothing answers yet
+  // the first unanswered dose whose time has come, up to four hours ago; after
+  // that it rests in the list as "Not logged" (utils/doseDisplay), still answerable
+  const dueDose = doses.find((d) => d.state === "due") || null;
 
   // tips point at one dose row (the first still to log) and the first "Did it help?"
-  const shownDoses = groups.flatMap((g) => g.doses);
-  const tipDoseKey = (shownDoses.find((d) => !d.log) || shownDoses[0])?.doseKey;
+  const tipDoseKey = (doses.find((d) => !d.log) || doses[0])?.doseKey;
   const tipHelpedLogId = prnMeds
     .map((m) => todayLogs.find((l) => l.medicationId === m.id))
     .find(Boolean)?.id;
 
-  // ── Dose row renderer ───────────────────────────────────────────────────────
+  const rowError = (key) =>
+    actionError === key ? (
+      <p role="alert" style={text("caption", "caution", { fontWeight: 600, padding: `0 ${space[7]}px ${space[3]}px` })}>
+        {ROW_ERROR}
+      </p>
+    ) : null;
 
-  const renderDoseRow = (dose) => {
-    const { med, slot, doseKey, log } = dose;
-    const isEditingReason = reasonEditKey === doseKey;
+  // ── Dose row ────────────────────────────────────────────────────────────────
 
-    let statusLine;
-    let statusColor = "var(--text-secondary)";
-    if (log?.status === "taken") {
-      statusLine = `Taken at ${formatTakenAt(log.takenAt)}`;
-      statusColor = "#D6F2DF";
-    } else if (log?.status === "skipped") {
-      statusLine = log.skipReason ? `Skipped · ${log.skipReason}` : "Skipped";
+  const renderDoseRow = (dose, i) => {
+    const { med, slot, doseKey, log, state } = dose;
+    const name = nameOf(med);
+    const time = timeLabel(slot);
+    const leading = (
+      <span style={text("caption", "ink2", { fontWeight: 600, whiteSpace: "nowrap", width: "5.4em", flexShrink: 0 })}>{time}</span>
+    );
+    const label = <span style={{ fontWeight: 600 }}>{name}</span>;
+    const amount = doseAmount(med);
+    let row;
+    if (state === "taken") {
+      row = (
+        <ListRow
+          first={i === 0} leading={leading} label={label} sublabel={amount}
+          trailing={<span style={text("secondary", "successInk", { fontWeight: 600, display: "inline-flex", alignItems: "center", gap: space[2] })}><Tick />Taken</span>}
+          accessibilityLabel={`${name}, ${time}, taken at ${formatTakenAt(log.takenAt)}`}
+          onPress={() => setUndoFor({ log, key: doseKey, title: "Undo this dose?", message: `${name}, taken at ${formatTakenAt(log.takenAt)}.` })}
+        />
+      );
+    } else if (state === "skipped") {
+      row = (
+        <ListRow
+          first={i === 0} leading={leading} label={label}
+          sublabel={log.skipReason ? `${amount} · ${log.skipReason}` : amount}
+          trailing={<span style={text("secondary", "ink2")}>Skipped</span>}
+          accessibilityLabel={`${name}, ${time}, skipped`}
+          onPress={() => setUndoFor({ log, key: doseKey, title: "Undo this dose?", message: `${name}, skipped${log.skipReason ? ` · ${log.skipReason}` : ""}.` })}
+        />
+      );
+    } else if (state === "due") {
+      row = (
+        <ListRow
+          first={i === 0} leading={leading} label={label} sublabel={amount}
+          trailing={
+            <span style={{ display: "inline-flex", alignItems: "center", gap: space[1] }}>
+              <PillButton
+                label={busyKey === doseKey ? "Saving…" : "Taken"}
+                accessibilityLabel={`Taken: ${name}, ${time}`}
+                onPress={busyKey === doseKey ? undefined : () => handleTake(dose)}
+              />
+              <Button kind="text" label="Skip" accessibilityLabel={`Skip ${name}, ${time}`} onPress={() => openSkip(dose)} />
+            </span>
+          }
+        />
+      );
     } else {
-      statusLine = `${slot ? formatTime(slot) : "Anytime"} · not logged`;
+      // later, or not logged: neutral words; the row answers it early or late
+      const word = state === "later" ? "Later" : "Not logged";
+      row = (
+        <ListRow
+          first={i === 0} leading={leading} label={label} sublabel={amount}
+          trailing={<span style={text("secondary", "ink2")}>{word}</span>}
+          accessibilityLabel={`${name}, ${time}, ${word.toLowerCase()}`}
+          onPress={() => setAnswerFor(dose)}
+        />
+      );
     }
-
     return (
-      <div
-        key={doseKey}
-        className="p-3 rounded-xl"
-        style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)" }}
-        data-tip={doseKey === tipDoseKey ? "meds.dose" : undefined}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 flex-1 min-w-0">
-            <MedicationTypeIcon type={med.type} size={22} />
-            <div className="min-w-0">
-              <p className="text-sm font-medium leading-tight" style={{ color: "white" }}>
-                {med.name}
-                {med.dosage && (
-                  <span className="font-normal ml-1" style={{ color: "var(--text-secondary)" }}>
-                    {med.dosage}
-                  </span>
-                )}
-              </p>
-              <p className="text-xs mt-0.5" style={{ color: statusColor }}>
-                {statusLine}
-              </p>
-              {actionError === doseKey && (
-                <p className="text-xs mt-0.5" style={{ color: SOFT_ERROR }}>
-                  Couldn't save, try again
-                </p>
-              )}
-            </div>
-          </div>
-
-          {log ? (
-            <div className="flex items-center gap-1.5 flex-shrink-0">
-              {log.status === "taken" ? (
-                <span className="text-sm" style={{ color: "#D6F2DF" }}>✓</span>
-              ) : (
-                <button
-                  onClick={() => setReasonEditKey(isEditingReason ? null : doseKey)}
-                  aria-label="Skipped — click to add a reason"
-                  className="px-2.5 py-1 rounded-full text-xs transition-all duration-200 hover:opacity-80"
-                  style={{
-                    background: "rgba(255,255,255,0.14)",
-                    border: "1px solid rgba(255,255,255,0.25)",
-                    color: "var(--text-secondary)",
-                  }}
-                >
-                  Skipped
-                </button>
-              )}
-              <button
-                onClick={() => handleUndoLog(log.id, doseKey)}
-                title="Undo"
-                aria-label="Undo"
-                className="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 hover:opacity-80"
-                style={{ background: "rgba(255,255,255,0.25)" }}
-              >
-                <FiRotateCcw size={12} color="white" />
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5 flex-shrink-0">
-              <button
-                onClick={() => handleTake(dose)}
-                className="px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-200 hover:opacity-80"
-                style={{ background: "#7C6BAE", color: "white" }}
-              >
-                Taken ✓
-              </button>
-              <button
-                onClick={() => handleSkip(dose)}
-                className="px-2 py-1 rounded-full text-xs transition-all duration-200 hover:opacity-70"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                skip
-              </button>
-            </div>
-          )}
-        </div>
-
-        {isEditingReason && log?.status === "skipped" && (
-          <div
-            className="flex flex-col gap-2 mt-2 pt-2"
-            style={{ borderTop: "1px solid rgba(255,255,255,0.12)" }}
-          >
-            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              Reason (optional)
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {SKIP_REASONS.map((r) => (
-                <button
-                  key={r}
-                  onClick={() => handleReasonPick(log, r, doseKey)}
-                  className="px-2 py-1 rounded-full text-xs transition-all duration-200 hover:opacity-80"
-                  style={{
-                    background: log.skipReason === r ? "#7C6BAE" : "rgba(255,255,255,0.15)",
-                    color: "white",
-                  }}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
-            <button
-              onClick={() => setReasonEditKey(null)}
-              className="text-xs text-left hover:opacity-70"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              Close
-            </button>
-          </div>
-        )}
+      <div key={doseKey} data-tip={doseKey === tipDoseKey ? "meds.dose" : undefined}>
+        {row}
+        {rowError(doseKey)}
       </div>
     );
   };
 
+  const cabinetRow = (med, i) => {
+    const isPrn = resolvePattern(med).kind === "as_needed";
+    const supply = supplyLine(med.supply, isPrn);
+    return (
+      <ListRow
+        key={med.id}
+        first={i === 0}
+        label={<span style={{ fontWeight: 600 }}>{nameOf(med)}</span>}
+        sublabel={supply ? `${describeSchedule(med)} · ${supply}` : describeSchedule(med)}
+        sublabelTone={med.supply?.low ? "caution" : "default"}
+        chevron
+        onPress={() => { setDetailError(""); setDetailId(med.id); }}
+      />
+    );
+  };
+
+  // ── Render ──────────────────────────────────────────────────────────────────
+
   return (
-    <div
-      className="min-h-screen"
-      style={{
-        background: "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
-        position: "relative",
-        overflowX: "hidden",
-      }}
-    >
-      {/* Background blobs */}
-      <div className="absolute rounded-full opacity-20" style={{ width: "300px", height: "300px", background: "#5C4E8A", filter: "blur(80px)", top: "-50px", left: "-100px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "250px", height: "250px", background: "#DEC8DA", filter: "blur(70px)", top: "200px", right: "-80px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "280px", height: "280px", background: "#9B8EC4", filter: "blur(75px)", bottom: "300px", left: "-50px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "200px", height: "200px", background: "#C4A8C0", filter: "blur(60px)", bottom: "100px", right: "-30px", pointerEvents: "none" }} />
+    <Screen>
+      <LargeTitle
+        title="Medications"
+        trailing={<span data-tip="meds.add"><AddButton onPress={openAdd} /></span>}
+      />
 
-      {/* Header */}
-      <div className="relative z-20">
-        <PageHeader
-          title="Medications"
-          actions={
+      {loadError ? (
+        <Card>
+          <p style={text("secondary", "ink3", { marginBottom: space[5] })}>{LOAD_ERROR}</p>
+          <Button kind="soft" label="Try again" onPress={() => setLoadNonce((n) => n + 1)} />
+        </Card>
+      ) : loading ? (
+        <Card>
+          <p role="status" style={text("secondary", "ink2")}>Loading...</p>
+        </Card>
+      ) : medications.length === 0 ? (
+        <Card>
+          <h2 style={text("cardTitle")}>No medications yet</h2>
+          <p style={text("secondary", "ink3", { margin: `${space[2]}px 0 ${space[7]}px` })}>
+            Add your first medication to start tracking.
+          </p>
+          <Button kind="primary" label="Add a medication" onPress={openAdd} />
+        </Card>
+      ) : (
+        <>
+          {dueDose ? (
+            <Card>
+              <p style={text("overline", "accent")}>{dueOverline(dueDose, nowMinutes)}</p>
+              <h2 style={text("heading", "ink", { marginTop: space[1] })}>{nameOf(dueDose.med)}</h2>
+              <p style={text("secondary", "ink2", { marginTop: space[1] })}>{scheduledLine(dueDose)}</p>
+              <div style={{ display: "flex", gap: space[3], marginTop: space[7] }}>
+                <div style={{ flex: 2, display: "flex" }}>
+                  <Button kind="primary" fill label="Taken" busy={busyKey === dueDose.doseKey} busyLabel="Saving…"
+                    onPress={() => handleTake(dueDose)} />
+                </div>
+                <div style={{ flex: 1, display: "flex" }}>
+                  <Button kind="soft" fill label="Skip" onPress={() => openSkip(dueDose)} />
+                </div>
+              </div>
+              {actionError === dueDose.doseKey ? (
+                <p role="alert" style={text("caption", "caution", { fontWeight: 600, marginTop: space[3] })}>{ROW_ERROR}</p>
+              ) : null}
+              <p style={text("footnote", "ink2", { marginTop: space[5] })}>Taken or skipped are both honest answers.</p>
+            </Card>
+          ) : null}
+
+          <SectionHeading title="Today" />
+          <div data-tip="meds.today" style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
+            {activeMeds.length === 0 ? (
+              <Card><p style={text("secondary", "ink3")}>No medications here yet. Add one whenever you like.</p></Card>
+            ) : doses.length === 0 ? (
+              <Card><p style={text("secondary", "ink3")}>Nothing scheduled today — your as-needed medications are below.</p></Card>
+            ) : (
+              <>
+                <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
+                  <p style={text("caption", "ink2")}>
+                    {todayLogged} of {todayExpected} {todayExpected === 1 ? "dose" : "doses"} logged
+                  </p>
+                  <ProgressBar value={todayLogged} max={todayExpected}
+                    label={`${todayLogged} of ${todayExpected} ${todayExpected === 1 ? "dose" : "doses"} logged`} />
+                </div>
+                <ListGroup>{doses.map(renderDoseRow)}</ListGroup>
+                {allLogged ? <p style={text("footnote", "ink2", { paddingInline: space[7] })}>All logged for today</p> : null}
+              </>
+            )}
+          </div>
+
+          {prnMeds.length > 0 ? (
             <>
-              <button
-                data-tip="meds.add"
-                onClick={openAdd}
-                className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 hover:opacity-90"
-                style={{ background: "rgba(255,255,255,0.25)", color: "white", border: "1px solid rgba(255,255,255,0.4)" }}
-              >
-                <FiPlus size={14} />
-                Add
-              </button>
-            </>
-          }
-        />
-      </div>
-
-      {/* Main content */}
-      <div
-        className="relative z-10 p-6 pb-20 flex flex-col gap-4"
-        style={{ maxWidth: "1024px", margin: "0 auto" }}
-      >
-        {loading ? (
-          <div className="flex flex-col items-center justify-center py-10 gap-3 rounded-2xl surface-panel">
-            <div
-              className="w-8 h-8 rounded-full border-2 animate-spin"
-              style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }}
-            />
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>Loading...</p>
-          </div>
-        ) : medications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-10 px-5 gap-3 text-center rounded-2xl surface-panel">
-            <MedicationTypeIcon type="pill" size={48} />
-            <p
-              className="text-lg font-medium mt-2"
-              style={{ color: "white", fontFamily: "Playfair Display, Georgia, serif" }}
-            >
-              No medications yet
-            </p>
-            <p className="text-sm" style={{ color: "var(--text-secondary)", maxWidth: "280px" }}>
-              Add your first medication to start tracking.
-            </p>
-            <button
-              onClick={openAdd}
-              className="mt-2 px-6 py-2 rounded-full text-white text-sm hover:scale-105 transition-all duration-200"
-              style={{ background: "rgba(255,255,255,0.25)" }}
-            >
-              + Add Medication
-            </button>
-          </div>
-        ) : (
-          <>
-            {/* ── Zone 1: Today ─────────────────────────────────────────────── */}
-            <div className="flex flex-col gap-3">
-              <p className="text-xs uppercase tracking-wide w-fit surface-panel rounded-full px-3 py-1" style={{ color: "var(--text-secondary)" }}>
-                Today
-              </p>
-              <div className="p-4 rounded-2xl surface-panel" data-tip="meds.today">
-                {activeMeds.length === 0 ? (
-                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                    No medications here yet. Add one whenever you like.
-                  </p>
-                ) : doses.length === 0 ? (
-                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                    Nothing scheduled today — your as-needed medications are below.
-                  </p>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    {/* Today progress — states a fact, nothing more */}
-                    <div className="flex flex-col gap-1.5 mb-1">
-                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                        {todayLogged} of {todayExpected} {todayExpected === 1 ? "dose" : "doses"} logged
-                      </p>
-                      <div
-                        className="w-full rounded-full overflow-hidden"
-                        style={{ height: "4px", background: "rgba(255,255,255,0.15)" }}
-                      >
-                        <div
-                          className="h-full rounded-full transition-all duration-300"
-                          style={{
-                            width: `${Math.round((todayLogged / todayExpected) * 100)}%`,
-                            background: "#C4A8C0",
-                          }}
+              <SectionHeading title="As needed" />
+              {prnMeds.map((med) => {
+                const prnKey = `prn-${med.id}`;
+                const logs = todayLogs.filter((l) => l.medicationId === med.id);
+                return (
+                  <ListGroup key={med.id}>
+                    <ListRow
+                      first
+                      label={<span style={{ fontWeight: 600 }}>{nameOf(med)}</span>}
+                      sublabel={logs.length === 0 ? "No doses logged today" : undefined}
+                      trailing={
+                        <PillButton
+                          kind="soft"
+                          label={busyKey === prnKey ? "Saving…" : "Log a dose"}
+                          accessibilityLabel={`Log a dose of ${med.name}`}
+                          onPress={busyKey === prnKey ? undefined : () => handlePrnLog(med)}
                         />
-                      </div>
-                    </div>
-
-                    {allLogged && (
-                      <p
-                        className="text-sm text-center pt-2"
-                        style={{ color: "var(--text-secondary)" }}
-                      >
-                        All logged for today
-                      </p>
-                    )}
-                    {groups.map((g) => (
-                      <div key={g.key} className="flex flex-col gap-2">
-                        <p
-                          className="text-xs uppercase tracking-wide mt-1 flex items-center gap-1.5"
-                          style={{ color: "var(--text-secondary)" }}
-                        >
-                          <g.Icon size={16} style={{ color: "var(--text-secondary)" }} />
-                          {g.label}
-                        </p>
-                        {g.doses.map(renderDoseRow)}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* As-needed lane */}
-                {prnMeds.length > 0 && (
-                  <div className="flex flex-col gap-2 mt-3">
-                    <p
-                      className="text-xs uppercase tracking-wide"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
-                      As needed
-                    </p>
-                    {prnMeds.map((med) => {
-                      const prnKey = `prn-${med.id}`;
-                      const logs = todayLogs.filter((l) => l.medicationId === med.id);
+                      }
+                    />
+                    {rowError(prnKey)}
+                    {logs.map((l) => {
+                      const at = formatTakenAt(l.takenAt);
                       return (
-                        <div
-                          key={med.id}
-                          className="p-3 rounded-xl"
-                          style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)" }}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 flex-1 min-w-0">
-                              <MedicationTypeIcon type={med.type} size={22} />
-                              <div className="min-w-0">
-                                <p className="text-sm font-medium leading-tight" style={{ color: "white" }}>
-                                  {med.name}
-                                  {med.dosage && (
-                                    <span className="font-normal ml-1" style={{ color: "var(--text-secondary)" }}>
-                                      {med.dosage}
-                                    </span>
-                                  )}
-                                </p>
-                                {logs.length === 0 && (
-                                  <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                                    No doses logged today
-                                  </p>
-                                )}
-                                {actionError === prnKey && (
-                                  <p className="text-xs mt-0.5" style={{ color: SOFT_ERROR }}>
-                                    Couldn't save, try again
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                            <button
-                              onClick={() => handlePrnLog(med)}
-                              className="px-2.5 py-1 rounded-full text-xs font-medium flex-shrink-0 transition-all duration-200 hover:opacity-80"
-                              style={{ background: "#7C6BAE", color: "white" }}
-                            >
-                              Log a dose
-                            </button>
+                        <div key={l.id}>
+                          <ListRow
+                            label={`Taken at ${at}`}
+                            accessibilityLabel={`${med.name}, taken at ${at}`}
+                            onPress={() => setUndoFor({ log: l, key: `log-${l.id}`, title: "Undo this dose?", message: `${med.name}, taken at ${at}.` })}
+                          />
+                          {rowError(`log-${l.id}`)}
+                          {/* their own note on how it went: optional, and choosing it again clears it */}
+                          <div
+                            data-tip={l.id === tipHelpedLogId ? "meds.helped" : undefined}
+                            style={{ margin: `0 ${space[5]}px ${space[5]}px`, padding: space[5], borderRadius: radius.tile, background: c("bg"), display: "flex", flexDirection: "column", gap: space[3] }}
+                          >
+                            <p style={text("caption", "ink2", { fontWeight: 600 })}>Did it help?</p>
+                            <SegmentedControl
+                              label={`Did it help? ${med.name}, taken at ${at}`}
+                              options={HELPED_CHOICES.map((h) => ({ value: h.value, label: h.label }))}
+                              value={l.helped ?? null}
+                              onChange={(v) => handleHelped(l, v)}
+                            />
+                            {actionError === `helped-${l.id}` ? (
+                              <p role="alert" style={text("caption", "caution", { fontWeight: 600 })}>{ROW_ERROR}</p>
+                            ) : null}
                           </div>
-                          {logs.map((l) => (
-                            <div
-                              key={l.id}
-                              className="mt-2 pt-2"
-                              style={{ borderTop: "1px solid rgba(255,255,255,0.1)" }}
-                            >
-                              <div className="flex items-center justify-between">
-                                <p className="text-xs" style={{ color: "#D6F2DF" }}>
-                                  Taken at {formatTakenAt(l.takenAt)}
-                                </p>
-                                <button
-                                  onClick={() => handleUndoLog(l.id, `log-${l.id}`)}
-                                  title="Undo"
-                                  aria-label="Undo this dose"
-                                  className="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 hover:opacity-80"
-                                  style={{ background: "rgba(255,255,255,0.25)" }}
-                                >
-                                  <FiRotateCcw size={12} color="white" />
-                                </button>
-                              </div>
-                              {/* Their own note on how it went. Optional, and
-                                  tapping the chosen one again clears it. */}
-                              <div
-                                role="radiogroup"
-                                aria-label={`Did it help? ${med.name}, taken at ${formatTakenAt(l.takenAt)}`}
-                                className="flex items-center gap-1.5 mt-1 flex-wrap"
-                                data-tip={l.id === tipHelpedLogId ? "meds.helped" : undefined}
-                              >
-                                <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                                  Did it help?
-                                </span>
-                                {HELPED_CHOICES.map((choice) => {
-                                  const selected = l.helped === choice.value;
-                                  return (
-                                    <button
-                                      key={choice.value}
-                                      role="radio"
-                                      aria-checked={selected}
-                                      onClick={() => handleHelped(l, choice.value)}
-                                      className="px-2.5 rounded-full text-xs transition-all duration-200 hover:opacity-90"
-                                      style={{
-                                        minHeight: 44,
-                                        background: selected ? "white" : "rgba(255,255,255,0.12)",
-                                        border: "1px solid rgba(255,255,255,0.25)",
-                                        color: selected ? "#7C6BAE" : "white",
-                                        fontWeight: selected ? 700 : 400,
-                                      }}
-                                    >
-                                      {choice.label}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                              {actionError === `helped-${l.id}` && (
-                                <p className="text-xs mt-0.5" style={{ color: SOFT_ERROR }}>
-                                  Couldn't save, try again
-                                </p>
-                              )}
-                            </div>
-                          ))}
                         </div>
                       );
                     })}
-                  </div>
-                )}
+                  </ListGroup>
+                );
+              })}
+            </>
+          ) : null}
+
+          <SectionHeading title="Your medications" />
+          <div data-tip="meds.cabinet" style={{ display: "flex", flexDirection: "column", gap: space.gap }}>
+            {activeMeds.length > 0 ? <ListGroup>{activeMeds.map(cabinetRow)}</ListGroup> : null}
+            {pausedMeds.length > 0 ? <ListGroup label="Paused">{pausedMeds.map(cabinetRow)}</ListGroup> : null}
+          </div>
+        </>
+      )}
+
+      {detailMed ? (
+        <MedDetailSheet
+          med={detailMed}
+          weekDates={weekDates}
+          weekLogs={weekLogs}
+          today={today}
+          nextLabel={nextDoseLabel(detailMed, today)}
+          error={detailError}
+          onClose={() => setDetailId(null)}
+          onEdit={openEdit}
+          onRefill={openRefill}
+          onHistory={setHistoryFor}
+          onSetActive={handleSetActive}
+          onDelete={(id) => { setDetailError(""); setDeleteConfirm(id); }}
+        />
+      ) : null}
+
+      {answerFor ? (
+        <Sheet visible title={nameOf(answerFor.med)} cancelLabel="Close" onCancel={() => setAnswerFor(null)}>
+          <Card>
+            <p style={text("secondary", "ink2")}>{scheduledLine(answerFor)}</p>
+            <div style={{ display: "flex", gap: space[3], marginTop: space[7] }}>
+              <div style={{ flex: 2, display: "flex" }}>
+                <Button kind="primary" fill label="Taken" onPress={() => { const d = answerFor; setAnswerFor(null); handleTake(d); }} />
+              </div>
+              <div style={{ flex: 1, display: "flex" }}>
+                <Button kind="soft" fill label="Skip" onPress={() => { const d = answerFor; setAnswerFor(null); openSkip(d); }} />
               </div>
             </div>
+          </Card>
+        </Sheet>
+      ) : null}
 
-            {/* ── Zone 2: Medicine cabinet (collapsed by default) ───────────── */}
-            {medications.length > 0 && (
-              <div className="flex flex-col gap-3">
-                <button
-                  data-tip="meds.cabinet"
-                  onClick={() => setCabinetOpen((o) => !o)}
-                  aria-expanded={cabinetOpen}
-                  className="flex items-center gap-1.5 text-left w-fit"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  <span className="text-xs uppercase tracking-wide">
-                    Medicine cabinet ({activeMeds.length})
-                  </span>
-                  {cabinetOpen ? <FiChevronDown size={14} /> : <FiChevronRight size={14} />}
-                </button>
+      {skipFor ? (
+        <Sheet
+          visible
+          title="Skip this dose"
+          onCancel={() => setSkipFor(null)}
+          onSave={handleSkip}
+          busy={skipBusy}
+          canSave={!!skipReason}
+          error={skipError}
+        >
+          <p style={text("secondary", "ink2")}>{`${nameOf(skipFor.med)} · ${timeLabel(skipFor.slot)}`}</p>
+          <OptionList
+            label="Why are you skipping it?"
+            options={SKIP_REASONS.map((r) => ({ value: r, label: r }))}
+            value={skipReason}
+            onChange={setSkipReason}
+          />
+        </Sheet>
+      ) : null}
 
-                {cabinetOpen && (
-                  <>
-                    {activeMeds.map((med) => (
-                      <CabinetCard
-                        key={med.id}
-                        med={med}
-                        weekDates={weekDates}
-                        weekLogs={weekLogs}
-                        today={today}
-                        onEdit={openEdit}
-                        onSetActive={handleSetActive}
-                        onDelete={setDeleteConfirm}
-                        onRefill={openRefill}
-                        onHistory={setHistoryFor}
-                      />
-                    ))}
-
-                    {pausedMeds.length > 0 && (
-                      <>
-                        <p
-                          className="text-xs uppercase tracking-wide mt-1 w-fit surface-panel rounded-full px-3 py-1"
-                          style={{ color: "var(--text-secondary)" }}
-                        >
-                          Paused
-                        </p>
-                        {pausedMeds.map((med) => (
-                          <CabinetCard
-                            key={med.id}
-                            med={med}
-                            weekDates={weekDates}
-                            weekLogs={weekLogs}
-                            today={today}
-                            onEdit={openEdit}
-                            onSetActive={handleSetActive}
-                            onDelete={setDeleteConfirm}
-                            onRefill={openRefill}
-                            onHistory={setHistoryFor}
-                          />
-                        ))}
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-          </>
-        )}
-
-      </div>
-
-      {showModal && (
-        <MedModal
+      {showModal ? (
+        <MedFormSheet
           form={form}
           setForm={setForm}
           onSave={handleSave}
           onClose={() => setShowModal(false)}
           saving={saving}
+          error={formError}
         />
-      )}
+      ) : null}
 
-      {refillFor && (
-        <FormModal
-          open
-          onClose={() => setRefillFor(null)}
-          title={`Refilled ${refillFor.name}`}
-          footer={
-            <ModalFooter
-              onCancel={() => setRefillFor(null)}
-              onSave={handleRefill}
-              saving={refillBusy}
-              canSave={refillCount !== ""}
-              error={refillError}
-            />
-          }
+      {refillFor ? (
+        <Sheet
+          visible
+          title="Refill"
+          onCancel={() => setRefillFor(null)}
+          onSave={handleRefill}
+          busy={refillBusy}
+          canSave={refillCount !== ""}
+          error={refillError}
         >
-          <div className="pb-1">
-            <label htmlFor="refill-count" className={labelClass}>How many now?</label>
-            <input
-              id="refill-count"
-              type="number"
-              min={0}
-              max={9999}
-              value={refillCount}
-              onChange={(e) => setRefillCount(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-              style={inputStyle}
-            />
-          </div>
-        </FormModal>
-      )}
+          <ListGroup label={refillFor.name}>
+            <div style={{ padding: `${space[5]}px ${space[7]}px` }}>
+              <label htmlFor="refill-count" style={text("caption", "ink2", { display: "block", marginBottom: space[2] })}>How many now?</label>
+              <input
+                id="refill-count"
+                type="number"
+                min={0}
+                max={9999}
+                value={refillCount}
+                onChange={(e) => setRefillCount(e.target.value)}
+                style={{
+                  width: "100%", boxSizing: "border-box", minHeight: size.touch, padding: `0 ${space[5]}px`,
+                  borderRadius: radius.button, border: `1px solid ${c("line")}`, background: c("bg"), color: c("ink"), fontSize: 16,
+                }}
+              />
+            </div>
+          </ListGroup>
+        </Sheet>
+      ) : null}
 
-      {historyFor && (
-        <MedHistoryModal
-          open
-          med={historyFor}
-          token={token}
-          onClose={() => setHistoryFor(null)}
-        />
-      )}
+      {historyFor ? (
+        <MedHistoryModal open med={historyFor} token={token} onClose={() => setHistoryFor(null)} />
+      ) : null}
 
       <ConfirmDialog
-        open={!!deleteConfirm}
-        title="Delete this medication?"
-        message="All associated logs will also be deleted. This cannot be undone."
-        confirmLabel="Delete"
-        onCancel={() => setDeleteConfirm(null)}
-        onConfirm={() => handleDelete(deleteConfirm)}
-        busy={deleting}
+        visible={!!undoFor}
+        title={undoFor?.title}
+        message={undoFor?.message}
+        confirmLabel="Undo"
+        cancelLabel="Keep"
+        onCancel={() => setUndoFor(null)}
+        onConfirm={handleUndoLog}
       />
 
+      <ConfirmDialog
+        visible={!!deleteConfirm}
+        title="Delete this medication?"
+        message="All associated logs will also be deleted. This cannot be undone."
+        confirmLabel={deleting ? "Deleting…" : "Delete"}
+        destructive
+        onCancel={() => setDeleteConfirm(null)}
+        onConfirm={deleting ? undefined : () => handleDelete(deleteConfirm)}
+      />
 
       {tips.show && <TipsOverlay screen="medications" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
-    </div>
+    </Screen>
   );
 }
 

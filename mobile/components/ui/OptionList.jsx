@@ -50,7 +50,8 @@ export default function OptionList({ options, value, onChange, label }) {
               backgroundColor: pressed ? c.bg : "transparent",
             })}
           >
-            <LevelGlyph level={o.level} />
+            {/* the glyph is for levels; a plain choice list (a medication form) has none */}
+            {o.level != null ? <LevelGlyph level={o.level} /> : null}
             <Text style={[textStyle("body"), { color: c.ink, flex: 1, fontWeight: checked ? "700" : "500" }]}>{o.label}</Text>
             <View
               style={{

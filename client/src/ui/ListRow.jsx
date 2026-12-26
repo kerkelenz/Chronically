@@ -17,11 +17,12 @@ export function Chevron() {
  * with one and no onPress or href is a single element (role="group", its
  * visible parts hidden from assistive tech). `leading` sits before the label
  * (a metric dot on the check-in review). `disabled` turns the row off: not
- * pressable, exposed as disabled, label and value in ink2.
+ * pressable, exposed as disabled, label and value in ink2. `sublabelTone`
+ * "caution" draws the sublabel in caution at 600 (low supply); "default" is ink2.
  */
 export default function ListRow({
   label, value, sublabel, onPress, href, chevron, trailing, destructive, first, accessibilityLabel, leading,
-  disabled = false,
+  disabled = false, sublabelTone = "default",
 }) {
   const labelColor = disabled ? c("ink2") : destructive ? c("destructive") : c("ink");
   const body = (
@@ -29,7 +30,16 @@ export default function ListRow({
       {leading ?? null}
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
         <span style={{ ...textStyle("body"), color: labelColor }}>{label}</span>
-        {sublabel ? <span style={{ ...textStyle("caption"), color: c("ink2") }}>{sublabel}</span> : null}
+        {sublabel ? (
+          <span
+            style={{
+              ...textStyle("caption"),
+              ...(sublabelTone === "caution" ? { color: c("caution"), fontWeight: 600 } : { color: c("ink2") }),
+            }}
+          >
+            {sublabel}
+          </span>
+        ) : null}
       </span>
       {value != null && value !== "" ? (
         <span style={{ ...textStyle("secondary"), color: c("ink2"), textAlign: "right" }}>{value}</span>
