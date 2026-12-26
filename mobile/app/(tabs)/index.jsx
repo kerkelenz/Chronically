@@ -92,7 +92,7 @@ function Logo() {
       accessibilityRole="image"
       accessibilityLabel="Chronically"
       resizeMode="contain"
-      style={{ width: 42, height: 44, tintColor: c.onBgLink }}
+      style={{ width: 42, height: 44, tintColor: c.ink }}
     />
   );
 }

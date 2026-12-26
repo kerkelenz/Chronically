@@ -28,7 +28,7 @@ export const colors = {
     caution: "#8A4208",
     scrim: "rgba(28,27,34,0.55)",
     onBg2: "#3B3846", // secondary text directly on the background, not in a card
-    onBgLink: "#4A3B85", // links, text buttons and the logo mark directly on the background
+    onBgLink: "#4A3B85", // links and text buttons directly on the background
   },
   dark: {
     bg: "#100E15",
@@ -154,7 +154,8 @@ export const wash = {
 // wash samples are named "washTop" and "washMid" (see wash.sample).
 const textPairs = (pairs) => pairs.map(([fg, bg]) => [fg, bg, 4.5]);
 const metricsOnCard = ["pain", "mood", "energy", "anxiety", "appetite", "sleep"].map((m) => [m, "card", 4.5]);
-// text on the wash: the title, secondary text and links; the logo mark is a shape
+// text on the wash: the title (and the logo mark beside it), secondary text and
+// links; onBgLink at 3.0 is for a link-coloured shape, such as an icon
 const washPairs = [
   ["ink", "washTop", 4.5],
   ["onBg2", "washTop", 4.5],

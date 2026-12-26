@@ -40,7 +40,7 @@ Unchanged from before: copy is warm, brief, never salesy, never guilt-driven; no
 | `caution` | `#8A4208` | `#F0A860` | Low supply, things worth a look. Never an error colour |
 | `scrim` | `rgba(28,27,34,0.55)` | `rgba(0,0,0,0.6)` | Behind sheets and dialogs |
 | `onBg2` | `#3B3846` | `#D0CCDA` | Secondary text sitting directly on the background (not in a card) |
-| `onBgLink` | `#4A3B85` | `#D6CCF5` | Links, text buttons and the logo mark sitting directly on the background |
+| `onBgLink` | `#4A3B85` | `#D6CCF5` | Links and text buttons sitting directly on the background |
 
 ### The wash
 
@@ -53,9 +53,9 @@ Measured against the darkest point (`#AEA4CD` light, `#201C2C` dark) and the 170
 | `ink` on the top | 7.3 | 14.8 | 4.5 |
 | `onBg2` on the top | 4.9 | 10.5 | 4.5 |
 | `onBgLink` on the 170px point | 5.3 | 11.8 | 4.5 |
-| `onBgLink` on the top (the logo mark, a shape) | 4.0 | 10.9 | 3.0 |
+| `onBgLink` on the top (a link-coloured shape, such as an icon) | 4.0 | 10.9 | 3.0 |
 
-**Text on the background.** Anything rendered directly on a screen's background, not inside a card, list group or sheet, uses the on-background tokens, washed or not, so there is one rule: secondary text, captions and footnotes are `onBg2`; links, text buttons and the logo mark are `onBgLink` (`Button` `tone="onBackground"`). The `LargeTitle` overline and the `SectionHeading` action follow it. Inside a card nothing changes: `ink2` and `accent` are right there.
+**Text on the background.** Anything rendered directly on a screen's background, not inside a card, list group or sheet, uses the on-background tokens, washed or not, so there is one rule: secondary text, captions and footnotes are `onBg2`; links and text buttons are `onBgLink` (`Button` `tone="onBackground"`). The logo mark on Today takes the title's `ink`, so the two read as one. The `LargeTitle` overline and the `SectionHeading` action follow it. Inside a card nothing changes: `ink2` and `accent` are right there.
 
 ### Metric colours
 
@@ -128,7 +128,7 @@ Mobile respects the system text size. Never disable font scaling; let rows grow.
 Each exists once per platform, in `client/src/ui/` and `mobile/components/ui/`.
 
 - **Screen.** `bg` background, safe areas, 16 padding, 14 gap. Scrolls.
-- **LargeTitle.** Optional overline above, optional trailing control (avatar or a round add button). On Today, the lavender logo mark (42 by 44) sits to the left of the date and title. The logo appears on no other in-app screen.
+- **LargeTitle.** Optional overline above, optional trailing control (avatar or a round add button). On Today, the logo mark (42 by 44) sits to the left of the date and title, in the title's `ink`. The logo appears on no other in-app screen.
 - **Card.** `card` background, radius 20, padding 16. No border, no shadow.
 - **ListGroup and ListRow.** A card with zero vertical padding holding rows divided by hairlines. A row has a label, an optional value in `ink2`, and an optional chevron in `control`. The whole row is the tap target.
 - **SectionHeading.** `heading` text on the background, with an optional text link at the right.

@@ -363,7 +363,7 @@ function DashboardPage() {
       <LargeTitle
         overline={new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
         title="Today"
-        leading={<LogoMark width={42} height={44} color="onBgLink" label="Chronically" />}
+        leading={<LogoMark width={42} height={44} color="ink" label="Chronically" />}
         trailing={
           <button
             type="button"
