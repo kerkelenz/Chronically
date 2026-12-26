@@ -14,11 +14,12 @@ const KINDS = {
  * `footer` is the full-width 52 button at the bottom of a screen; `fill`
  * stretches an ordinary 48 button to its container (two side by side).
  * `accessibilityLabel` replaces the accessible name when the visible label
- * alone would be unclear ("It's eased" → "End this flare").
+ * alone would be unclear ("It's eased" → "End this flare"). `pressed` makes it a
+ * toggle (aria-pressed); a pressed soft button fills with the accent.
  */
 export default function Button({
   kind = "primary", label, onPress, busy = false, busyLabel, disabled = false, footer = false,
-  fill = false, accessibilityLabel, tone,
+  fill = false, accessibilityLabel, tone, pressed,
 }) {
   const off = disabled || busy;
   const height = kind === "text" ? size.touch : footer ? size.footerButton : size.button;
@@ -28,11 +29,13 @@ export default function Button({
       onClick={onPress}
       disabled={off}
       aria-busy={busy || undefined}
+      aria-pressed={pressed === undefined ? undefined : !!pressed}
       aria-label={busy && busyLabel ? undefined : accessibilityLabel}
       style={{
         ...KINDS[kind],
         // a text button directly on the screen background uses onBgLink (docs/DESIGN.md)
         ...(tone === "onBackground" && kind === "text" ? { color: c("onBgLink") } : null),
+        ...(pressed && kind === "soft" ? KINDS.primary : null),
         height,
         width: footer || fill ? "100%" : undefined,
         padding: `0 ${space[8]}px`,

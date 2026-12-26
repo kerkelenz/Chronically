@@ -1,26 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  ActivityIndicator,
-  TouchableOpacity,
-  Modal,
-  TextInput,
-  KeyboardAvoidingView,
-  Platform,
-} from "react-native";
+import { View, Text, TextInput, Pressable, ActivityIndicator } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import BottomSheet from "../../components/BottomSheet";
-import { SheetHeader, SheetFooter, formStyles } from "../../components/FormSheet";
-import ConfirmDialog from "../../components/ConfirmDialog";
 import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import Svg, { Circle } from "react-native-svg";
-import ScreenBackground from "../../components/ScreenBackground";
-import Card from "../../components/Card";
+import {
+  Screen, LargeTitle, Card, ListGroup, ListRow, SectionHeading, Button, ProgressBar, Sheet, ConfirmDialog,
+} from "../../components/ui";
+import SpoonDayPicker, {
+  shiftDate, monthOf, shiftMonth, weekStartOf, parseDateStr,
+} from "../../components/SpoonDayPicker";
+import { useTheme, textStyle } from "../../theme/useTheme";
 import api from "../../lib/api";
 import TipAnchor from "../../components/TipAnchor";
 import TipsOverlay from "../../components/TipsOverlay";
@@ -28,100 +17,19 @@ import { useScreenTips } from "../../lib/tipsStore";
 import { useTipScroll } from "../../lib/tipAnchors";
 import { track } from "../../lib/analytics";
 
-import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
-// ── Date helpers ──────────────────────────────────────────────────────────────
+// ── Words ─────────────────────────────────────────────────────────────────────
 
-function todayStr() {
-  return new Date().toLocaleDateString("en-CA");
-}
+const LOAD_ERROR = "We couldn't load your spoons. Check your connection and try again.";
+const SAVE_ERROR = "Couldn't save that \u2014 try again in a moment.";
 
-function parseDateStr(dateStr) {
-  return new Date(dateStr + "T12:00:00");
-}
+const todayStr = () => new Date().toLocaleDateString("en-CA");
+const weekdayName = (dateStr) => parseDateStr(dateStr).toLocaleDateString("en-US", { weekday: "long" });
+const shortDate = (dateStr) => parseDateStr(dateStr).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const spoons = (n) => `${n} ${n === 1 ? "spoon" : "spoons"}`;
+const activitiesWord = (n) => `${n} ${n === 1 ? "activity" : "activities"}`;
 
-function shiftDate(dateStr, delta) {
-  const d = parseDateStr(dateStr);
-  d.setDate(d.getDate() + delta);
-  return d.toLocaleDateString("en-CA");
-}
-
-function formatDateLabel(dateStr) {
-  const today = todayStr();
-  const yesterday = shiftDate(today, -1);
-  const tomorrow = shiftDate(today, 1);
-  if (dateStr === today) return "Today";
-  if (dateStr === yesterday) return "Yesterday";
-  if (dateStr === tomorrow) return "Tomorrow";
-  return parseDateStr(dateStr).toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-function formatFullDate(dateStr) {
-  return parseDateStr(dateStr).toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-// ── Month helpers (a month key is "YYYY-MM") ─────────────────────────────────
-
-function monthOf(dateStr) {
-  return dateStr.slice(0, 7);
-}
-
-function shiftMonth(month, delta) {
-  const [year, mon] = month.split("-").map(Number);
-  const d = new Date(year, mon - 1 + delta, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function formatMonthLabel(month) {
-  const [year, mon] = month.split("-").map(Number);
-  return new Date(year, mon - 1, 1).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
-}
-
-// ── Week helpers (a week key is the Sunday, "YYYY-MM-DD") ────────────────────
-
-// Sunday-first, to match buildMonthGrid. Never mix the two conventions.
-function weekStartOf(dateStr) {
-  const d = parseDateStr(dateStr);
-  return shiftDate(dateStr, -d.getDay());
-}
-
-// "Oct 4 - 10", "Sep 27 - Oct 3", "Dec 27, 2026 - Jan 2, 2027"
-function formatWeekLabel(startStr) {
-  const start = parseDateStr(startStr);
-  const end = parseDateStr(shiftDate(startStr, 6));
-  const sameYear = start.getFullYear() === end.getFullYear();
-  const withYear = !sameYear || start.getFullYear() !== new Date().getFullYear();
-
-  const left = start.toLocaleDateString(
-    "en-US",
-    withYear
-      ? { month: "short", day: "numeric", year: "numeric" }
-      : { month: "short", day: "numeric" },
-  );
-  const right = end.toLocaleDateString(
-    "en-US",
-    withYear
-      ? { month: "short", day: "numeric", year: "numeric" }
-      : start.getMonth() === end.getMonth()
-        ? { day: "numeric" }
-        : { month: "short", day: "numeric" },
-  );
-  return `${left} \u2013 ${right}`;
-}
-
-// the calendar starts expanded; collapsing it is remembered across visits
-const CAL_OPEN_KEY = "spoon_calendar_open";
+// the week strip is the default: seven days with real numbers answer "how is
+// this week going" better than a month of small bars. Remembered per device.
 const CAL_MODE_KEY = "spoon_calendar_mode";
 
 // ── End-of-day reflection ─────────────────────────────────────────────────────
@@ -136,383 +44,91 @@ const REFLECTION_CHOICES = [
   { value: "about_right", label: "About right" },
   { value: "heavier", label: "Heavier than planned" },
 ];
-const REFLECTION_WORDS = {
-  lighter: "lighter than planned",
-  about_right: "about right",
-  heavier: "heavier than planned",
-};
 
-// ── Budget ring ───────────────────────────────────────────────────────────────
+// Above this many spoons, pips stop being countable at a glance: one bar instead.
+const PIPS_UP_TO = 24;
 
-const RING_SIZE = 180;
-const RING_R = 73;
-const RING_C = RING_SIZE / 2;
-const RING_SW = 14;
-const RING_CIRC = 2 * Math.PI * RING_R;
+// ── Small pieces ──────────────────────────────────────────────────────────────
 
-function BudgetRing({ spent, budget }) {
-  const ratio = budget > 0 ? Math.min(spent / budget, 1) : 0;
-  const offset = RING_CIRC * (1 - ratio);
-  const remaining = budget - spent;
-  const over = spent > budget;
-
+/** A labelled field as a list row: the label is visible, and is its name. */
+function FieldRow({ label, first, hint, children }) {
+  const { c, space } = useTheme();
   return (
-    <View style={styles.ringWrap}>
-      <Svg width={RING_SIZE} height={RING_SIZE}>
-        {/* track */}
-        <Circle
-          cx={RING_C}
-          cy={RING_C}
-          r={RING_R}
-          stroke="rgba(255,255,255,0.2)"
-          strokeWidth={RING_SW}
-          fill="none"
-        />
-        {/* arc */}
-        <Circle
-          cx={RING_C}
-          cy={RING_C}
-          r={RING_R}
-          stroke={over ? "#DEC8DA" : "white"}
-          strokeWidth={RING_SW}
-          fill="none"
-          strokeDasharray={`${RING_CIRC} ${RING_CIRC}`}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          transform={`rotate(-90, ${RING_C}, ${RING_C})`}
-        />
-      </Svg>
-      <View style={[StyleSheet.absoluteFill, styles.ringCenter]}>
-        <Text style={[styles.ringNum, over && { color: "#DEC8DA" }]}>
-          {Math.abs(remaining)}
-        </Text>
-        <Text style={[styles.ringSubLabel, over && { color: "rgba(222,200,218,0.75)" }]}>
-          {over ? "over" : Math.abs(remaining) === 1 ? "spoon left" : "spoons left"}
-        </Text>
-        <Text style={styles.ringTotal}>
-          {spent} / {budget}
-        </Text>
-      </View>
+    <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: c.line, paddingHorizontal: space[7], paddingVertical: space[3], gap: space[1] }}>
+      <Text style={[textStyle("caption"), { color: c.ink2, fontWeight: "600" }]}>{label}</Text>
+      {children}
+      {hint ? <Text style={[textStyle("footnote"), { color: c.ink2 }]}>{hint}</Text> : null}
     </View>
   );
 }
 
-// ── Month calendar ────────────────────────────────────────────────────────────
-
-const WEEKDAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"];
-
-// the grid a month is drawn on, Sunday-first, padded with nulls so every row is
-// full - blank cells render as gaps rather than the neighbouring months' days
-function buildMonthGrid(month) {
-  const [year, mon] = month.split("-").map(Number);
-  const lead = new Date(year, mon - 1, 1).getDay(); // 0 = Sunday
-  const daysInMonth = new Date(year, mon, 0).getDate();
-  const cells = Array(lead).fill(null);
-  for (let d = 1; d <= daysInMonth; d++) {
-    cells.push(`${month}-${String(d).padStart(2, "0")}`);
-  }
-  while (cells.length % 7 !== 0) cells.push(null);
-  return cells;
-}
-
-// one day cell: the date, plus a bar showing how full that day is
-function CalendarDay({ date, summary, isSelected, isToday, isFuture, onSelect }) {
-  const planned = !!summary && summary.planned > 0;
-  const over = planned && summary.budget > 0 && summary.spent > summary.budget;
-  const ratio =
-    planned && summary.budget > 0 ? Math.min(summary.spent / summary.budget, 1) : 0;
-
-  const label = `${formatFullDate(date)}${
-    planned
-      ? `: ${summary.spent} of ${summary.budget} ${summary.budget === 1 ? "spoon" : "spoons"} ${isFuture ? "planned" : "used"}`
-      : ": nothing planned"
-  }`;
-
-  // a past or current day's bar reads as spoons spent; a future day's as spoons
-  // pencilled in. the deep purple stays legible against the light card, where
-  // a lighter lavender would wash out
-  const barColor = over ? "#E6C79A" : isFuture ? "#4F4178" : "white";
-
-  return (
-    <TouchableOpacity
-      onPress={() => onSelect(date)}
-      activeOpacity={0.7}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: isSelected }}
-      style={[
-        styles.calCell,
-        isSelected && styles.calCellSelected,
-        isToday && !isSelected && styles.calCellToday,
-      ]}
-    >
-      <Text
-        style={[
-          styles.calCellNum,
-          !planned && !isSelected && styles.calCellNumEmpty,
-          isSelected && styles.calCellNumSelected,
-          (isToday || isSelected) && styles.calCellNumStrong,
-        ]}
-      >
-        {Number(date.slice(8))}
-      </Text>
-      {/* fullness bar - the track only appears on days with a plan */}
-      <View style={[styles.calBarTrack, planned && styles.calBarTrackOn, isSelected && planned && styles.calBarTrackSelected]}>
-        {planned && (
-          <View
-            style={{
-              height: "100%",
-              width: `${Math.max(Math.round(ratio * 100), 12)}%`,
-              backgroundColor: isSelected && !over ? "#7C6BAE" : barColor,
-            }}
-          />
-        )}
-      </View>
-    </TouchableOpacity>
-  );
-}
-
-function MonthCalendar({
-  month,
-  monthDays,
-  selectedDate,
-  today,
-  onSelectDate,
-  onMoveMonth,
-  onJumpToMonth,
-}) {
-  const cells = buildMonthGrid(month);
-  const viewingOtherMonth = month !== monthOf(today);
-
-  return (
-    <View>
-      {/* Month header */}
-      <View style={styles.calHeader}>
-        <TouchableOpacity
-          onPress={() => onMoveMonth(-1)}
-          style={styles.calNavBtn}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Previous month"
-        >
-          <Ionicons name="chevron-back" size={14} color="white" />
-        </TouchableOpacity>
-        <View style={styles.calHeaderMid}>
-          <Text style={styles.calMonthLabel}>{formatMonthLabel(month)}</Text>
-          {viewingOtherMonth && (
-            <TouchableOpacity
-              onPress={onJumpToMonth}
-              style={styles.calThisMonthBtn}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.calThisMonthText}>This month</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-        <TouchableOpacity
-          onPress={() => onMoveMonth(1)}
-          style={styles.calNavBtn}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Next month"
-        >
-          <Ionicons name="chevron-forward" size={14} color="white" />
-        </TouchableOpacity>
-      </View>
-
-      {/* Weekday header */}
-      <View style={styles.calRow}>
-        {WEEKDAY_INITIALS.map((w, i) => (
-          <Text key={i} style={styles.calWeekday}>
-            {w}
-          </Text>
-        ))}
-      </View>
-
-      {/* Day grid */}
-      <View style={styles.calGrid}>
-        {cells.map((date, i) =>
-          date ? (
-            <CalendarDay
-              key={date}
-              date={date}
-              summary={monthDays?.[date]}
-              isSelected={date === selectedDate}
-              isToday={date === today}
-              isFuture={date > today}
-              onSelect={onSelectDate}
-            />
-          ) : (
-            <View key={`pad-${i}`} style={styles.calCellPad} />
-          )
-        )}
-      </View>
-
-      {/* Legend */}
-      <View style={styles.calLegend}>
-        <LegendItem color="white" label="Spoons used" />
-        <LegendItem color="#4F4178" label="Planned ahead" />
-        <LegendItem color="#E6C79A" label="Over budget" />
-      </View>
-    </View>
-  );
+function useInputStyle() {
+  const { c, radius, size, space } = useTheme();
+  return {
+    minHeight: size.touch,
+    paddingHorizontal: space[5],
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.bg,
+    color: c.ink,
+    fontSize: 16,
+  };
 }
 
 /**
- * Seven days at once, Sunday to Saturday. The month grid only has room for a
- * 3px bar; a week has room for the numbers, which is the whole reason this mode
- * exists. Colours and the bar come from CalendarDay rather than a new palette.
- *
- * A day with no plan shows only its date: no 0/12, no dash. Null is nothing.
+ * One spoon per pip, spent in the accent, the rest as track. Over budget just
+ * means every pip is filled: the numbers beside it say the rest, no colour does.
  */
-function WeekStrip({
-  weekStart,
-  weekDays,
-  selectedDate,
-  today,
-  onSelectDate,
-  onMoveWeek,
-  onJumpToWeek,
-}) {
-  const dates = Array.from({ length: 7 }, (_, i) => shiftDate(weekStart, i));
-  const viewingOtherWeek = weekStart !== weekStartOf(today);
-
+function Pips({ spent, budget, label }) {
+  const { c } = useTheme();
+  if (budget > PIPS_UP_TO) return <ProgressBar value={Math.min(spent, budget)} max={budget} label={label} />;
   return (
-    <View>
-      {/* Week header */}
-      <View style={styles.calHeader}>
-        <TouchableOpacity
-          onPress={() => onMoveWeek(-1)}
-          style={styles.calNavBtn}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Previous week"
-        >
-          <Ionicons name="chevron-back" size={14} color="white" />
-        </TouchableOpacity>
-        <View style={styles.calHeaderMid}>
-          <Text style={styles.calMonthLabel}>{formatWeekLabel(weekStart)}</Text>
-          {viewingOtherWeek && (
-            <TouchableOpacity
-              onPress={onJumpToWeek}
-              style={styles.calThisMonthBtn}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.calThisMonthText}>This week</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-        <TouchableOpacity
-          onPress={() => onMoveWeek(1)}
-          style={styles.calNavBtn}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Next week"
-        >
-          <Ionicons name="chevron-forward" size={14} color="white" />
-        </TouchableOpacity>
-      </View>
-
-      {/* Seven columns */}
-      <View style={styles.calRow}>
-        {dates.map((date, i) => (
-          <WeekCell
-            key={date}
-            date={date}
-            initial={WEEKDAY_INITIALS[i]}
-            summary={weekDays?.[date]}
-            isSelected={date === selectedDate}
-            isToday={date === today}
-            isFuture={date > today}
-            onSelect={onSelectDate}
-          />
-        ))}
-      </View>
-
-      {/* Legend */}
-      <View style={styles.calLegend}>
-        <LegendItem color="white" label="Spoons used" />
-        <LegendItem color="#4F4178" label="Planned ahead" />
-        <LegendItem color="#E6C79A" label="Over budget" />
-        <LegendItem color="#DEC8DA" label="Reflected" dot />
-      </View>
+    <View accessible accessibilityLabel={label} style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+      {Array.from({ length: budget }, (_, i) => (
+        <View key={i} style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: i < spent ? c.accent : c.track }} />
+      ))}
     </View>
   );
 }
 
-function WeekCell({ date, initial, summary, isSelected, isToday, isFuture, onSelect }) {
-  const planned = !!summary && summary.planned > 0;
-  const over = planned && summary.budget > 0 && summary.spent > summary.budget;
-  const ratio =
-    planned && summary.budget > 0 ? Math.min(summary.spent / summary.budget, 1) : 0;
-  // a future day cannot have been reflected on, so it never shows the dot
-  const reflected = !!summary && summary.reflection != null && !isFuture;
-
-  const label = `${formatFullDate(date)}${
-    planned
-      ? `: ${summary.spent} of ${summary.budget} ${summary.budget === 1 ? "spoon" : "spoons"} ${isFuture ? "planned" : "used"}`
-      : ": nothing planned"
-  }${reflected ? `. You noted it felt ${REFLECTION_WORDS[summary.reflection]}` : ""}`;
-
-  const barColor = over ? "#E6C79A" : isFuture ? "#4F4178" : "white";
-
+/** One entry of the plan: tick it off at the left, open it anywhere else. */
+function EntryRow({ entry, first, busy, onToggle, onOpen }) {
+  const { c, size, space } = useTheme();
+  const done = !!entry.completed;
   return (
-    <TouchableOpacity
-      onPress={() => onSelect(date)}
-      activeOpacity={0.7}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: isSelected }}
-      style={[
-        styles.weekCell,
-        isSelected && styles.calCellSelected,
-        isToday && !isSelected && styles.calCellToday,
-      ]}
-    >
-      <Text style={[styles.weekCellInitial, isSelected && styles.weekCellInitialSelected]}>
-        {initial}
-      </Text>
-      <Text
-        style={[
-          styles.calCellNum,
-          !planned && !isSelected && styles.calCellNumEmpty,
-          isSelected && styles.calCellNumSelected,
-          (isToday || isSelected) && styles.calCellNumStrong,
-        ]}
+    <View style={{ flexDirection: "row", alignItems: "center", borderTopWidth: first ? 0 : 1, borderTopColor: c.line }}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: done, disabled: busy }}
+        accessibilityLabel={`${entry.name}, ${done ? "done" : "not done"}`}
+        onPress={busy ? undefined : onToggle}
+        style={{ width: size.touch + space[5], minHeight: size.row, alignItems: "center", justifyContent: "center" }}
       >
-        {Number(date.slice(8))}
-      </Text>
-      {planned && (
-        <>
-          <Text style={[styles.weekCellCount, isSelected && styles.calCellNumSelected]}>
-            {summary.spent}/{summary.budget}
-          </Text>
-          <View style={[styles.calBarTrack, styles.calBarTrackOn, isSelected && styles.calBarTrackSelected]}>
-            <View
-              style={{
-                height: "100%",
-                width: `${Math.max(Math.round(ratio * 100), 12)}%`,
-                backgroundColor: isSelected && !over ? "#7C6BAE" : barColor,
-              }}
-            />
-          </View>
-        </>
-      )}
-      {reflected && <View style={styles.weekCellDot} />}
-    </TouchableOpacity>
-  );
-}
-
-function LegendItem({ color, label, dot }) {
-  return (
-    <View style={styles.legendItem}>
-      <View
-        style={[
-          dot ? styles.legendDot : styles.legendSwatch,
-          { backgroundColor: color },
-        ]}
-      />
-      <Text style={styles.legendLabel}>{label}</Text>
+        <View
+          style={{
+            width: 24, height: 24, borderRadius: 12,
+            borderWidth: done ? 0 : 2, borderColor: c.control,
+            backgroundColor: done ? c.accent : "transparent",
+            alignItems: "center", justifyContent: "center",
+          }}
+        >
+          {done ? <Ionicons name="checkmark" size={16} color={c.onAccent} /> : null}
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${entry.name}, ${spoons(entry.cost)}. Change`}
+        onPress={onOpen}
+        style={({ pressed }) => ({
+          flex: 1, flexDirection: "row", alignItems: "center", gap: space[5],
+          minHeight: size.row, paddingRight: space[7], paddingVertical: space[3],
+          backgroundColor: pressed ? c.bg : "transparent",
+        })}
+      >
+        <Text style={[textStyle("bodyStrong"), { color: done ? c.ink2 : c.ink, flex: 1 }]}>{entry.name}</Text>
+        <Text style={[textStyle("secondary"), { color: c.ink2 }]}>{spoons(entry.cost)}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -520,7 +136,8 @@ function LegendItem({ color, label, dot }) {
 // ── Main screen ───────────────────────────────────────────────────────────────
 
 export default function SpoonCenterScreen() {
-  const insets = useSafeAreaInsets();
+  const { c, space } = useTheme();
+  const input = useInputStyle();
 
   const [selectedDate, setSelectedDate] = useState(todayStr());
   const [day, setDay] = useState(null);
@@ -528,32 +145,44 @@ export default function SpoonCenterScreen() {
   const [activities, setActivities] = useState([]);
   const [baseline, setBaseline] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
-  // modal flags
+  // sheets
   const [showAdd, setShowAdd] = useState(false);
   const [showBaseline, setShowBaseline] = useState(false);
   const [showBudget, setShowBudget] = useState(false);
+  const [entryFor, setEntryFor] = useState(null); // the entry being changed
+  const [removeFor, setRemoveFor] = useState(null); // the entry about to be removed
 
   // form state
   const [editingCosts, setEditingCosts] = useState(false);
+  const [search, setSearch] = useState("");
   const [baselineInput, setBaselineInput] = useState("");
   const [budgetInput, setBudgetInput] = useState("");
   const [customName, setCustomName] = useState("");
   const [customCost, setCustomCost] = useState("");
+  const [entryCost, setEntryCost] = useState("");
 
-  // calendar: the month on screen, its per-day summaries, and whether it's open
+  // busy and shown failures: every create has a busy state, so a double tap
+  // never makes two; every failure is said where it happened
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState("");
+  const [toggling, setToggling] = useState(null); // an entry id
+  const [planError, setPlanError] = useState("");
+  const [sheetBusy, setSheetBusy] = useState(false);
+  const [sheetError, setSheetError] = useState("");
+
+  // the day picker: the month and week on screen, their per-day summaries
   const [calMonth, setCalMonth] = useState(monthOf(todayStr()));
-  // { month, days: { [date]: summary } } — the key travels with the map so a
-  // map from the previous month is never mistaken for the one on screen
+  // { month, days } and { start, days }: the key travels with the map so a
+  // previous month's or week's summaries are never drawn for the one on screen
   const [monthDays, setMonthDays] = useState(null);
-  const [calOpen, setCalOpen] = useState(true);
-  // Week is the default: seven days with real numbers answers "how is this week
-  // going" better than a month of 3px bars. The choice is remembered per device.
   const [calMode, setCalMode] = useState("week");
   const [calWeekStart, setCalWeekStart] = useState(weekStartOf(todayStr()));
-  // { start, days: { [date]: summary } } — the key travels with the map so a
-  // previous week's summaries are never drawn for the week on screen
   const [weekDays, setWeekDays] = useState(null);
+  // this week's summaries, kept whenever the strip shows this week, for "This week"
+  const [thisWeek, setThisWeek] = useState(null);
 
   // the end-of-day reflection
   const [reflectError, setReflectError] = useState("");
@@ -562,8 +191,7 @@ export default function SpoonCenterScreen() {
   const [clearConfirm, setClearConfirm] = useState(false);
   // first-visit tips come after the baseline question, never on top of it
   const tipScroll = useTipScroll();
-  // the 17:00 gate is re-read on focus, so coming back to the app in the
-  // evening shows the card without a reload
+  // the 17:00 gate is re-read on focus, so coming back in the evening shows the card
   const [nowHour, setNowHour] = useState(new Date().getHours());
 
   // the previous day's entries, offered as a starting point on an empty day
@@ -571,107 +199,103 @@ export default function SpoonCenterScreen() {
 
   // the day fetch's closure predates the month fetch, so it reads the map by ref
   const monthDaysRef = useRef(null);
-
   const baselinePromptedRef = useRef(false);
   const isFirstLoadRef = useRef(true);
   // once per session: a removed auto-filled entry must not come back on refocus
   const autoFillDoneRef = useRef(false);
+  // the day loader's stale-response guard: only the last-requested day lands
+  const dayRequestRef = useRef(0);
 
   // ── Data fetching ──────────────────────────────────────────────────────────
 
   async function fetchActivities() {
     const res = await api.get("/api/spoons/activities");
-    const acts = res.data.activities || [];
-    setActivities(acts);
-    return acts;
+    return res.data.activities || [];
   }
 
-  async function fetchDay(date) {
-    const res = await api.get(`/api/spoons/day?date=${date}`);
-    setDay(res.data.day);
-    setEntries(res.data.entries || []);
-    const bl = res.data.baseline;
+  // applies a loaded day to the screen; the caller has checked it is still wanted
+  function applyDay(data) {
+    setDay(data.day);
+    setEntries(data.entries || []);
+    const bl = data.baseline;
     setBaseline(bl);
     if (bl === null && !baselinePromptedRef.current) {
       baselinePromptedRef.current = true;
       setBaselineInput("");
       setShowBaseline(true);
     }
-    return res.data;
   }
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      const request = ++dayRequestRef.current;
+      const current = () => active && request === dayRequestRef.current;
       if (isFirstLoadRef.current) setLoading(true);
 
       (async () => {
         try {
           const acts = await fetchActivities();
-          const dayData = await fetchDay(selectedDate);
+          const dayRes = await api.get(`/api/spoons/day?date=${selectedDate}`);
+          if (!current()) return;
+          setActivities(acts);
+          applyDay(dayRes.data);
+          setLoadError("");
+          const dayData = dayRes.data;
           let currentEntries = dayData.entries || [];
 
           // auto-plan the pinned routine into an empty today
           if (selectedDate === todayStr() && !autoFillDoneRef.current) {
             autoFillDoneRef.current = true;
-            const pinned = acts
-              .filter((a) => a.pinned)
-              .sort((a, b) => a.name.localeCompare(b.name));
+            const pinned = acts.filter((a) => a.pinned).sort((a, b) => a.name.localeCompare(b.name));
             if (dayData.day && currentEntries.length === 0 && pinned.length > 0) {
               const created = [];
               for (const act of pinned) {
-                const res = await api.post(
-                  `/api/spoons/day/${dayData.day.id}/entries`,
-                  { name: act.name, cost: act.cost }
-                );
+                const res = await api.post(`/api/spoons/day/${dayData.day.id}/entries`, { name: act.name, cost: act.cost });
                 created.push(res.data.entry);
               }
               if (created.length > 0) track("spoon_day_planned");
               currentEntries = created;
-              setEntries(created);
+              if (current()) setEntries(created);
             }
           }
 
           // the empty state offers to copy the previous day's plan, so peek at
-          // it - but only when the month view doesn't already know that day is
+          // it — but only when the month view doesn't already know that day is
           // empty. GET /day creates the row it returns, so skipping the call
           // also keeps browsing the calendar from seeding days nobody planned
           if (currentEntries.length === 0) {
             const prevDate = shiftDate(selectedDate, -1);
             const known = monthDaysRef.current;
-            const knownEmpty =
-              known &&
-              known.month === monthOf(prevDate) &&
-              !(known.days[prevDate]?.planned > 0);
+            const knownEmpty = known && known.month === monthOf(prevDate) && !(known.days[prevDate]?.planned > 0);
             if (knownEmpty) {
-              setPrevEntries([]);
+              if (current()) setPrevEntries([]);
             } else {
               const prevRes = await api.get(`/api/spoons/day?date=${prevDate}`);
-              setPrevEntries(prevRes.data.entries || []);
+              if (current()) setPrevEntries(prevRes.data.entries || []);
             }
-          } else {
+          } else if (current()) {
             setPrevEntries([]);
           }
         } catch (err) {
           console.error("Spoon Center fetch failed:", err);
+          if (current()) setLoadError(LOAD_ERROR);
         } finally {
-          if (active) {
+          if (current()) {
             setLoading(false);
             isFirstLoadRef.current = false;
           }
         }
       })();
 
-      return () => {
-        active = false;
-      };
-    }, [selectedDate])
+      return () => { active = false; };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedDate, reloadKey])
   );
 
-  // one request per month for the calendar. the endpoint is read-only, so
-  // paging through months never creates day rows the user hasn't opened.
-  // re-runs on focus and when the viewed day changes, so a day that was edited
-  // and then navigated away from keeps its bar in the grid
+  // one request per month for the grid. The endpoint is read-only, so paging
+  // through months never creates day rows the user hasn't opened. Re-runs on
+  // focus and when the viewed day changes, so an edited day keeps its bar
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -686,6 +310,7 @@ export default function SpoonCenterScreen() {
           setMonthDays(next);
         } catch (err) {
           console.error("Month fetch failed:", err);
+          // an empty grid, never an error banner: the grid is a convenience
           if (active) {
             const next = { month: calMonth, days: {} };
             monthDaysRef.current = next;
@@ -693,15 +318,11 @@ export default function SpoonCenterScreen() {
           }
         }
       })();
-      return () => {
-        active = false;
-      };
+      return () => { active = false; };
     }, [calMonth, selectedDate])
   );
 
-  // one request per week, for the same reasons as the month: read-only, so
-  // paging never creates rows, and it re-runs when the viewed day changes so an
-  // edited day keeps its numbers in the strip
+  // one request per week, for the same reasons as the month
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -712,57 +333,27 @@ export default function SpoonCenterScreen() {
           const days = {};
           for (const d of res.data.days || []) days[d.date] = d;
           setWeekDays({ start: calWeekStart, days });
+          if (calWeekStart === weekStartOf(todayStr())) setThisWeek(days);
         } catch (err) {
           console.error("Week fetch failed:", err);
           // an empty strip, never an error banner: the week is a convenience
           if (active) setWeekDays({ start: calWeekStart, days: {} });
         }
       })();
-      return () => {
-        active = false;
-      };
+      return () => { active = false; };
     }, [calWeekStart, selectedDate])
   );
 
-  // the evening gate depends on the clock, so re-read it whenever the screen
-  // comes back into view
-  useFocusEffect(
-    useCallback(() => {
-      setNowHour(new Date().getHours());
-    }, [])
-  );
+  // the evening gate depends on the clock, so re-read it on focus
+  useFocusEffect(useCallback(() => { setNowHour(new Date().getHours()); }, []));
 
-  // remember whether the calendar is expanded between visits
-  useEffect(() => {
-    let active = true;
-    AsyncStorage.getItem(CAL_OPEN_KEY)
-      .then((v) => {
-        if (active && v === "0") setCalOpen(false);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  function toggleCalendar() {
-    setCalOpen((v) => {
-      AsyncStorage.setItem(CAL_OPEN_KEY, v ? "0" : "1").catch(() => {});
-      return !v;
-    });
-  }
-
-  // and which mode it was left in
+  // which view the picker was left in
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem(CAL_MODE_KEY)
-      .then((v) => {
-        if (active && v === "month") setCalMode("month");
-      })
+      .then((v) => { if (active && v === "month") setCalMode("month"); })
       .catch(() => {});
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   function chooseCalMode(mode) {
@@ -772,59 +363,67 @@ export default function SpoonCenterScreen() {
 
   // ── Date navigation ────────────────────────────────────────────────────────
 
-  // every path that changes the day goes through here so the calendar's month
-  // always follows the day being viewed
+  // every path that changes the day goes through here, so the picker follows it
   function selectDate(date) {
     if (date === selectedDate) return;
     setLoading(true);
+    setPlanError("");
+    setReflectError("");
     setSelectedDate(date);
     setCalMonth(monthOf(date));
     setCalWeekStart(weekStartOf(date));
   }
 
-  function navigateDay(delta) {
-    selectDate(shiftDate(selectedDate, delta));
-  }
-
-  function jumpToToday() {
-    selectDate(todayStr());
+  function showThisWeek() {
+    chooseCalMode("week");
+    setCalWeekStart(weekStartOf(todayStr()));
+    tipScroll.scrollRef.current?.scrollTo?.({ y: 0, animated: true });
   }
 
   // ── Reflection ─────────────────────────────────────────────────────────────
 
-  // Optimistic: the pill answers at once. A failure puts the old value back and
-  // says so quietly in the card, never red.
-  async function saveReflection(body, optimistic) {
-    if (!day) return;
-    const previous = {
-      reflection: day.reflection ?? null,
-      reflectionNote: day.reflectionNote ?? null,
-    };
+  // Optimistic: the choice answers at once. A failure puts the old value back
+  // and says so in the card — or, from the note sheet, in the sheet (`quiet`).
+  async function saveReflection(body, optimistic, { quiet = false } = {}) {
+    if (!day) return false;
+    const previous = { reflection: day.reflection ?? null, reflectionNote: day.reflectionNote ?? null };
     setReflectError("");
     setDay((d) => ({ ...d, ...optimistic }));
     try {
       const res = await api.put(`/api/spoons/day/${day.id}/reflection`, body);
       setDay(res.data.day);
+      return true;
     } catch (err) {
       console.error("Reflection save failed:", err);
       setDay((d) => ({ ...d, ...previous }));
-      setReflectError("Couldn't save that \u2014 try again in a moment.");
+      if (!quiet) setReflectError(SAVE_ERROR);
+      return false;
     }
   }
 
-  // no note key, so an existing note survives changing the answer
+  // Choosing the chosen answer again clears it — after asking, if a note would
+  // go with it. No note key otherwise, so an existing note survives a change.
   function pickReflection(value) {
-    if (!day || day.reflection === value) return;
+    if (!day) return;
+    if (day.reflection === value) {
+      if (day.reflectionNote) setClearConfirm(true);
+      else clearReflection();
+      return;
+    }
     saveReflection({ reflection: value }, { reflection: value });
   }
 
-  async function saveReflectionNote() {
-    const text = noteDraft.trim();
-    await saveReflection(
-      { reflection: day.reflection, reflectionNote: text || null },
-      { reflectionNote: text || null },
+  async function saveReflectionNote(text) {
+    const note = text.trim();
+    setSheetBusy(true);
+    const ok = await saveReflection(
+      { reflection: day.reflection, reflectionNote: note || null },
+      { reflectionNote: note || null },
+      { quiet: true },
     );
-    setShowNoteEditor(false);
+    setSheetBusy(false);
+    if (ok) setShowNoteEditor(false);
+    else setSheetError(SAVE_ERROR);
   }
 
   async function clearReflection() {
@@ -835,58 +434,97 @@ export default function SpoonCenterScreen() {
   // ── Entry actions ──────────────────────────────────────────────────────────
 
   async function toggleEntry(entry) {
+    if (toggling) return;
+    setToggling(entry.id);
+    setPlanError("");
     try {
-      const res = await api.put(`/api/spoons/entries/${entry.id}`, {
-        completed: !entry.completed,
-      });
+      const res = await api.put(`/api/spoons/entries/${entry.id}`, { completed: !entry.completed });
       setEntries((prev) => prev.map((e) => (e.id === entry.id ? res.data.entry : e)));
     } catch (err) {
       console.error("Toggle entry failed:", err);
+      setPlanError(SAVE_ERROR);
+    } finally {
+      setToggling(null);
     }
   }
 
-  async function removeEntry(id) {
+  function openEntry(entry) {
+    setEntryCost(String(entry.cost));
+    setSheetError("");
+    setEntryFor(entry);
+  }
+
+  async function saveEntryCost() {
+    const cost = parseInt(entryCost, 10);
+    if (!entryFor || !cost || cost < 1 || sheetBusy) return;
+    setSheetBusy(true);
+    setSheetError("");
     try {
-      await api.delete(`/api/spoons/entries/${id}`);
-      setEntries((prev) => prev.filter((e) => e.id !== id));
+      const res = await api.put(`/api/spoons/entries/${entryFor.id}`, { cost });
+      setEntries((prev) => prev.map((e) => (e.id === entryFor.id ? res.data.entry : e)));
+      setEntryFor(null);
+    } catch (err) {
+      console.error("Update entry failed:", err);
+      setSheetError(SAVE_ERROR);
+    } finally {
+      setSheetBusy(false);
+    }
+  }
+
+  async function removeEntry() {
+    const entry = removeFor;
+    setRemoveFor(null);
+    if (!entry) return;
+    setPlanError("");
+    try {
+      await api.delete(`/api/spoons/entries/${entry.id}`);
+      setEntries((prev) => prev.filter((e) => e.id !== entry.id));
     } catch (err) {
       console.error("Remove entry failed:", err);
+      setPlanError(SAVE_ERROR);
     }
   }
 
-  // ── Add modal actions ──────────────────────────────────────────────────────
+  // ── Adding ────────────────────────────────────────────────────────────────
+
+  function openAdd() {
+    if (!day) return;
+    setEditingCosts(false);
+    setSearch("");
+    setAddError("");
+    setShowAdd(true);
+  }
 
   async function addFromLibrary(activity) {
-    if (!day) return;
+    if (!day || adding) return;
+    setAdding(true);
+    setAddError("");
     try {
-      const res = await api.post(`/api/spoons/day/${day.id}/entries`, {
-        name: activity.name,
-        cost: activity.cost,
-      });
+      const res = await api.post(`/api/spoons/day/${day.id}/entries`, { name: activity.name, cost: activity.cost });
       // planning starts when the day's first entry lands
       if (entries.length === 0) track("spoon_day_planned");
       setEntries((prev) => [...prev, res.data.entry]);
       setShowAdd(false);
     } catch (err) {
       console.error("Add from library failed:", err);
+      setAddError(SAVE_ERROR);
+    } finally {
+      setAdding(false);
     }
   }
 
+  const customCostNum = parseInt(customCost, 10);
+  const canCreate = !!customName.trim() && !!customCostNum && customCostNum >= 1;
+
   async function addCustomActivity() {
-    if (!customName.trim() || !customCost || !day) return;
-    const cost = parseInt(customCost, 10);
-    if (!cost || cost < 1) return;
+    if (!canCreate || !day || adding) return;
+    setAdding(true);
+    setAddError("");
     try {
-      const actRes = await api.post("/api/spoons/activities", {
-        name: customName.trim(),
-        cost,
-      });
+      const actRes = await api.post("/api/spoons/activities", { name: customName.trim(), cost: customCostNum });
       const act = actRes.data.activity;
       setActivities((prev) => [...prev, act]);
-      const entRes = await api.post(`/api/spoons/day/${day.id}/entries`, {
-        name: act.name,
-        cost: act.cost,
-      });
+      const entRes = await api.post(`/api/spoons/day/${day.id}/entries`, { name: act.name, cost: act.cost });
       if (entries.length === 0) track("spoon_day_planned");
       setEntries((prev) => [...prev, entRes.data.entry]);
       setCustomName("");
@@ -894,6 +532,9 @@ export default function SpoonCenterScreen() {
       setShowAdd(false);
     } catch (err) {
       console.error("Add custom failed:", err);
+      setAddError(SAVE_ERROR);
+    } finally {
+      setAdding(false);
     }
   }
 
@@ -905,6 +546,7 @@ export default function SpoonCenterScreen() {
       setActivities((prev) => prev.map((a) => (a.id === id ? res.data.activity : a)));
     } catch (err) {
       console.error("Update activity cost failed:", err);
+      setAddError(SAVE_ERROR);
     }
   }
 
@@ -914,82 +556,89 @@ export default function SpoonCenterScreen() {
       setActivities((prev) => prev.filter((a) => a.id !== id));
     } catch (err) {
       console.error("Archive activity failed:", err);
+      setAddError(SAVE_ERROR);
     }
   }
 
   async function togglePin(act) {
     try {
-      const res = await api.put(`/api/spoons/activities/${act.id}`, {
-        pinned: !act.pinned,
-      });
-      setActivities((prev) =>
-        prev.map((a) => (a.id === act.id ? res.data.activity : a))
-      );
+      const res = await api.put(`/api/spoons/activities/${act.id}`, { pinned: !act.pinned });
+      setActivities((prev) => prev.map((a) => (a.id === act.id ? res.data.activity : a)));
     } catch (err) {
       console.error("Toggle pin failed:", err);
+      setAddError(SAVE_ERROR);
     }
   }
 
   // add a batch of {name, cost} onto the selected day, skipping anything already
-  // on it - shared by "copy the previous day" and "add my routine"
+  // on it — shared by "copy the previous day" and "add my routine"
   async function addEntries(items) {
-    if (!day || items.length === 0) return;
+    if (!day || items.length === 0 || adding) return;
+    setAdding(true);
+    setPlanError("");
     try {
       const existing = new Set(entries.map((e) => e.name));
       const created = [];
       for (const item of items) {
         if (existing.has(item.name)) continue;
-        const res = await api.post(`/api/spoons/day/${day.id}/entries`, {
-          name: item.name,
-          cost: item.cost,
-        });
+        const res = await api.post(`/api/spoons/day/${day.id}/entries`, { name: item.name, cost: item.cost });
         created.push(res.data.entry);
       }
       if (entries.length === 0 && created.length > 0) track("spoon_day_planned");
       if (created.length > 0) setEntries((prev) => [...prev, ...created]);
     } catch (err) {
       console.error("Bulk add failed:", err);
+      setPlanError(SAVE_ERROR);
+    } finally {
+      setAdding(false);
     }
   }
 
-  function copyPreviousDay() {
-    return addEntries(prevEntries);
-  }
+  // ── Budget and baseline ──────────────────────────────────────────────────
 
-  // the pinned routine auto-fills today only; this puts it on any other day
-  function addRoutine() {
-    return addEntries(
-      [...pinnedActivities].sort((a, b) => a.name.localeCompare(b.name))
-    );
-  }
-
-  // ── Baseline & budget ──────────────────────────────────────────────────────
-
-  async function saveBaseline() {
-    const val = parseInt(baselineInput, 10);
-    if (!val || val < 1) return;
-    try {
-      await api.put("/api/spoons/baseline", { baseline: val });
-      setBaseline(val);
-      setShowBaseline(false);
-      setLoading(true);
-      await fetchDay(selectedDate);
-      setLoading(false);
-    } catch (err) {
-      console.error("Save baseline failed:", err);
-    }
+  function openBudget() {
+    if (!day) return;
+    setBudgetInput(String(day.budget));
+    setSheetError("");
+    setShowBudget(true);
   }
 
   async function saveBudget() {
-    if (!day) return;
+    if (!day || sheetBusy) return;
     const val = parseInt(budgetInput, 10);
     if (!val || val < 1) return;
+    setSheetBusy(true);
+    setSheetError("");
     try {
       const res = await api.put(`/api/spoons/day/${day.id}`, { budget: val });
       setDay(res.data.day);
       setShowBudget(false);
     } catch (err) {
       console.error("Save budget failed:", err);
+      setSheetError(SAVE_ERROR);
+    } finally {
+      setSheetBusy(false);
+    }
+  }
+
+  async function saveBaseline() {
+    const val = parseInt(baselineInput, 10);
+    if (!val || val < 1 || sheetBusy) return;
+    setSheetBusy(true);
+    setSheetError("");
+    try {
+      await api.put("/api/spoons/baseline", { baseline: val });
+      setBaseline(val);
+      setShowBaseline(false);
+      // the day's budget follows a new baseline: load it again, guarded like any load
+      const request = ++dayRequestRef.current;
+      const res = await api.get(`/api/spoons/day?date=${selectedDate}`);
+      if (request === dayRequestRef.current) applyDay(res.data);
+    } catch (err) {
+      console.error("Save baseline failed:", err);
+      setSheetError(SAVE_ERROR);
+    } finally {
+      setSheetBusy(false);
     }
   }
 
@@ -997,65 +646,72 @@ export default function SpoonCenterScreen() {
 
   const today = todayStr();
   const spent = entries.reduce((s, e) => s + e.cost, 0);
-  const over = day ? spent > day.budget : false;
   const isToday = selectedDate === today;
   const isPast = selectedDate < today;
   const isFuture = selectedDate > today;
+  const budget = day ? day.budget : 0;
+  const over = day ? spent > day.budget : false;
+  const left = Math.max(budget - spent, 0);
   const pinnedActivities = activities.filter((a) => a.pinned);
-  const bottomPad = insets.bottom + 72;
 
-  // library sorted routine-first, then alphabetical
-  const sortedActivities = [...activities].sort((a, b) => {
-    if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
-    return a.name.localeCompare(b.name);
-  });
-  const hasPinned = sortedActivities.some((a) => a.pinned);
+  // the count, in one sentence: what the pips say, for the eye and the ear
+  const countSentence = over || isPast
+    ? `You used ${spent} of ${budget}.`
+    : isFuture
+      ? `${left} left to plan.`
+      : `${left} left for the rest of today.`;
 
-  // the grid draws the fetched month, with the day being viewed overlaid from
-  // live state so edits land in its cell without waiting for a refetch
-  const calendarDays =
-    monthDays && monthDays.month === calMonth
-      ? day && day.date === selectedDate && monthOf(selectedDate) === calMonth
-        ? {
-            ...monthDays.days,
-            [selectedDate]: {
-              date: selectedDate,
-              budget: day.budget,
-              budgetEdited: day.budgetEdited,
-              spent,
-              planned: entries.length,
-              completed: entries.filter((e) => e.completed).length,
-              reflection: day.reflection ?? null,
-              hasNote: !!(day.reflectionNote && day.reflectionNote.trim()),
-            },
-          }
-        : monthDays.days
-      : null;
+  const planTitle = isToday
+    ? "Today's plan"
+    : isFuture ? `Plan for ${weekdayName(selectedDate)}` : `What ${weekdayName(selectedDate)} held`;
 
-  // the selected day's cell is drawn from live state, so a reflection or a
-  // completed activity shows in the strip without waiting for a refetch
-  const liveCell =
-    day && day.date === selectedDate
-      ? {
-          date: selectedDate,
-          budget: day.budget,
-          budgetEdited: day.budgetEdited,
-          spent,
-          planned: entries.length,
-          completed: entries.filter((e) => e.completed).length,
-          reflection: day.reflection ?? null,
-          hasNote: !!(day.reflectionNote && day.reflectionNote.trim()),
-        }
-      : null;
+  // library: routine first, then alphabetical; filtered by the search
+  const query = search.trim().toLowerCase();
+  const sortedActivities = [...activities]
+    .filter((a) => !query || a.name.toLowerCase().includes(query))
+    .sort((a, b) => (!!a.pinned !== !!b.pinned ? (a.pinned ? -1 : 1) : a.name.localeCompare(b.name)));
+  const routineRows = sortedActivities.filter((a) => a.pinned);
+  const otherRows = sortedActivities.filter((a) => !a.pinned);
 
-  const weekCells =
-    weekDays && weekDays.start === calWeekStart
-      ? liveCell
-        && selectedDate >= calWeekStart
-        && selectedDate <= shiftDate(calWeekStart, 6)
-        ? { ...weekDays.days, [selectedDate]: liveCell }
-        : weekDays.days
-      : null;
+  // the viewed day drawn from live state, so edits land in its cell at once
+  const liveCell = day && day.date === selectedDate
+    ? {
+      date: selectedDate,
+      budget: day.budget,
+      budgetEdited: day.budgetEdited,
+      spent,
+      planned: entries.length,
+      completed: entries.filter((e) => e.completed).length,
+      reflection: day.reflection ?? null,
+      hasNote: !!(day.reflectionNote && day.reflectionNote.trim()),
+    }
+    : null;
+  const calendarDays = monthDays && monthDays.month === calMonth
+    ? liveCell && monthOf(selectedDate) === calMonth ? { ...monthDays.days, [selectedDate]: liveCell } : monthDays.days
+    : null;
+  const weekCells = weekDays && weekDays.start === calWeekStart
+    ? liveCell && selectedDate >= calWeekStart && selectedDate <= shiftDate(calWeekStart, 6)
+      ? { ...weekDays.days, [selectedDate]: liveCell }
+      : weekDays.days
+    : null;
+
+  // this week's total, from its summaries (today's from live state); a day
+  // with no row yet counts at the usual budget
+  const thisWeekStart = weekStartOf(today);
+  const thisWeekLine = (() => {
+    if (!thisWeek) return null;
+    const days = liveCell && selectedDate >= thisWeekStart && selectedDate <= shiftDate(thisWeekStart, 6)
+      ? { ...thisWeek, [selectedDate]: liveCell }
+      : thisWeek;
+    let used = 0;
+    let total = 0;
+    for (let i = 0; i < 7; i++) {
+      const s = days[shiftDate(thisWeekStart, i)];
+      used += s?.spent ?? 0;
+      total += s?.budget ?? baseline ?? 0;
+    }
+    return total > 0 ? `${used} of ${total} used` : null;
+  })();
 
   /**
    * Never for a future day. For today, only from the evening — or already, if
@@ -1069,452 +725,271 @@ export default function SpoonCenterScreen() {
     return entries.length > 0;
   })();
 
-  // ── Loading state ──────────────────────────────────────────────────────────
-
   const tips = useScreenTips("spoons", {
-    blocked: loading || showBaseline || showAdd || showBudget || showNoteEditor || clearConfirm,
+    blocked: loading || showBaseline || showAdd || showBudget || showNoteEditor || clearConfirm || !!entryFor || !!removeFor,
   });
 
-  if (loading && !day) {
+  // ── Render ─────────────────────────────────────────────────────────────────
+
+  if (loading && !day && !loadError) {
     return (
-      <ScreenBackground edges={["top", "left", "right"]}>
-        <View style={styles.loadingCenter}>
-          <View style={styles.loadingPanel}>
-            <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
-            <Text style={styles.loadingText}>Loading…</Text>
-          </View>
+      <Screen scroll={false} wash>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space[3] }}>
+          <ActivityIndicator size="large" color={c.onBgLink} />
+          <Text style={[textStyle("footnote"), { color: c.onBg2 }]}>Loading…</Text>
         </View>
-      </ScreenBackground>
+      </Screen>
     );
   }
 
-  // ── Main render ────────────────────────────────────────────────────────────
+  const emptySentence = isPast
+    ? "Nothing was planned for this day — you can still fill it in."
+    : isFuture
+      ? `Nothing planned for ${weekdayName(selectedDate)} yet — sketch the day out ahead of time.`
+      : "No activities planned yet — add the first one for your day.";
 
   return (
-    <ScreenBackground edges={["top", "left", "right"]}>
-      <ScrollView
-        ref={tipScroll.scrollRef}
-        onScroll={tipScroll.onScroll}
-        scrollEventThrottle={16}
-        style={{ flex: 1 }}
-        contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Header */}
-        <View style={styles.pageHeader}>
-          <Text style={styles.pageTitle}>Spoon Center</Text>
-          <TouchableOpacity
-            style={[styles.addBtn, !day && { opacity: 0.4 }]}
-            onPress={() => {
-              setShowAdd(true);
-              setEditingCosts(false);
-            }}
-            activeOpacity={0.8}
-            disabled={!day}
-          >
-            <Ionicons name="add" size={15} color="white" />
-            <Text style={styles.addBtnText}>Add</Text>
-          </TouchableOpacity>
-        </View>
+    <Screen wash scrollRef={tipScroll.scrollRef} onScroll={tipScroll.onScroll}>
+      <LargeTitle title="Spoons" />
 
-        {/* Date selector */}
-        <View style={styles.dateRow}>
-          <TouchableOpacity
-            onPress={() => navigateDay(-1)}
-            style={styles.chevronBtn}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Previous day"
-          >
-            <Ionicons name="chevron-back" size={18} color="white" />
-          </TouchableOpacity>
-
-          <Text style={styles.dateLabel}>{formatDateLabel(selectedDate)}</Text>
-
-          <TouchableOpacity
-            onPress={() => navigateDay(1)}
-            style={styles.chevronBtn}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Next day"
-          >
-            <Ionicons name="chevron-forward" size={18} color="white" />
-          </TouchableOpacity>
-
-          {!isToday && (
-            <TouchableOpacity
-              onPress={jumpToToday}
-              style={styles.todayBtn}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.todayBtnText}>Today</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Budget ring card */}
-        {loading || !day ? (
-          <Card style={styles.ringCard}>
-            <View style={styles.ringPlaceholder}>
-              <ActivityIndicator size="large" color="rgba(255,255,255,0.8)" />
-            </View>
-          </Card>
-        ) : (
-          <TipAnchor id="spoons.ring">
-          <Card style={styles.ringCard}>
-            <BudgetRing spent={spent} budget={day.budget} />
-            {isToday &&
-              day.budgetEdited === false &&
-              baseline != null &&
-              day.budget !== baseline && (
-                <Text style={styles.budgetAdjustNote}>
-                  Adjusted from your baseline ({baseline}) after today's check-in
-                </Text>
-              )}
-            {isFuture && day.budgetEdited === false && (
-              <Text style={styles.budgetAdjustNote}>
-                Planning ahead — this budget will adjust once you check in that day.
-              </Text>
-            )}
-            <TouchableOpacity
-              onPress={() => {
-                setBudgetInput(String(day.budget));
-                setShowBudget(true);
-              }}
-              activeOpacity={0.75}
-              style={{ marginTop: 10 }}
-            >
-              <Text style={styles.adjustLink}>
-                {isToday ? "Adjust today's budget" : "Adjust this day's budget"}
-              </Text>
-            </TouchableOpacity>
-          </Card>
-          </TipAnchor>
-        )}
-
-        {/* Calendar — outside the day's loading branch so switching days never
-            takes the grid away mid-navigation */}
-        <TipAnchor id="spoons.calendar">
+      {loadError ? (
         <Card>
-          {/* the label is the collapse target; the chevron is its own so the
-              Week | Month control can sit between them */}
-          <View style={styles.calToggle}>
-            <TouchableOpacity
-              onPress={toggleCalendar}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel="Calendar"
-              accessibilityState={{ expanded: calOpen }}
-              style={styles.calToggleLeft}
-            >
-              <Text style={styles.calToggleLabel}>Calendar</Text>
-              {!calOpen && (
-                <Text style={styles.calToggleMonth}>
-                  {calMode === "week" ? formatWeekLabel(calWeekStart) : formatMonthLabel(calMonth)}
-                </Text>
-              )}
-            </TouchableOpacity>
-
-            {calOpen && (
-              <View style={styles.segTrack} accessibilityRole="tablist">
-                {[["week", "Week"], ["month", "Month"]].map(([mode, label]) => (
-                  <TouchableOpacity
-                    key={mode}
-                    onPress={() => chooseCalMode(mode)}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: calMode === mode }}
-                    style={[styles.segBtn, calMode === mode && styles.segBtnOn]}
-                  >
-                    <Text style={[styles.segText, calMode === mode && styles.segTextOn]}>
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-
-            <TouchableOpacity
-              onPress={toggleCalendar}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel={calOpen ? "Collapse calendar" : "Expand calendar"}
-              accessibilityState={{ expanded: calOpen }}
-              hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-            >
-              <Ionicons
-                name={calOpen ? "chevron-up" : "chevron-down"}
-                size={16}
-                color="rgba(255,255,255,0.7)"
-              />
-            </TouchableOpacity>
-          </View>
-          {calOpen && (
-            <View style={{ marginTop: 12 }}>
-              {calMode === "week" ? (
-                <WeekStrip
-                  weekStart={calWeekStart}
-                  weekDays={weekCells}
-                  selectedDate={selectedDate}
-                  today={today}
-                  onSelectDate={selectDate}
-                  onMoveWeek={(delta) => setCalWeekStart((w) => shiftDate(w, delta * 7))}
-                  onJumpToWeek={() => setCalWeekStart(weekStartOf(today))}
-                />
-              ) : (
-                <MonthCalendar
-                  month={calMonth}
-                  monthDays={calendarDays}
-                  selectedDate={selectedDate}
-                  today={today}
-                  onSelectDate={selectDate}
-                  onMoveMonth={(delta) => setCalMonth((m) => shiftMonth(m, delta))}
-                  onJumpToMonth={() => setCalMonth(monthOf(today))}
-                />
-              )}
-            </View>
-          )}
+          <Text style={[textStyle("secondary"), { color: c.ink3, marginBottom: space[5] }]}>{loadError}</Text>
+          <Button kind="soft" label="Try again" onPress={() => { setLoadError(""); setReloadKey((k) => k + 1); }} />
         </Card>
-        </TipAnchor>
+      ) : null}
 
-        {!loading && day && (
-          <>
-            {/* Over-budget nudge */}
-            {over && (
-              <Card>
-                <Text style={styles.nudgeText}>
-                  That's a fuller day than usual — anything that can wait until tomorrow?
-                </Text>
-              </Card>
-            )}
+      {/* the days — outside the day's loading branch, so switching days never takes the picker away */}
+      <TipAnchor id="spoons.calendar">
+        <Card>
+          <SpoonDayPicker
+            mode={calMode}
+            onMode={chooseCalMode}
+            weekStart={calWeekStart}
+            weekDays={weekCells}
+            month={calMonth}
+            monthDays={calendarDays}
+            selectedDate={selectedDate}
+            today={today}
+            onSelectDate={selectDate}
+            onMoveWeek={(delta) => setCalWeekStart((w) => shiftDate(w, delta * 7))}
+            onMoveMonth={(delta) => setCalMonth((m) => shiftMonth(m, delta))}
+          />
+        </Card>
+      </TipAnchor>
 
-            {/* Activity list */}
-            <TipAnchor id="spoons.activities">
-            <Card style={{ padding: 0, overflow: "hidden" }}>
-              {entries.length === 0 ? (
-                <View style={styles.emptyState}>
-                  <Text style={styles.emptyText}>
-                    {isPast
-                      ? "Nothing was planned for this day — you can still fill it in."
-                      : isFuture
-                        ? `Nothing planned for ${formatDateLabel(selectedDate)} yet — sketch the day out ahead of time.`
-                        : "No activities planned yet — add the first one for your day."}
+      {!loadError && day ? (
+        <>
+          {/* the budget */}
+          <TipAnchor id="spoons.ring">
+            <Card>
+              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space[5] }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[textStyle("display"), { color: c.ink }]}>{loading ? "–" : spent}</Text>
+                  <Text style={[textStyle("cardTitle"), { color: c.ink2, fontWeight: "400" }]}>
+                    {`of ${spoons(budget)} ${isFuture ? "planned" : "used"}`}
                   </Text>
-                  <TouchableOpacity
-                    style={styles.emptyAddBtn}
-                    onPress={() => {
-                      setShowAdd(true);
-                      setEditingCosts(false);
-                    }}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.emptyAddBtnText}>+ Add activity</Text>
-                  </TouchableOpacity>
-                  {/* the auto-plan only runs for today, so any other day gets
-                      the routine on request instead */}
-                  {!isToday && pinnedActivities.length > 0 && (
-                    <TouchableOpacity
-                      style={styles.copyBtn}
-                      onPress={addRoutine}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.copyBtnText}>
-                        Add my routine ({pinnedActivities.length}{" "}
-                        {pinnedActivities.length === 1 ? "activity" : "activities"})
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                  {prevEntries.length > 0 && (
-                    <TouchableOpacity
-                      style={styles.copyBtn}
-                      onPress={copyPreviousDay}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.copyBtnText}>
-                        Copy {isToday ? "yesterday's" : "the day before's"} plan (
-                        {prevEntries.length}{" "}
-                        {prevEntries.length === 1 ? "activity" : "activities"})
-                      </Text>
-                    </TouchableOpacity>
-                  )}
                 </View>
+                <Button kind="text" label="Change" accessibilityLabel="Change this day's budget" onPress={openBudget} />
+              </View>
+              {loading ? (
+                <ActivityIndicator color={c.accent} style={{ marginTop: space[5] }} />
               ) : (
-                <>
-                  {entries.map((entry, idx) => (
-                    <View
-                      key={entry.id}
-                      style={[
-                        styles.entryRow,
-                        idx < entries.length - 1 && styles.entryDivider,
-                        entry.completed && styles.entryDimmed,
-                      ]}
-                    >
-                      {/* Check toggle */}
-                      <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: entry.completed }} accessibilityLabel={entry.name}
-                        onPress={() => toggleEntry(entry)}
-                        style={[
-                          styles.checkCircle,
-                          entry.completed && styles.checkCircleActive,
-                        ]}
-                        activeOpacity={0.7}
-                      >
-                        {entry.completed && (
-                          <Ionicons name="checkmark" size={13} color="white" />
-                        )}
-                      </TouchableOpacity>
-
-                      {/* Name · cost */}
-                      <Text
-                        style={[
-                          styles.entryName,
-                          entry.completed && styles.entryNameStruck,
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {entry.name}
-                        <Text style={styles.entryCost}> · {entry.cost}</Text>
-                      </Text>
-
-                      {/* Remove */}
-                      <TouchableOpacity accessibilityLabel={`Remove ${entry.name}`}
-                        onPress={() => removeEntry(entry.id)}
-                        style={styles.removeBtn}
-                        activeOpacity={0.7}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      >
-                        <Ionicons name="close" size={13} color="rgba(255,255,255,0.5)" />
-                      </TouchableOpacity>
-                    </View>
-                  ))}
-
-                  {/* Add-more footer */}
-                  <View style={styles.addMoreRow}>
-                    <TouchableOpacity
-                      style={styles.addMoreBtn}
-                      onPress={() => {
-                        setShowAdd(true);
-                        setEditingCosts(false);
-                      }}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.addMoreBtnText}>+ Add activity</Text>
-                    </TouchableOpacity>
-                  </View>
-                </>
+                <View style={{ marginTop: space[5], gap: space[3] }}>
+                  <Pips spent={spent} budget={budget} label={countSentence} />
+                  <Text style={[textStyle("secondary"), { color: c.ink2 }]}>{countSentence}</Text>
+                  {over ? (
+                    <Text style={[textStyle("secondary"), { color: c.ink3 }]}>
+                      That&apos;s a fuller day than usual — anything that can wait until tomorrow?
+                    </Text>
+                  ) : null}
+                  {isToday && day.budgetEdited === false && baseline != null && day.budget !== baseline ? (
+                    <Text style={[textStyle("caption"), { color: c.ink2 }]}>
+                      {`Adjusted from your baseline (${baseline}) after today's check-in`}
+                    </Text>
+                  ) : null}
+                  {isFuture && day.budgetEdited === false ? (
+                    <Text style={[textStyle("caption"), { color: c.ink2 }]}>
+                      Planning ahead — this budget will adjust once you check in that day.
+                    </Text>
+                  ) : null}
+                </View>
               )}
             </Card>
-            </TipAnchor>
+          </TipAnchor>
 
-            {/* End-of-day reflection */}
-            {showReflection && (
-              <TipAnchor id="spoons.reflection">
-              <Card>
-                <Text style={styles.reflectHeading}>
-                  {selectedDate === today
-                    ? "How did today actually go?"
-                    : "How did this day actually go?"}
-                </Text>
-                <Text style={styles.reflectSub}>One tap is enough. Only you see this.</Text>
-
-                <View style={styles.reflectPills}>
-                  {REFLECTION_CHOICES.map((choice) => {
-                    const selected = day.reflection === choice.value;
-                    return (
-                      <TouchableOpacity
-                        key={choice.value}
-                        onPress={() => pickReflection(choice.value)}
-                        activeOpacity={0.85}
-                        accessibilityRole="radio"
-                        accessibilityState={{ checked: selected }}
-                        style={[styles.reflectPill, selected && styles.reflectPillOn]}
-                      >
-                        <Text style={[styles.reflectPillText, selected && styles.reflectPillTextOn]}>
-                          {choice.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                {day.reflection ? (
-                  <>
-                    {day.reflectionNote ? (
-                      <Text style={styles.reflectNote}>{day.reflectionNote}</Text>
+          {/* the plan */}
+          {!loading ? (
+            <>
+              <SectionHeading title={planTitle} action="Add" onAction={openAdd} />
+              <TipAnchor id="spoons.activities">
+                {entries.length === 0 ? (
+                  <Card>
+                    <Text style={[textStyle("secondary"), { color: c.ink3, marginBottom: space[5] }]}>{emptySentence}</Text>
+                    <Button kind="soft" label="Add an activity" onPress={openAdd} />
+                    {/* the auto-plan only runs for today, so any other day gets the routine on request */}
+                    {!isToday && pinnedActivities.length > 0 ? (
+                      <Button
+                        kind="text"
+                        label={`Add my routine (${activitiesWord(pinnedActivities.length)})`}
+                        busy={adding}
+                        busyLabel="Adding…"
+                        onPress={() => addEntries([...pinnedActivities].sort((a, b) => a.name.localeCompare(b.name)))}
+                      />
                     ) : null}
-                    <View style={styles.reflectLinks}>
-                      <TouchableOpacity
-                        onPress={() => {
-                          setNoteDraft(day.reflectionNote || "");
-                          setShowNoteEditor(true);
-                        }}
-                        activeOpacity={0.75}
-                        hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-                      >
-                        <Text style={styles.adjustLink}>
-                          {day.reflectionNote ? "Edit note" : "Add a note"}
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() =>
-                          day.reflectionNote ? setClearConfirm(true) : clearReflection()
-                        }
-                        activeOpacity={0.75}
-                        hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-                      >
-                        <Text style={styles.adjustLink}>Clear</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </>
-                ) : null}
-
-                {reflectError ? <Text style={styles.reflectError}>{reflectError}</Text> : null}
-              </Card>
+                    {prevEntries.length > 0 ? (
+                      <Button
+                        kind="text"
+                        label={`Copy ${isToday ? "yesterday's" : "the day before's"} plan (${activitiesWord(prevEntries.length)})`}
+                        busy={adding}
+                        busyLabel="Adding…"
+                        onPress={() => addEntries(prevEntries)}
+                      />
+                    ) : null}
+                  </Card>
+                ) : (
+                  <ListGroup>
+                    {entries.map((entry, i) => (
+                      <EntryRow
+                        key={entry.id}
+                        entry={entry}
+                        first={i === 0}
+                        busy={toggling === entry.id}
+                        onToggle={() => toggleEntry(entry)}
+                        onOpen={() => openEntry(entry)}
+                      />
+                    ))}
+                  </ListGroup>
+                )}
               </TipAnchor>
-            )}
-          </>
-        )}
-      </ScrollView>
-
-      {/* ── Reflection note sheet ───────────────────────────────────────────── */}
-      <BottomSheet
-        visible={showNoteEditor}
-        onClose={() => setShowNoteEditor(false)}
-        scrollable={false}
-        cardStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
-      >
-        <SheetHeader title="A note about this day" />
-        <ScrollView
-          style={{ flexShrink: 1 }}
-          contentContainerStyle={styles.reflectSheetBody}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <Text style={formStyles.label}>Note (optional)</Text>
-          <TextInput
-            style={styles.reflectNoteInput}
-            value={noteDraft}
-            onChangeText={setNoteDraft}
-            multiline
-            maxLength={REFLECTION_NOTE_MAX}
-            blurOnSubmit
-            returnKeyType="done"
-            placeholder="What made it lighter or heavier?"
-            placeholderTextColor="rgba(255,255,255,0.6)"
-            accessibilityLabel="Note (optional)"
-          />
-          {noteDraft.length >= REFLECTION_COUNTER_FROM ? (
-            <Text style={styles.reflectCounter} accessibilityLiveRegion="polite">
-              {noteDraft.length}/{REFLECTION_NOTE_MAX}
-            </Text>
+              {planError ? (
+                <Text accessibilityRole="alert" style={[textStyle("secondary"), { color: c.caution, fontWeight: "600" }]}>{planError}</Text>
+              ) : null}
+            </>
           ) : null}
-        </ScrollView>
-        <SheetFooter
-          onCancel={() => setShowNoteEditor(false)}
-          onSave={saveReflectionNote}
-          canSave={noteDraft.length <= REFLECTION_NOTE_MAX}
+
+          {/* the end-of-day reflection */}
+          {!loading && showReflection ? (
+            <TipAnchor id="spoons.reflection">
+              <Card>
+                <Text style={[textStyle("cardTitle"), { color: c.ink }]}>
+                  {isToday ? "How did today actually go?" : "How did this day actually go?"}
+                </Text>
+                <Text style={[textStyle("caption"), { color: c.ink2, marginTop: space[1] }]}>One tap is enough. Only you see this.</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3], marginTop: space[5] }}>
+                  {REFLECTION_CHOICES.map((choice) => (
+                    <View key={choice.value} style={{ flexGrow: 1, flexBasis: 0, minWidth: 96 }}>
+                      <Button
+                        kind="soft"
+                        fill
+                        label={choice.label}
+                        pressed={day.reflection === choice.value}
+                        onPress={() => pickReflection(choice.value)}
+                      />
+                    </View>
+                  ))}
+                </View>
+                {day.reflection ? (
+                  <View style={{ marginTop: space[3], gap: space[1] }}>
+                    {day.reflectionNote ? (
+                      <Text style={[textStyle("secondary"), { color: c.ink3 }]}>{day.reflectionNote}</Text>
+                    ) : null}
+                    <Button
+                      kind="text"
+                      label={day.reflectionNote ? "Edit note" : "Add a note"}
+                      onPress={() => { setNoteDraft(day.reflectionNote || ""); setSheetError(""); setShowNoteEditor(true); }}
+                    />
+                  </View>
+                ) : null}
+                {reflectError ? (
+                  <Text accessibilityRole="alert" style={[textStyle("secondary"), { color: c.caution, fontWeight: "600", marginTop: space[3] }]}>
+                    {reflectError}
+                  </Text>
+                ) : null}
+              </Card>
+            </TipAnchor>
+          ) : null}
+
+          {/* this week, at a glance */}
+          <ListGroup>
+            <ListRow first label="This week" value={thisWeekLine ?? undefined} chevron onPress={showThisWeek} />
+          </ListGroup>
+        </>
+      ) : null}
+
+      {/* ── the entry ──────────────────────────────────────────────────────── */}
+      <Sheet
+        visible={!!entryFor}
+        title={entryFor?.name ?? ""}
+        onCancel={() => setEntryFor(null)}
+        onSave={saveEntryCost}
+        canSave={!!parseInt(entryCost, 10) && parseInt(entryCost, 10) >= 1}
+        busy={sheetBusy}
+        error={sheetError || undefined}
+      >
+        <ListGroup>
+          <FieldRow label="Spoons" first>
+            <TextInput
+              style={input}
+              keyboardType="number-pad"
+              value={entryCost}
+              onChangeText={setEntryCost}
+              accessibilityLabel="Spoons"
+              selectTextOnFocus
+            />
+          </FieldRow>
+        </ListGroup>
+        <Button
+          kind="destructive"
+          label="Remove from this day"
+          onPress={() => { const e = entryFor; setEntryFor(null); setTimeout(() => setRemoveFor(e), 350); }}
         />
-      </BottomSheet>
+      </Sheet>
+
+      <ConfirmDialog
+        visible={!!removeFor}
+        title={removeFor ? `Remove ${removeFor.name} from this day?` : ""}
+        message="It stays in your activities, ready for another day."
+        confirmLabel="Remove"
+        cancelLabel="Keep"
+        destructive
+        onConfirm={removeEntry}
+        onCancel={() => setRemoveFor(null)}
+      />
+
+      {/* ── the reflection note ────────────────────────────────────────────── */}
+      <Sheet
+        visible={showNoteEditor}
+        title="Note"
+        onCancel={() => setShowNoteEditor(false)}
+        onSave={() => saveReflectionNote(noteDraft)}
+        canSave={noteDraft.length <= REFLECTION_NOTE_MAX}
+        busy={sheetBusy}
+        error={sheetError || undefined}
+      >
+        <ListGroup>
+          <FieldRow label="Note (optional)" first>
+            <TextInput
+              style={[input, { minHeight: 96, paddingTop: space[3], textAlignVertical: "top" }]}
+              value={noteDraft}
+              onChangeText={setNoteDraft}
+              multiline
+              maxLength={REFLECTION_NOTE_MAX}
+              placeholder="What made it lighter or heavier?"
+              placeholderTextColor={c.ink2}
+              accessibilityLabel="Note (optional)"
+            />
+            {noteDraft.length >= REFLECTION_COUNTER_FROM ? (
+              <Text style={[textStyle("footnote"), { color: c.ink2, textAlign: "right" }]} accessibilityLiveRegion="polite">
+                {noteDraft.length}/{REFLECTION_NOTE_MAX}
+              </Text>
+            ) : null}
+          </FieldRow>
+        </ListGroup>
+        {day?.reflectionNote ? (
+          <Button kind="destructive" label="Remove note" onPress={() => saveReflectionNote("")} />
+        ) : null}
+      </Sheet>
 
       <ConfirmDialog
         visible={clearConfirm}
@@ -1522,971 +997,211 @@ export default function SpoonCenterScreen() {
         message="Your note for this day will be removed too."
         confirmLabel="Clear"
         cancelLabel="Keep"
+        destructive
         onConfirm={clearReflection}
         onCancel={() => setClearConfirm(false)}
       />
 
-      {/* ── Add Activity Sheet ──────────────────────────────────────────────── */}
-      <BottomSheet visible={showAdd} onClose={() => setShowAdd(false)} scrollable={false} cardStyle={{ paddingHorizontal: 0, paddingTop: 0 }}>
-            {/* Sheet header */}
-            <SheetHeader
-              title="Add to day"
-              right={(
-                <View style={styles.sheetHeaderRight}>
-                  <TouchableOpacity
-                    onPress={() => setEditingCosts((v) => !v)}
-                    style={[styles.editCostsBtn, editingCosts && styles.editCostsBtnActive]}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.editCostsBtnText}>
-                      {editingCosts ? "Done editing" : "Edit costs"}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            />
-
-            <ScrollView
-              contentContainerStyle={{ paddingBottom: 12 }}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-            >
-              {/* Library rows */}
-              {hasPinned && <Text style={styles.routineLabel}>Routine</Text>}
-              {sortedActivities.length === 0 ? (
-                <Text style={[styles.emptyText, { padding: 16 }]}>
-                  No activities in library yet.
-                </Text>
-              ) : (
-                sortedActivities.map((act) => (
-                  <TouchableOpacity
-                    key={act.id}
-                    style={styles.libraryRow}
-                    onPress={!editingCosts ? () => addFromLibrary(act) : undefined}
-                    activeOpacity={editingCosts ? 1 : 0.72}
-                  >
-                    {!editingCosts ? (
-                      <>
-                        <Text style={styles.libraryName}>{act.name}</Text>
-                        <Text style={styles.libraryCost}>{act.cost} {act.cost === 1 ? "spoon" : "spoons"}</Text>
-                        <TouchableOpacity
-                          onPress={() => togglePin(act)}
-                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                          activeOpacity={0.7}
-                          accessibilityRole="button"
-                          accessibilityLabel={
-                            act.pinned
-                              ? `Unpin ${act.name} from routine`
-                              : `Pin ${act.name} to routine`
-                          }
-                        >
-                          <Ionicons
-                            name={act.pinned ? "pin" : "pin-outline"}
-                            size={16}
-                            color={act.pinned ? "#B7A6D9" : "rgba(255,255,255,0.4)"}
-                          />
-                        </TouchableOpacity>
-                      </>
-                    ) : (
-                      <>
-                        <Text style={[styles.libraryName, { flex: 1 }]}>{act.name}</Text>
-                        <TextInput
-                          key={`cost-${act.id}-${act.cost}`}
-                          style={styles.costInput}
-                          keyboardType="number-pad"
-                          defaultValue={String(act.cost)} accessibilityLabel={`Spoon cost for ${act.name}`}
-                          onEndEditing={(e) => updateActivityCost(act.id, e.nativeEvent.text)}
-                          selectTextOnFocus
-                        />
-                        <TouchableOpacity
-                          onPress={() => archiveActivity(act.id)}
-                          style={styles.hideBtn}
-                          activeOpacity={0.8}
-                        >
-                          <Text style={styles.hideBtnText}>Hide</Text>
-                        </TouchableOpacity>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                ))
-              )}
-
-              {/* Custom activity form */}
-              <View style={styles.customSection}>
-                <Text style={styles.sectionLabel}>Add a custom activity</Text>
-                <View style={styles.customRow}>
-                  <TextInput
-                    style={styles.customNameInput}
-                    placeholder="Activity name" accessibilityLabel="Activity name"
-                    placeholderTextColor="rgba(255,255,255,0.6)"
-                    value={customName}
-                    onChangeText={setCustomName}
-                    returnKeyType="done"
-                  />
-                  <TextInput
-                    style={styles.customCostInput}
-                    placeholder="Cost" accessibilityLabel="Spoon cost"
-                    placeholderTextColor="rgba(255,255,255,0.6)"
-                    keyboardType="number-pad"
-                    value={customCost}
-                    onChangeText={setCustomCost}
-                  />
-                </View>
-                <TouchableOpacity
-                  style={[
-                    styles.primaryBtn,
-                    (!customName.trim() || !customCost) && styles.btnDisabled,
-                  ]}
-                  onPress={addCustomActivity}
-                  disabled={!customName.trim() || !customCost}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.primaryBtnText}>Add &amp; save to library</Text>
-                </TouchableOpacity>
-              </View>
-            </ScrollView>
-
-            {/* Single-action footer — taps apply immediately, nothing to cancel */}
-            <SheetFooter onSave={() => setShowAdd(false)} saveLabel="Done" />
-      </BottomSheet>
-
-      {/* ── Baseline Modal ──────────────────────────────────────────────────── */}
-      <Modal
-        animationType="fade"
-        transparent
-        visible={showBaseline}
-        onRequestClose={() => setShowBaseline(false)}
+      {/* ── adding an activity ─────────────────────────────────────────────── */}
+      <Sheet
+        visible={showAdd}
+        title="Add an activity"
+        cancelLabel="Close"
+        onCancel={() => setShowAdd(false)}
+        onSave={addCustomActivity}
+        canSave={canCreate}
+        busy={adding}
+        error={addError || undefined}
       >
-        <KeyboardAvoidingView
-          style={styles.scrimCenter}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-        >
-          <View style={styles.dialog}>
-            <SheetHeader
-              title="Your spoon baseline"
-              style={{ paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 }}
-            />
-            <View style={{ rowGap: 6 }}>
-              <Text style={styles.explainerText}>
-                🥄 Spoon theory is the community's shorthand for limited daily energy —
-                each activity spends some of today's spoons.
-              </Text>
-              <Text style={styles.exampleText}>
-                Examples (yours may differ): Shower 2 · Cooking a meal 2 · Errand 3 ·
-                Work meeting 2 · Social visit 3–4
-              </Text>
-              <Text style={styles.exampleText}>
-                Most people start somewhere around 10–14. Yours is yours — change it
-                anytime.
-              </Text>
-            </View>
-            <Text style={styles.fieldLabel}>
-              How many spoons is a typical day for you?
-            </Text>
+        <ListGroup>
+          <FieldRow label="Search or name an activity" first>
             <TextInput
-              style={formStyles.input}
+              style={input}
+              value={search}
+              onChangeText={(v) => {
+                setSearch(v);
+                // the name to create follows the search until it is typed over
+                setCustomName((n) => (n === search ? v : n));
+              }}
+              placeholder="e.g. Shower"
+              placeholderTextColor={c.ink2}
+              accessibilityLabel="Search or name an activity"
+              returnKeyType="search"
+            />
+          </FieldRow>
+        </ListGroup>
+
+        <Button
+          kind="text"
+          label={editingCosts ? "Done editing" : "Edit costs"}
+          onPress={() => setEditingCosts((v) => !v)}
+        />
+
+        {activities.length === 0 ? (
+          <Card>
+            <Text style={[textStyle("secondary"), { color: c.ink3 }]}>No activities in library yet.</Text>
+          </Card>
+        ) : (
+          [["Routine", routineRows], [routineRows.length ? "Activities" : undefined, otherRows]].map(([groupLabel, rows]) =>
+            rows.length === 0 ? null : (
+              <ListGroup key={groupLabel ?? "all"} label={groupLabel}>
+                {rows.map((act, i) =>
+                  editingCosts ? (
+                    <View
+                      key={act.id}
+                      style={{ flexDirection: "row", alignItems: "center", gap: space[3], minHeight: 50, paddingHorizontal: space[7], paddingVertical: space[2], borderTopWidth: i === 0 ? 0 : 1, borderTopColor: c.line }}
+                    >
+                      <Text style={[textStyle("body"), { color: c.ink, flex: 1 }]}>{act.name}</Text>
+                      <TextInput
+                        key={`cost-${act.id}-${act.cost}`}
+                        style={[input, { width: 64, textAlign: "center" }]}
+                        keyboardType="number-pad"
+                        defaultValue={String(act.cost)}
+                        accessibilityLabel={`Spoon cost for ${act.name}`}
+                        onEndEditing={(e) => updateActivityCost(act.id, e.nativeEvent.text)}
+                        selectTextOnFocus
+                      />
+                      <Button kind="text" label="Hide" accessibilityLabel={`Hide ${act.name}`} onPress={() => archiveActivity(act.id)} />
+                    </View>
+                  ) : (
+                    <ListRow
+                      key={act.id}
+                      first={i === 0}
+                      label={act.name}
+                      value={spoons(act.cost)}
+                      accessibilityLabel={`Add ${act.name}, ${spoons(act.cost)}`}
+                      disabled={adding}
+                      onPress={() => addFromLibrary(act)}
+                      trailing={
+                        <Pressable
+                          onPress={() => togglePin(act)}
+                          hitSlop={10}
+                          accessibilityRole="button"
+                          accessibilityLabel={act.pinned ? `Unpin ${act.name} from routine` : `Pin ${act.name} to routine`}
+                          style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
+                        >
+                          <Ionicons name={act.pinned ? "pin" : "pin-outline"} size={16} color={act.pinned ? c.accent : c.control} />
+                        </Pressable>
+                      }
+                    />
+                  ),
+                )}
+              </ListGroup>
+            ),
+          )
+        )}
+
+        <ListGroup label="Create an activity">
+          <FieldRow label="Activity name" first>
+            <TextInput
+              style={input}
+              value={customName}
+              onChangeText={setCustomName}
+              placeholder="Activity name"
+              placeholderTextColor={c.ink2}
+              accessibilityLabel="Activity name"
+              returnKeyType="done"
+            />
+          </FieldRow>
+          <FieldRow label="Spoon cost">
+            <TextInput
+              style={input}
               keyboardType="number-pad"
-              placeholder="e.g. 12" accessibilityLabel="How many spoons is a typical day for you?"
-              placeholderTextColor="rgba(255,255,255,0.6)"
+              value={customCost}
+              onChangeText={setCustomCost}
+              placeholder="Cost"
+              placeholderTextColor={c.ink2}
+              accessibilityLabel="Spoon cost"
+            />
+          </FieldRow>
+        </ListGroup>
+        <Text style={[textStyle("footnote"), { color: c.ink2, paddingHorizontal: space[7] }]}>
+          Save adds it to this day and keeps it in your activities.
+        </Text>
+      </Sheet>
+
+      {/* ── this day's budget ──────────────────────────────────────────────── */}
+      <Sheet
+        visible={showBudget}
+        title={isToday ? "Budget for today" : `Budget for ${weekdayName(selectedDate)}, ${shortDate(selectedDate)}`}
+        onCancel={() => setShowBudget(false)}
+        onSave={saveBudget}
+        canSave={!!budgetInput && parseInt(budgetInput, 10) >= 1}
+        busy={sheetBusy}
+        error={sheetError || undefined}
+      >
+        <ListGroup>
+          <FieldRow
+            label={isToday ? "Today's spoon budget" : "This day's spoon budget"}
+            first
+            hint="Overrides the auto-computed budget for this day only. Future check-ins won't update it."
+          >
+            <TextInput
+              style={input}
+              keyboardType="number-pad"
+              value={budgetInput}
+              onChangeText={setBudgetInput}
+              accessibilityLabel={isToday ? "Today's spoon budget" : "This day's spoon budget"}
+            />
+          </FieldRow>
+        </ListGroup>
+        <Button
+          kind="text"
+          label="Change your usual budget"
+          onPress={() => {
+            setShowBudget(false);
+            setBaselineInput(baseline != null ? String(baseline) : "");
+            setSheetError("");
+            setTimeout(() => setShowBaseline(true), 350);
+          }}
+        />
+      </Sheet>
+
+      {/* ── the usual daily budget (the baseline) ─────────────────────────── */}
+      <Sheet
+        visible={showBaseline}
+        title="Usual daily budget"
+        onCancel={() => setShowBaseline(false)}
+        onSave={saveBaseline}
+        canSave={!!baselineInput && parseInt(baselineInput, 10) >= 1}
+        busy={sheetBusy}
+        error={sheetError || undefined}
+      >
+        <Card>
+          <View style={{ gap: space[3] }}>
+            <Text style={[textStyle("secondary"), { color: c.ink3 }]}>
+              🥄 Spoon theory is the community&apos;s shorthand for limited daily energy — each activity spends some of today&apos;s spoons.
+            </Text>
+            <Text style={[textStyle("caption"), { color: c.ink2 }]}>
+              Examples (yours may differ): Shower 2 · Cooking a meal 2 · Errand 3 · Work meeting 2 · Social visit 3–4
+            </Text>
+            <Text style={[textStyle("caption"), { color: c.ink2 }]}>
+              Most people start somewhere around 10–14. Yours is yours — change it anytime.
+            </Text>
+          </View>
+        </Card>
+        <ListGroup>
+          <FieldRow
+            label="How many spoons is a typical day for you?"
+            first
+            hint="Spoon Center will gently adjust your daily budget up or down based on how you feel each day."
+          >
+            <TextInput
+              style={input}
+              keyboardType="number-pad"
+              placeholder="e.g. 12"
+              placeholderTextColor={c.ink2}
               value={baselineInput}
               onChangeText={setBaselineInput}
-              autoFocus
+              accessibilityLabel="How many spoons is a typical day for you?"
             />
-            <Text style={styles.hintText}>
-              Spoon Center will gently adjust your daily budget up or down based on how you feel each day.
-            </Text>
-            <SheetFooter
-              onCancel={() => setShowBaseline(false)}
-              onSave={saveBaseline}
-              saveLabel="Set my baseline"
-              canSave={!!baselineInput && parseInt(baselineInput, 10) >= 1}
-              style={{ paddingHorizontal: 0 }}
-            />
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+          </FieldRow>
+        </ListGroup>
+      </Sheet>
 
-      {/* ── Budget Modal ────────────────────────────────────────────────────── */}
-      <Modal
-        animationType="fade"
-        transparent
-        visible={showBudget}
-        onRequestClose={() => setShowBudget(false)}
-      >
-        <KeyboardAvoidingView
-          style={styles.scrimCenter}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-        >
-          <View style={styles.dialog}>
-            <SheetHeader
-              title={isToday ? "Adjust today's budget" : "Adjust this day's budget"}
-              style={{ paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 }}
-            />
-            <Text style={styles.hintText}>
-              Overrides the auto-computed budget for this day only. Future check-ins won't update it.
-            </Text>
-            <TextInput
-              style={formStyles.input}
-              keyboardType="number-pad"
-              value={budgetInput} accessibilityLabel={isToday ? "Today's spoon budget" : "This day's spoon budget"}
-              onChangeText={setBudgetInput}
-              autoFocus
-            />
-            <SheetFooter
-              onCancel={() => setShowBudget(false)}
-              onSave={saveBudget}
-              canSave={!!budgetInput && parseInt(budgetInput, 10) >= 1}
-              style={{ paddingHorizontal: 0 }}
-            />
-            <TouchableOpacity
-              onPress={() => {
-                setShowBudget(false);
-                setBaselineInput(baseline != null ? String(baseline) : "");
-                setShowBaseline(true);
-              }}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.baselineLink}>Adjust my baseline instead</Text>
-            </TouchableOpacity>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-      {tips.show && (
+      {tips.show ? (
         <TipsOverlay screen="spoons" tipsSeen={tips.tipsSeen} onDone={tips.done} scroll={tipScroll} />
-      )}
-    </ScreenBackground>
+      ) : null}
+    </Screen>
   );
 }
-
-// ── Styles ────────────────────────────────────────────────────────────────────
-
-const styles = StyleSheet.create({
-  // ── Layout ────────────────────────────────────────────────────────────────
-  scroll: {
-    padding: 16,
-    rowGap: 12,
-  },
-  loadingPanel: {
-    alignItems: "center",
-    gap: 12,
-    padding: 24,
-    borderRadius: 20,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-  },
-  loadingCenter: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    rowGap: 12,
-  },
-  loadingText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: TEXT_SECONDARY,
-  },
-
-  // ── Page header ───────────────────────────────────────────────────────────
-  pageHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 4,
-  },
-  pageTitle: {
-    fontFamily: "PlayfairDisplay_500Medium",
-    fontSize: 22,
-    color: "white",
-  },
-  addBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    columnGap: 4,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.25)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.4)",
-  },
-  addBtnText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: "white",
-  },
-
-  // ── Date selector ─────────────────────────────────────────────────────────
-  dateRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    columnGap: 8,
-  },
-  chevronBtn: {
-    padding: 8,
-    borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.2)",
-  },
-  dateLabel: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "white",
-    minWidth: 110,
-    textAlign: "center",
-  },
-  todayBtn: {
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.25)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.35)",
-  },
-  todayBtnText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: "white",
-  },
-
-  // ── Budget ring ───────────────────────────────────────────────────────────
-  ringCard: {
-    alignItems: "center",
-  },
-  ringWrap: {
-    width: RING_SIZE,
-    height: RING_SIZE,
-  },
-  ringCenter: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ringNum: {
-    fontFamily: "PlayfairDisplay_500Medium",
-    fontSize: 40,
-    color: "white",
-    lineHeight: 46,
-  },
-  ringSubLabel: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    marginTop: 2,
-  },
-  ringTotal: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    marginTop: 4,
-  },
-  adjustLink: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    textDecorationLine: "underline",
-    textAlign: "center",
-  },
-
-  budgetAdjustNote: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-    marginTop: 8,
-  },
-
-  // ── Calendar ──────────────────────────────────────────────────────────────
-  ringPlaceholder: {
-    height: RING_SIZE,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  calToggle: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    columnGap: 8,
-  },
-  calToggleLeft: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    columnGap: 8,
-    minHeight: 44,
-  },
-  segTrack: {
-    flexDirection: "row",
-    borderRadius: 999,
-    padding: 2,
-    backgroundColor: "rgba(255,255,255,0.15)",
-  },
-  segBtn: {
-    paddingHorizontal: 14,
-    minHeight: 40,
-    borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  segBtnOn: {
-    backgroundColor: "white",
-  },
-  segText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-  },
-  segTextOn: {
-    fontFamily: "Lato_700Bold",
-    color: "#7C6BAE",
-  },
-  calToggleLabel: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "white",
-  },
-  calToggleRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    columnGap: 8,
-  },
-  calToggleMonth: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-  },
-  calHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  calHeaderMid: {
-    flexDirection: "row",
-    alignItems: "center",
-    columnGap: 8,
-  },
-  calMonthLabel: {
-    fontFamily: "PlayfairDisplay_500Medium",
-    fontSize: 15,
-    color: "white",
-  },
-  calNavBtn: {
-    padding: 7,
-    borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.15)",
-  },
-  calThisMonthBtn: {
-    paddingVertical: 3,
-    paddingHorizontal: 9,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.2)",
-  },
-  calThisMonthText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: "rgba(255,255,255,0.85)",
-  },
-  calRow: {
-    flexDirection: "row",
-    marginBottom: 2,
-  },
-  calWeekday: {
-    fontFamily: "Lato_400Regular",
-    flexBasis: `${100 / 7}%`,
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-  },
-  calGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  // each cell claims a seventh of the row, so weeks line up under the headers
-  calCell: {
-    flexBasis: `${100 / 7}%`,
-    height: 42,
-    alignItems: "center",
-    justifyContent: "center",
-    rowGap: 4,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: "transparent",
-  },
-  calCellPad: {
-    flexBasis: `${100 / 7}%`,
-    height: 42,
-  },
-  calCellSelected: {
-    backgroundColor: "rgba(255,255,255,0.9)",
-  },
-  calCellToday: {
-    borderColor: "#B7A6D9",
-  },
-  calCellNum: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: "white",
-  },
-  calCellNumEmpty: {
-    color: TEXT_SECONDARY,
-  },
-  calCellNumSelected: {
-    color: "#7C6BAE",
-  },
-  calCellNumStrong: {
-    fontFamily: "Lato_700Bold",
-  },
-  calBarTrack: {
-    width: 18,
-    height: 3,
-    borderRadius: 2,
-    overflow: "hidden",
-    backgroundColor: "transparent",
-  },
-  calBarTrackOn: {
-    backgroundColor: "rgba(255,255,255,0.22)",
-  },
-  calBarTrackSelected: {
-    backgroundColor: "rgba(124,107,174,0.25)",
-  },
-  calLegend: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    columnGap: 14,
-    rowGap: 4,
-    marginTop: 12,
-  },
-  legendItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    columnGap: 5,
-  },
-  legendSwatch: {
-    width: 12,
-    height: 3,
-    borderRadius: 2,
-  },
-  legendDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-
-  // ── Week strip ────────────────────────────────────────────────────────────
-  // taller than a month cell because it carries the count and the dot too
-  weekCell: {
-    flexBasis: `${100 / 7}%`,
-    minHeight: 76,
-    paddingVertical: 6,
-    alignItems: "center",
-    justifyContent: "flex-start",
-    rowGap: 2,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: "transparent",
-  },
-  weekCellInitial: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-  },
-  weekCellInitialSelected: {
-    color: "rgba(124,107,174,0.75)",
-  },
-  weekCellCount: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: "rgba(255,255,255,0.85)",
-  },
-  weekCellDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#DEC8DA",
-    marginTop: 2,
-  },
-
-  // ── Reflection ────────────────────────────────────────────────────────────
-  reflectHeading: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 15,
-    color: "white",
-  },
-  reflectSub: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    marginTop: 2,
-  },
-  reflectPills: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 8,
-    rowGap: 8,
-    marginTop: 12,
-  },
-  reflectPill: {
-    paddingHorizontal: 14,
-    minHeight: 44,
-    borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-  },
-  reflectPillOn: {
-    backgroundColor: "white",
-  },
-  reflectPillText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: "white",
-  },
-  reflectPillTextOn: {
-    fontFamily: "Lato_700Bold",
-    color: "#7C6BAE",
-  },
-  reflectNote: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: TEXT_SECONDARY,
-    lineHeight: 19,
-    marginTop: 12,
-  },
-  reflectLinks: {
-    flexDirection: "row",
-    alignItems: "center",
-    columnGap: 18,
-    marginTop: 10,
-  },
-  reflectError: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: "#DEC8DA",
-    marginTop: 10,
-  },
-  reflectSheetBody: {
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-  },
-  reflectNoteInput: {
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 12,
-    minHeight: 72,
-    fontFamily: "Lato_400Regular",
-    fontSize: 15,
-    color: "white",
-    textAlignVertical: "top",
-  },
-  reflectCounter: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    textAlign: "right",
-    marginTop: 4,
-  },
-  legendLabel: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-  },
-
-  // ── Nudge ─────────────────────────────────────────────────────────────────
-  nudgeText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: "#DEC8DA",
-    lineHeight: 20,
-  },
-
-  // ── Entry list ────────────────────────────────────────────────────────────
-  emptyState: {
-    padding: 24,
-    alignItems: "center",
-    rowGap: 14,
-  },
-  emptyText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-  },
-  emptyAddBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 24,
-    borderRadius: 20,
-    backgroundColor: "white",
-  },
-  emptyAddBtnText: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 13,
-    color: "#7C6BAE",
-  },
-  copyBtn: {
-    paddingVertical: 9,
-    paddingHorizontal: 18,
-    borderRadius: 18,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
-  },
-  copyBtnText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.85)",
-  },
-  entryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    columnGap: 10,
-  },
-  entryDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.1)",
-  },
-  entryDimmed: {
-    opacity: 0.48,
-  },
-  checkCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 2,
-    borderColor: "rgba(255,255,255,0.35)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  checkCircleActive: {
-    borderColor: "rgba(255,255,255,0.7)",
-    backgroundColor: "rgba(255,255,255,0.18)",
-  },
-  entryName: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "white",
-    flex: 1,
-  },
-  entryNameStruck: {
-    textDecorationLine: "line-through",
-  },
-  entryCost: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: TEXT_SECONDARY,
-  },
-  removeBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: "rgba(255,255,255,0.12)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  addMoreRow: {
-    padding: 12,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.1)",
-  },
-  addMoreBtn: {
-    backgroundColor: "white",
-    borderRadius: 20,
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  addMoreBtnText: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 13,
-    color: "#7C6BAE",
-  },
-
-  // ── Modals ────────────────────────────────────────────────────────────────
-  scrimCenter: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    paddingHorizontal: 20,
-  },
-  dialog: {
-    backgroundColor: "rgba(70,55,108,0.98)",
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
-    padding: 22,
-    rowGap: 14,
-  },
-  sheetHeaderRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    columnGap: 8,
-  },
-  editCostsBtn: {
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.15)",
-  },
-  editCostsBtnActive: {
-    backgroundColor: "rgba(255,255,255,0.3)",
-  },
-  editCostsBtnText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: "rgba(255,255,255,0.85)",
-  },
-
-  // Library list
-  routineLabel: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 2,
-  },
-  libraryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.1)",
-    columnGap: 10,
-  },
-  libraryName: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "white",
-    flex: 1,
-  },
-  libraryCost: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-  },
-  costInput: {
-    width: 52,
-    paddingHorizontal: 6,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
-    color: "white",
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    textAlign: "center",
-  },
-  hideBtn: {
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    backgroundColor: "rgba(176,112,136,0.4)",
-  },
-  hideBtnText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: "rgba(255,255,255,0.85)",
-  },
-
-  // Custom section
-  customSection: {
-    padding: 16,
-    rowGap: 10,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.15)",
-  },
-  sectionLabel: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-  },
-  customRow: {
-    flexDirection: "row",
-    columnGap: 8,
-  },
-  customNameInput: {
-    flex: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
-    color: "white",
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-  },
-  customCostInput: {
-    width: 70,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
-    color: "white",
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    textAlign: "center",
-  },
-
-  // Shared form fields
-  fieldLabel: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: TEXT_SECONDARY,
-  },
-  explainerText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.8)",
-    lineHeight: 20,
-  },
-  exampleText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    lineHeight: 18,
-  },
-  hintText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    lineHeight: 18,
-  },
-
-  // Buttons
-  primaryBtn: {
-    backgroundColor: "white",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  btnDisabled: {
-    opacity: 0.38,
-  },
-  primaryBtnText: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 14,
-    color: "#7C6BAE",
-  },
-  baselineLink: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    textDecorationLine: "underline",
-    textAlign: "center",
-  },
-});

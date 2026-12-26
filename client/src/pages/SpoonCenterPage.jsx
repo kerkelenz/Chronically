@@ -1,15 +1,16 @@
 import { useState, useEffect, useRef } from "react";
 import axios from "axios";
-import {
-  FiPlus, FiCheck, FiX, FiChevronLeft, FiChevronRight, FiChevronDown, FiChevronUp,
-} from "react-icons/fi";
-import { BsPin, BsPinFill } from "react-icons/bs";
 import { useAuth } from "../hooks/useAuth";
 import { track } from "../lib/analytics";
-import PageHeader from "../components/PageHeader";
 import TipsOverlay from "../components/TipsOverlay";
 import { useScreenTips } from "../lib/tipsStore";
-import FormModal, { ModalFooter, labelClass, ConfirmDialog } from "../components/FormModal";
+import {
+  Screen, LargeTitle, Card, ListGroup, ListRow, SectionHeading, Button, SegmentedControl,
+  ProgressBar, Sheet, ConfirmDialog,
+} from "../ui";
+import { Chevron } from "../ui/ListRow";
+import { c, textStyle } from "../theme/applyTheme";
+import { radius, size, space } from "../theme/tokens";
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -42,6 +43,8 @@ function formatFullDate(dateStr) {
   });
 }
 
+const weekdayOf = (dateStr) => parseDateStr(dateStr).toLocaleDateString("en-US", { weekday: "long" });
+
 // ── Month helpers (a month key is "YYYY-MM") ─────────────────────────────────
 
 function monthOf(dateStr) {
@@ -61,7 +64,6 @@ function formatMonthLabel(month) {
   });
 }
 
-// the calendar starts expanded; collapsing it is remembered across visits
 // Sunday-first, to match buildMonthGrid. Never mix the two conventions.
 function weekStartOf(dateStr) {
   const d = parseDateStr(dateStr);
@@ -76,26 +78,17 @@ function shiftDateStr(dateStr, delta) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-// "Oct 4 - 10", "Sep 27 - Oct 3", "Dec 27, 2026 - Jan 2, 2027"
+// "Dec 20 – 26", "Nov 29 – Dec 5", "Dec 28 – Jan 3"
 function formatWeekLabel(startStr) {
   const start = parseDateStr(startStr);
   const end = parseDateStr(shiftDateStr(startStr, 6));
-  const sameYear = start.getFullYear() === end.getFullYear();
-  const thisYear = new Date().getFullYear();
-  const withYear = !sameYear || start.getFullYear() !== thisYear;
-
-  const left = start.toLocaleDateString("en-US",
-    withYear ? { month: "short", day: "numeric", year: "numeric" } : { month: "short", day: "numeric" });
-  const right = end.toLocaleDateString("en-US",
-    withYear
-      ? { month: "short", day: "numeric", year: "numeric" }
-      : start.getMonth() === end.getMonth()
-        ? { day: "numeric" }
-        : { month: "short", day: "numeric" });
+  const left = start.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const right = start.getMonth() === end.getMonth()
+    ? end.toLocaleDateString("en-US", { day: "numeric" })
+    : end.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   return `${left} \u2013 ${right}`;
 }
 
-const CAL_OPEN_KEY = "spoonCalendarOpen";
 const CAL_MODE_KEY = "spoonCalendarMode";
 
 // Today's card only appears in the evening: asking at 9am how the day went is
@@ -108,17 +101,19 @@ const REFLECTION_CHOICES = [
   { value: "about_right", label: "About right" },
   { value: "heavier", label: "Heavier than planned" },
 ];
+const REFLECTION_WORDS = {
+  lighter: "lighter than planned",
+  about_right: "about right",
+  heavier: "heavier than planned",
+};
 
-function readCalOpenPref() {
-  try {
-    return localStorage.getItem(CAL_OPEN_KEY) !== "0";
-  } catch {
-    return true;
-  }
-}
+const LOAD_ERROR = "We couldn't load your spoons. Check your connection and try again.";
+const ACTION_ERROR = "Couldn't save that. Please try again.";
+// above this many spoons, pips stop being countable and a bar says it better
+const MAX_PIPS = 24;
 
 // Week is the default: seven days with real numbers answers "how is this week
-// going" better than a month of 3px bars. The choice is remembered per device.
+// going" better than a month of tiny bars. The choice is remembered per device.
 function readCalModePref() {
   try {
     return localStorage.getItem(CAL_MODE_KEY) === "month" ? "month" : "week";
@@ -127,71 +122,10 @@ function readCalModePref() {
   }
 }
 
-const frostedInput = {
-  background: "rgba(255,255,255,0.15)",
-  border: "1px solid rgba(255,255,255,0.3)",
-  color: "white",
-};
+const spoons = (n) => `${n} ${n === 1 ? "spoon" : "spoons"}`;
+const text = (name, color = "ink", extra) => ({ ...textStyle(name), color: c(color), margin: 0, ...extra });
 
-// ── Budget ring ───────────────────────────────────────────────────────────────
-function BudgetRing({ spent, budget }) {
-  const r = 70;
-  const circumference = 2 * Math.PI * r;
-  const ratio  = budget > 0 ? Math.min(spent / budget, 1) : 0;
-  const offset = circumference * (1 - ratio);
-  const remaining = budget - spent;
-  const over = spent > budget;
-
-  return (
-    <div style={{ position: "relative", width: 180, height: 180 }}>
-      <svg width="180" height="180">
-        <circle
-          cx="90" cy="90" r={r}
-          fill="none"
-          stroke="rgba(255,255,255,0.2)"
-          strokeWidth="14"
-        />
-        <circle
-          cx="90" cy="90" r={r}
-          fill="none"
-          stroke={over ? "#DEC8DA" : "white"}
-          strokeWidth="14"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          style={{
-            transform: "rotate(-90deg)",
-            transformOrigin: "90px 90px",
-            transition: "stroke-dashoffset 0.4s ease",
-          }}
-        />
-      </svg>
-      <div style={{
-        position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
-        display: "flex", flexDirection: "column",
-        alignItems: "center", justifyContent: "center",
-        pointerEvents: "none",
-      }}>
-        <span style={{
-          fontFamily: "Playfair Display, Georgia, serif",
-          fontSize: 36,
-          color: over ? "#DEC8DA" : "white",
-          lineHeight: 1,
-        }}>
-          {Math.abs(remaining)}
-        </span>
-        <span style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 3 }}>
-          {over ? "over" : Math.abs(remaining) === 1 ? "spoon left" : "spoons left"}
-        </span>
-        <span style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 5 }}>
-          {spent} / {budget}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-// ── Month calendar ────────────────────────────────────────────────────────────
+// ── The day picker ──────────────────────────────────────────────────────────
 
 const WEEKDAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -209,341 +143,111 @@ function buildMonthGrid(month) {
   return cells;
 }
 
-// one day cell: the date, plus a bar showing how full that day is
-function CalendarDay({ date, summary, isSelected, isToday, isFuture, onSelect }) {
+// one accessible name for everything a cell shows
+function cellLabel(date, summary, isFuture) {
   const planned = !!summary && summary.planned > 0;
-  const over = planned && summary.budget > 0 && summary.spent > summary.budget;
-  const ratio =
-    planned && summary.budget > 0 ? Math.min(summary.spent / summary.budget, 1) : 0;
-
-  const label = `${formatFullDate(date)}${
+  // a future day cannot have been reflected on
+  const reflected = !!summary && summary.reflection != null && !isFuture;
+  return `${formatFullDate(date)}${
     planned
-      ? `: ${summary.spent} of ${summary.budget} ${summary.budget === 1 ? "spoon" : "spoons"} ${isFuture ? "planned" : "used"}`
+      ? `: ${summary.spent} of ${spoons(summary.budget)} ${isFuture ? "planned" : "used"}`
       : ": nothing planned"
-  }`;
-
-  // a past or current day's bar reads as spoons spent; a future day's as spoons
-  // pencilled in. the deep purple stays legible against the light card, where
-  // a lighter lavender would wash out
-  const barColor = over ? "#E6C79A" : isFuture ? "#4F4178" : "white";
-
-  return (
-    <button
-      onClick={() => onSelect(date)}
-      aria-label={label}
-      aria-current={isSelected ? "date" : undefined}
-      title={label}
-      className="flex flex-col items-center justify-center gap-1 rounded-lg transition-all hover:opacity-80"
-      style={{
-        height: 42,
-        background: isSelected ? "rgba(255,255,255,0.9)" : "transparent",
-        border: isToday && !isSelected ? "1.5px solid #B7A6D9" : "1.5px solid transparent",
-      }}
-    >
-      <span
-        style={{
-          fontSize: 13,
-          lineHeight: 1,
-          color: isSelected
-            ? "#7C6BAE"
-            : planned
-              ? "white"
-              : "var(--text-secondary)",
-          fontWeight: isToday || isSelected ? 600 : 400,
-        }}
-      >
-        {Number(date.slice(8))}
-      </span>
-      {/* fullness bar - hidden entirely on days with no plan */}
-      <span
-        style={{
-          width: 18,
-          height: 3,
-          borderRadius: 2,
-          overflow: "hidden",
-          background: planned
-            ? isSelected
-              ? "rgba(124,107,174,0.25)"
-              : "rgba(255,255,255,0.22)"
-            : "transparent",
-        }}
-      >
-        {planned && (
-          <span
-            style={{
-              display: "block",
-              height: "100%",
-              width: `${Math.max(Math.round(ratio * 100), 12)}%`,
-              background: isSelected && !over ? "#7C6BAE" : barColor,
-            }}
-          />
-        )}
-      </span>
-    </button>
-  );
-}
-
-function MonthCalendar({
-  month,
-  monthDays,
-  selectedDate,
-  today,
-  loading,
-  onSelectDate,
-  onMoveMonth,
-  onJumpToMonth,
-}) {
-  const cells = buildMonthGrid(month);
-  const viewingOtherMonth = month !== today.slice(0, 7);
-
-  return (
-    <div>
-      {/* Month header */}
-      <div className="flex items-center justify-between mb-2">
-        <button
-          onClick={() => onMoveMonth(-1)}
-          aria-label="Previous month"
-          className="p-1.5 rounded-full hover:opacity-70 transition-opacity"
-          style={{ background: "rgba(255,255,255,0.15)" }}
-        >
-          <FiChevronLeft size={14} color="white" />
-        </button>
-        <div className="flex items-center gap-2">
-          <span
-            className="text-white text-sm"
-            style={{ fontFamily: "Playfair Display, Georgia, serif" }}
-          >
-            {formatMonthLabel(month)}
-          </span>
-          {viewingOtherMonth && (
-            <button
-              onClick={onJumpToMonth}
-              className="px-2 py-0.5 rounded-full text-xs hover:opacity-80 transition-opacity"
-              style={{ background: "rgba(255,255,255,0.2)", color: "rgba(255,255,255,0.85)" }}
-            >
-              This month
-            </button>
-          )}
-        </div>
-        <button
-          onClick={() => onMoveMonth(1)}
-          aria-label="Next month"
-          className="p-1.5 rounded-full hover:opacity-70 transition-opacity"
-          style={{ background: "rgba(255,255,255,0.15)" }}
-        >
-          <FiChevronRight size={14} color="white" />
-        </button>
-      </div>
-
-      {/* Weekday header */}
-      <div className="grid grid-cols-7 mb-1">
-        {WEEKDAY_INITIALS.map((w, i) => (
-          <span
-            key={i}
-            className="text-center"
-            style={{ fontSize: 12, color: "var(--text-secondary)" }}
-          >
-            {w}
-          </span>
-        ))}
-      </div>
-
-      {/* Day grid */}
-      <div className="grid grid-cols-7 gap-1" style={{ opacity: loading ? 0.5 : 1 }}>
-        {cells.map((date, i) =>
-          date ? (
-            <CalendarDay
-              key={date}
-              date={date}
-              summary={monthDays?.[date]}
-              isSelected={date === selectedDate}
-              isToday={date === today}
-              isFuture={date > today}
-              onSelect={onSelectDate}
-            />
-          ) : (
-            <span key={`pad-${i}`} />
-          )
-        )}
-      </div>
-
-      {/* Legend */}
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mt-3">
-        <LegendItem color="white" label="Spoons used" />
-        <LegendItem color="#4F4178" label="Planned ahead" />
-        <LegendItem color="#E6C79A" label="Over budget" />
-      </div>
-    </div>
-  );
+  }${reflected ? `. You noted it felt ${REFLECTION_WORDS[summary.reflection]}` : ""}`;
 }
 
 /**
- * Seven days at once, Sunday to Saturday. The month grid only has room for a
- * 3px bar; a week has room for the numbers, which is the whole reason this mode
- * exists. Colours and the bar come from CalendarDay rather than a new palette.
- *
- * A day with no plan shows only its date: no 0/12, no dash. Null is nothing.
+ * One day: the date and a bar of spent over budget, capped at full — never a
+ * warning colour. A day with no plan shows only its date: no 0/12. Null is nothing.
  */
-function WeekStrip({
-  weekStart,
-  weekDays,
-  selectedDate,
-  today,
-  loading,
-  onSelectDate,
-  onMoveWeek,
-  onJumpToWeek,
-}) {
-  const dates = Array.from({ length: 7 }, (_, i) => shiftDateStr(weekStart, i));
-  const viewingOtherWeek = weekStart !== weekStartOf(today);
-
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-2">
-        <button
-          onClick={() => onMoveWeek(-1)}
-          aria-label="Previous week"
-          className="p-1.5 rounded-full hover:opacity-70 transition-opacity"
-          style={{ background: "rgba(255,255,255,0.15)" }}
-        >
-          <FiChevronLeft size={14} color="white" />
-        </button>
-        <div className="flex items-center gap-2">
-          <span
-            className="text-white text-sm"
-            style={{ fontFamily: "Playfair Display, Georgia, serif" }}
-          >
-            {formatWeekLabel(weekStart)}
-          </span>
-          {viewingOtherWeek && (
-            <button
-              onClick={onJumpToWeek}
-              className="px-2 py-0.5 rounded-full text-xs hover:opacity-80 transition-opacity"
-              style={{ background: "rgba(255,255,255,0.2)", color: "rgba(255,255,255,0.85)" }}
-            >
-              This week
-            </button>
-          )}
-        </div>
-        <button
-          onClick={() => onMoveWeek(1)}
-          aria-label="Next week"
-          className="p-1.5 rounded-full hover:opacity-70 transition-opacity"
-          style={{ background: "rgba(255,255,255,0.15)" }}
-        >
-          <FiChevronRight size={14} color="white" />
-        </button>
-      </div>
-
-      <div className="grid grid-cols-7 gap-1" style={{ opacity: loading ? 0.5 : 1 }}>
-        {dates.map((date, i) => (
-          <WeekCell
-            key={date}
-            date={date}
-            initial={WEEKDAY_INITIALS[i]}
-            summary={weekDays?.[date]}
-            isSelected={date === selectedDate}
-            isToday={date === today}
-            isFuture={date > today}
-            onSelect={onSelectDate}
-          />
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mt-3">
-        <LegendItem color="white" label="Spoons used" />
-        <LegendItem color="#4F4178" label="Planned ahead" />
-        <LegendItem color="#E6C79A" label="Over budget" />
-        <LegendItem color="#DEC8DA" label="Reflected" dot />
-      </div>
-    </div>
-  );
-}
-
-function WeekCell({ date, initial, summary, isSelected, isToday, isFuture, onSelect }) {
+function DayCell({ date, initial, summary, isSelected, isToday, isFuture, onSelect, compact }) {
   const planned = !!summary && summary.planned > 0;
-  const over = planned && summary.budget > 0 && summary.spent > summary.budget;
   const ratio = planned && summary.budget > 0 ? Math.min(summary.spent / summary.budget, 1) : 0;
-  // a future day cannot have been reflected on, so it never shows the dot
-  const reflected = !!summary && summary.reflection != null && !isFuture;
-
-  const REFLECTION_WORDS = {
-    lighter: "lighter than planned",
-    about_right: "about right",
-    heavier: "heavier than planned",
-  };
-  const label = `${formatFullDate(date)}${
-    planned
-      ? `: ${summary.spent} of ${summary.budget} ${summary.budget === 1 ? "spoon" : "spoons"} ${isFuture ? "planned" : "used"}`
-      : ": nothing planned"
-  }${reflected ? `. You noted it felt ${REFLECTION_WORDS[summary.reflection]}` : ""}`;
-
-  const barColor = over ? "#E6C79A" : isFuture ? "#4F4178" : "white";
-
+  const reflected = !compact && !!summary && summary.reflection != null && !isFuture;
+  const fg = isSelected ? "onAccent" : isToday ? "accent" : "ink";
+  const barW = compact ? 16 : 22;
+  const barH = compact ? 3 : 4;
   return (
     <button
+      type="button"
       onClick={() => onSelect(date)}
-      aria-label={label}
-      aria-current={isSelected ? "date" : undefined}
-      title={label}
-      className="flex flex-col items-center justify-start gap-0.5 rounded-lg py-1.5 transition-all hover:opacity-80"
+      aria-label={cellLabel(date, summary, isFuture)}
+      aria-pressed={isSelected}
       style={{
-        minHeight: 72,
-        background: isSelected ? "rgba(255,255,255,0.9)" : "transparent",
-        border: isToday && !isSelected ? "1.5px solid #B7A6D9" : "1.5px solid transparent",
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: compact ? 3 : 4,
+        minHeight: compact ? size.touch : 72, padding: `${space[2]}px 0`, borderRadius: radius.segmentThumb,
+        border: "none", cursor: "pointer",
+        background: isSelected ? c("accent") : "transparent",
       }}
     >
-      <span style={{ fontSize: 12, lineHeight: 1, color: isSelected ? "rgba(124,107,174,0.75)" : "var(--text-secondary)" }}>
-        {initial}
-      </span>
-      <span
-        style={{
-          fontSize: 13,
-          lineHeight: 1.3,
-          color: isSelected ? "#7C6BAE" : planned ? "white" : "var(--text-secondary)",
-          fontWeight: isToday || isSelected ? 600 : 400,
-        }}
-      >
+      {initial ? <span style={text("footnote", isSelected ? "onAccent" : "ink2", { fontWeight: 600 })}>{initial}</span> : null}
+      <span style={text(compact ? "caption" : "cardTitle", fg, compact ? { fontWeight: isToday || isSelected ? 700 : 400 } : null)}>
         {Number(date.slice(8))}
       </span>
-      {planned && (
-        <>
-          <span style={{ fontSize: 12, lineHeight: 1.2, color: isSelected ? "#7C6BAE" : "rgba(255,255,255,0.85)" }}>
-            {summary.spent}/{summary.budget}
-          </span>
-          <span
-            style={{
-              width: 18, height: 3, borderRadius: 2, overflow: "hidden",
-              background: isSelected ? "rgba(124,107,174,0.25)" : "rgba(255,255,255,0.22)",
-            }}
-          >
-            <span
-              style={{
-                display: "block", height: "100%",
-                width: `${Math.max(Math.round(ratio * 100), 12)}%`,
-                background: isSelected && !over ? "#7C6BAE" : barColor,
-              }}
-            />
-          </span>
-        </>
-      )}
-      {reflected && (
-        <span style={{ width: 6, height: 6, borderRadius: 3, background: "#DEC8DA", marginTop: 2 }} />
-      )}
+      <span
+        aria-hidden="true"
+        style={{
+          width: barW, height: barH, borderRadius: 2, overflow: "hidden",
+          // the selected cell's track is the on-accent colour, faint, so it follows the theme
+          background: planned ? (isSelected ? `color-mix(in srgb, ${c("onAccent")} 35%, transparent)` : c("track")) : "transparent",
+        }}
+      >
+        {planned ? (
+          <span style={{ display: "block", height: "100%", width: `${Math.max(Math.round(ratio * 100), 12)}%`, background: isSelected ? c("onAccent") : c("accent") }} />
+        ) : null}
+      </span>
+      {reflected ? <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 3, background: c("control") }} /> : null}
     </button>
   );
 }
 
-function LegendItem({ color, label, dot }) {
+function RoundButton({ label, onPress, children }) {
   return (
-    <span className="flex items-center gap-1.5">
-      <span style={dot
-        ? { width: 6, height: 6, borderRadius: 3, background: color }
-        : { width: 12, height: 3, borderRadius: 2, background: color }} />
-      <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{label}</span>
-    </span>
+    <button
+      type="button"
+      onClick={onPress}
+      aria-label={label}
+      style={{
+        width: size.iconButton, height: size.iconButton, borderRadius: radius.round, flexShrink: 0,
+        border: "none", background: c("accentSoft"), color: c("accentSoftInk"), cursor: "pointer",
+        display: "inline-flex", alignItems: "center", justifyContent: "center",
+      }}
+    >
+      {children}
+    </button>
   );
 }
+
+const Arrow = ({ left }) => (
+  <span style={{ display: "inline-flex", transform: left ? "rotate(180deg)" : "none", color: c("accentSoftInk") }}><Chevron /></span>
+);
+
+/** Spent as pips, one per spoon of budget, or a bar above MAX_PIPS. One text alternative. */
+function SpoonPips({ spent, budget, label }) {
+  if (budget > MAX_PIPS) return <ProgressBar value={Math.min(spent, budget)} max={budget} label={label} />;
+  return (
+    <div role="img" aria-label={label} style={{ display: "flex", flexWrap: "wrap", gap: space[1] }}>
+      {Array.from({ length: budget }, (_, i) => (
+        <span key={i} style={{ width: 14, height: 14, borderRadius: 7, background: i < spent ? c("accent") : c("track") }} />
+      ))}
+    </div>
+  );
+}
+
+/** A labelled field row inside a ListGroup. */
+function FieldRow({ id, label, children, first }) {
+  return (
+    <div style={{ padding: `${space[5]}px ${space[7]}px`, borderTop: first ? "none" : `1px solid ${c("line")}`, display: "flex", flexDirection: "column", gap: space[2] }}>
+      <label htmlFor={id} style={text("caption", "ink2", { fontWeight: 600 })}>{label}</label>
+      {children}
+    </div>
+  );
+}
+
+const inputStyle = {
+  width: "100%", boxSizing: "border-box", minHeight: size.touch, padding: `0 ${space[5]}px`,
+  borderRadius: radius.button, border: `1px solid ${c("line")}`, background: c("bg"), color: c("ink"),
+  fontSize: 16, fontFamily: "inherit",
+};
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function SpoonCenterPage() {
@@ -554,15 +258,16 @@ export default function SpoonCenterPage() {
   const [day,          setDay]            = useState(null);
   const [entries,      setEntries]        = useState([]);
   const [activities,   setActivities]     = useState([]);
+  const [actsError,    setActsError]      = useState(false);
   const [baseline,     setBaseline]       = useState(null);
   const [loading,      setLoading]        = useState(true);
+  const [dayError,     setDayError]       = useState(false);
 
   // calendar: the month on screen, its per-day summaries, and whether it's open
   const [calMonth,     setCalMonth]       = useState(monthOf(todayDateStr()));
   // { month, days: { [date]: summary } } — the key travels with the map so a
   // map from the previous month is never mistaken for the one on screen
   const [monthDays,    setMonthDays]      = useState(null);
-  const [calOpen,      setCalOpen]        = useState(readCalOpenPref);
   const [calMode,      setCalMode]        = useState(readCalModePref);
   const [calWeekStart, setCalWeekStart]   = useState(() => weekStartOf(todayDateStr()));
   // { start, days: { [date]: summary } } — the key travels with the map so a
@@ -578,29 +283,48 @@ export default function SpoonCenterPage() {
   // the previous day's entries, offered as a starting point on an empty day
   const [prevEntries,  setPrevEntries]    = useState([]);
 
-  // modal visibility
+  // sheet visibility
   const [showAdd,        setShowAdd]        = useState(false);
   const [showBaseline,   setShowBaseline]   = useState(false);
   const [showBudgetEdit, setShowBudgetEdit] = useState(false);
+  const [editEntry,      setEditEntry]      = useState(null); // { entry, cost }
+  const [removeConfirm,  setRemoveConfirm]  = useState(false);
 
   // form state
   const [baselineInput, setBaselineInput] = useState("");
   const [budgetInput,   setBudgetInput]   = useState("");
-  const [customName,    setCustomName]    = useState("");
+  const [search,        setSearch]        = useState("");
   const [customCost,    setCustomCost]    = useState("");
   const [editingCosts,  setEditingCosts]  = useState(false);
 
+  // busy and error per action: every create has a busy state, so a double tap adds once
+  const [busy,       setBusy]       = useState(null); // "custom" | "bulk" | "budget" | "baseline" | "entry" | "note" | `add-${id}`
+  const [togglingId, setTogglingId] = useState(null);
+  const [sheetError, setSheetError] = useState("");
+  const [planError,  setPlanError]  = useState("");
+  const busyRef = useRef(null);
+  const begin = (key) => {
+    if (busyRef.current) return false;
+    busyRef.current = key;
+    setBusy(key);
+    return true;
+  };
+  const end = () => { busyRef.current = null; setBusy(null); };
+
   // first-visit tips come after the baseline question, never on top of it
   const tips = useScreenTips("spoons", {
-    blocked: loading || showBaseline || showAdd || showBudgetEdit || showNoteEditor || clearConfirm,
+    blocked: loading || showBaseline || showAdd || showBudgetEdit || showNoteEditor || clearConfirm || !!editEntry,
   });
 
   // loadDay's closure predates the month fetch, so it reads the map through a ref
   const monthDaysRef = useRef(null);
+  const daysCardRef = useRef(null);
 
   const baselinePromptedRef = useRef(false);
   // once per session: a removed auto-filled entry must not come back on revisit
   const autoFillDoneRef = useRef(false);
+  // the day the screen last asked for: a slower answer for another day is dropped
+  const dayRequestRef = useRef(0);
 
   // ── API helpers ─────────────────────────────────────────────────────────────
 
@@ -608,13 +332,18 @@ export default function SpoonCenterPage() {
     const res = await axios.get(`${API}/api/spoons/activities`, { headers: hdrs });
     const acts = res.data.activities || [];
     setActivities(acts);
+    setActsError(false);
     return acts;
   };
 
   const loadDay = async (date, acts = activities) => {
+    const request = ++dayRequestRef.current;
+    const current = () => request === dayRequestRef.current;
     setLoading(true);
+    setDayError(false);
     try {
       const res = await axios.get(`${API}/api/spoons/day?date=${date}`, { headers: hdrs });
+      if (!current()) return;
       setDay(res.data.day);
       setEntries(res.data.entries);
       const bl = res.data.baseline;
@@ -645,7 +374,7 @@ export default function SpoonCenterPage() {
           }
           if (created.length > 0) track("spoon_day_planned");
           currentEntries = created;
-          setEntries(created);
+          if (current()) setEntries(created);
         }
       }
 
@@ -663,21 +392,22 @@ export default function SpoonCenterPage() {
           known.month === monthOf(prevDate) &&
           !(known.days[prevDate]?.planned > 0);
         if (knownEmpty) {
-          setPrevEntries([]);
+          if (current()) setPrevEntries([]);
         } else {
           const prevRes = await axios.get(
             `${API}/api/spoons/day?date=${prevDate}`,
             { headers: hdrs },
           );
-          setPrevEntries(prevRes.data.entries || []);
+          if (current()) setPrevEntries(prevRes.data.entries || []);
         }
-      } else {
+      } else if (current()) {
         setPrevEntries([]);
       }
     } catch (err) {
       console.error("Failed to load day:", err);
+      if (current()) setDayError(true);
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
   };
 
@@ -689,6 +419,7 @@ export default function SpoonCenterPage() {
         acts = await loadActivities();
       } catch (err) {
         console.error("Load activities failed:", err);
+        setActsError(true); // the add sheet says so
       }
       loadDay(selectedDate, acts);
     })();
@@ -714,6 +445,7 @@ export default function SpoonCenterPage() {
         setMonthDays(next);
       } catch (err) {
         console.error("Month fetch failed:", err);
+        // an empty grid, never an error banner: the calendar is a convenience
         if (active) {
           const next = { month: calMonth, days: {} };
           monthDaysRef.current = next;
@@ -748,15 +480,6 @@ export default function SpoonCenterPage() {
     return () => { active = false; };
   }, [token, calWeekStart, selectedDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // remember whether the calendar is expanded between visits
-  useEffect(() => {
-    try {
-      localStorage.setItem(CAL_OPEN_KEY, calOpen ? "1" : "0");
-    } catch {
-      // private mode / storage disabled - the preference just won't stick
-    }
-  }, [calOpen]);
-
   // and which mode it was left in
   useEffect(() => {
     try {
@@ -772,49 +495,55 @@ export default function SpoonCenterPage() {
   // always follows the day being viewed
   const selectDate = (date) => {
     if (date === selectedDate) return;
+    setPlanError("");
     setSelectedDate(date);
     setCalMonth(monthOf(date));
     setCalWeekStart(weekStartOf(date));
   };
 
-  const moveDay = (delta) => {
-    const d = parseDateStr(selectedDate);
-    d.setDate(d.getDate() + delta);
-    selectDate(d.toLocaleDateString("en-CA"));
-  };
-
   // ── Reflection ──────────────────────────────────────────────────────────────
 
-  // Optimistic: the pill answers at once. A failure puts the old value back and
-  // says so quietly in the card, never red.
+  // Optimistic: the choice answers at once. A failure puts the old value back
+  // and says so where it happened.
   const saveReflection = async (body, optimistic) => {
-    if (!day) return;
+    if (!day) return false;
     const previous = { reflection: day.reflection ?? null, reflectionNote: day.reflectionNote ?? null };
     setReflectError("");
     setDay((d) => ({ ...d, ...optimistic }));
     try {
       const res = await axios.put(`${API}/api/spoons/day/${day.id}/reflection`, body, { headers: hdrs });
       setDay(res.data.day);
+      return true;
     } catch (err) {
       console.error("Reflection save failed:", err);
       setDay((d) => ({ ...d, ...previous }));
       setReflectError("Couldn't save that \u2014 try again in a moment.");
+      return false;
     }
   };
 
-  // no note key, so an existing note survives changing the answer
+  // no note key, so an existing note survives changing the answer; the chosen
+  // answer tapped again clears it, asking first when a note would go with it
   const pickReflection = (value) => {
-    if (!day || day.reflection === value) return;
+    if (!day) return;
+    if (day.reflection === value) {
+      if (day.reflectionNote) setClearConfirm(true);
+      else clearReflection();
+      return;
+    }
     saveReflection({ reflection: value }, { reflection: value });
   };
 
-  const saveReflectionNote = async () => {
-    const text = noteDraft.trim();
-    await saveReflection(
-      { reflection: day.reflection, reflectionNote: text || null },
-      { reflectionNote: text || null },
+  const saveReflectionNote = async (note = noteDraft) => {
+    if (!begin("note")) return;
+    const trimmed = note.trim();
+    const ok = await saveReflection(
+      { reflection: day.reflection, reflectionNote: trimmed || null },
+      { reflectionNote: trimmed || null },
     );
-    setShowNoteEditor(false);
+    end();
+    if (ok) setShowNoteEditor(false);
+    else setSheetError("Couldn't save that \u2014 try again in a moment.");
   };
 
   const clearReflection = async () => {
@@ -825,6 +554,9 @@ export default function SpoonCenterPage() {
   // ── Entry actions ───────────────────────────────────────────────────────────
 
   const toggleEntry = async (entry) => {
+    if (togglingId === entry.id) return;
+    setTogglingId(entry.id);
+    setPlanError("");
     try {
       const res = await axios.put(
         `${API}/api/spoons/entries/${entry.id}`,
@@ -834,22 +566,70 @@ export default function SpoonCenterPage() {
       setEntries((prev) => prev.map((e) => e.id === entry.id ? res.data.entry : e));
     } catch (err) {
       console.error("Toggle entry failed:", err);
+      setPlanError(ACTION_ERROR);
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const openEntry = (entry) => {
+    setSheetError("");
+    setEditEntry({ entry, cost: String(entry.cost) });
+  };
+
+  const saveEntryCost = async () => {
+    if (!editEntry) return;
+    const val = parseInt(editEntry.cost);
+    if (!val || val < 1) return;
+    if (!begin("entry")) return;
+    setSheetError("");
+    try {
+      const res = await axios.put(
+        `${API}/api/spoons/entries/${editEntry.entry.id}`,
+        { cost: val },
+        { headers: hdrs },
+      );
+      setEntries((prev) => prev.map((e) => (e.id === editEntry.entry.id ? res.data.entry : e)));
+      setEditEntry(null);
+    } catch (err) {
+      console.error("Save entry cost failed:", err);
+      setSheetError(ACTION_ERROR);
+    } finally {
+      end();
     }
   };
 
   const removeEntry = async (id) => {
+    setRemoveConfirm(false);
+    if (!begin("entry")) return;
+    setSheetError("");
     try {
       await axios.delete(`${API}/api/spoons/entries/${id}`, { headers: hdrs });
       setEntries((prev) => prev.filter((e) => e.id !== id));
+      setEditEntry(null);
     } catch (err) {
       console.error("Remove entry failed:", err);
+      setSheetError("Couldn't remove that. Please try again.");
+    } finally {
+      end();
     }
   };
 
-  // ── Add-modal actions ───────────────────────────────────────────────────────
+  // ── Add-sheet actions ───────────────────────────────────────────────────────
+
+  const openAdd = () => {
+    if (!day) return;
+    setSheetError("");
+    setSearch("");
+    setCustomCost("");
+    setEditingCosts(false);
+    setShowAdd(true);
+  };
 
   const addFromLibrary = async (activity) => {
     if (!day) return;
+    if (!begin(`add-${activity.id}`)) return;
+    setSheetError("");
     try {
       const res = await axios.post(
         `${API}/api/spoons/day/${day.id}/entries`,
@@ -862,21 +642,27 @@ export default function SpoonCenterPage() {
       setShowAdd(false);
     } catch (err) {
       console.error("Add from library failed:", err);
+      setSheetError(ACTION_ERROR);
+    } finally {
+      end();
     }
   };
 
   const addCustom = async () => {
-    if (!customName.trim() || !customCost || !day) return;
+    const name = search.trim();
+    if (!name || !customCost || !day) return;
+    if (!begin("custom")) return;
+    setSheetError("");
     try {
       // save to library so it's reusable
       const actRes = await axios.post(
         `${API}/api/spoons/activities`,
-        { name: customName.trim(), cost: parseInt(customCost) },
+        { name, cost: parseInt(customCost) },
         { headers: hdrs },
       );
       const act = actRes.data.activity;
       setActivities((prev) => [...prev, act]);
-      // then snapshot onto today
+      // then snapshot onto the day
       const entRes = await axios.post(
         `${API}/api/spoons/day/${day.id}/entries`,
         { name: act.name, cost: act.cost },
@@ -884,11 +670,14 @@ export default function SpoonCenterPage() {
       );
       if (entries.length === 0) track("spoon_day_planned");
       setEntries((prev) => [...prev, entRes.data.entry]);
-      setCustomName("");
+      setSearch("");
       setCustomCost("");
       setShowAdd(false);
     } catch (err) {
       console.error("Add custom failed:", err);
+      setSheetError(ACTION_ERROR);
+    } finally {
+      end();
     }
   };
 
@@ -905,6 +694,7 @@ export default function SpoonCenterPage() {
       setActivities((prev) => prev.map((a) => a.id === id ? res.data.activity : a));
     } catch (err) {
       console.error("Save activity cost failed:", err);
+      setSheetError(ACTION_ERROR);
     }
   };
 
@@ -914,6 +704,7 @@ export default function SpoonCenterPage() {
       setActivities((prev) => prev.filter((a) => a.id !== id));
     } catch (err) {
       console.error("Archive activity failed:", err);
+      setSheetError(ACTION_ERROR);
     }
   };
 
@@ -927,6 +718,7 @@ export default function SpoonCenterPage() {
       setActivities((prev) => prev.map((a) => (a.id === act.id ? res.data.activity : a)));
     } catch (err) {
       console.error("Toggle pin failed:", err);
+      setSheetError(ACTION_ERROR);
     }
   };
 
@@ -934,6 +726,8 @@ export default function SpoonCenterPage() {
   // on it - shared by "copy the previous day" and "add my routine"
   const addEntries = async (items) => {
     if (!day || items.length === 0) return;
+    if (!begin("bulk")) return;
+    setPlanError("");
     try {
       const existing = new Set(entries.map((e) => e.name));
       const created = [];
@@ -950,6 +744,9 @@ export default function SpoonCenterPage() {
       if (created.length > 0) setEntries((prev) => [...prev, ...created]);
     } catch (err) {
       console.error("Bulk add failed:", err);
+      setPlanError(ACTION_ERROR);
+    } finally {
+      end();
     }
   };
 
@@ -963,23 +760,38 @@ export default function SpoonCenterPage() {
 
   // ── Baseline & budget ───────────────────────────────────────────────────────
 
+  const openBaseline = () => {
+    setSheetError("");
+    setShowBudgetEdit(false);
+    setBaselineInput(baseline != null ? String(baseline) : "");
+    setShowBaseline(true);
+  };
+
   const saveBaseline = async () => {
     const val = parseInt(baselineInput);
     if (!val || val < 1) return;
+    if (!begin("baseline")) return;
+    setSheetError("");
     try {
       await axios.put(`${API}/api/spoons/baseline`, { baseline: val }, { headers: hdrs });
       setBaseline(val);
       setShowBaseline(false);
+      end();
       await loadDay(selectedDate);
+      return;
     } catch (err) {
       console.error("Save baseline failed:", err);
+      setSheetError(ACTION_ERROR);
     }
+    end();
   };
 
   const saveBudget = async () => {
     if (!day) return;
     const val = parseInt(budgetInput);
     if (!val || val < 1) return;
+    if (!begin("budget")) return;
+    setSheetError("");
     try {
       const res = await axios.put(
         `${API}/api/spoons/day/${day.id}`,
@@ -990,6 +802,9 @@ export default function SpoonCenterPage() {
       setShowBudgetEdit(false);
     } catch (err) {
       console.error("Save budget failed:", err);
+      setSheetError(ACTION_ERROR);
+    } finally {
+      end();
     }
   };
 
@@ -1003,36 +818,19 @@ export default function SpoonCenterPage() {
   const isFuture = selectedDate > today;
   const pinnedActivities = activities.filter((a) => a.pinned);
 
-  // library sorted routine-first, then alphabetical
-  const sortedActivities = [...activities].sort((a, b) => {
-    if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
-    return a.name.localeCompare(b.name);
-  });
-  const hasPinned = sortedActivities.some((a) => a.pinned);
+  // library sorted routine-first, then alphabetical, narrowed by the search
+  const query = search.trim().toLowerCase();
+  const sortedActivities = [...activities]
+    .sort((a, b) => {
+      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    })
+    .filter((a) => !query || a.name.toLowerCase().includes(query));
+  const routineRows = sortedActivities.filter((a) => a.pinned);
+  const otherRows = sortedActivities.filter((a) => !a.pinned);
 
   // the grid draws the fetched month, with the day being viewed overlaid from
   // live state so edits land in its cell without waiting for a refetch
-  const calendarDays =
-    monthDays && monthDays.month === calMonth
-      ? day && day.date === selectedDate && monthOf(selectedDate) === calMonth
-        ? {
-            ...monthDays.days,
-            [selectedDate]: {
-              date: selectedDate,
-              budget: day.budget,
-              budgetEdited: day.budgetEdited,
-              spent,
-              planned: entries.length,
-              completed: entries.filter((e) => e.completed).length,
-              reflection: day.reflection ?? null,
-              hasNote: !!(day.reflectionNote && day.reflectionNote.trim()),
-            },
-          }
-        : monthDays.days
-      : null;
-
-  // the selected day's cell is drawn from live state, so a reflection or a
-  // completed activity shows in the strip without waiting for a refetch
   const liveCell = day && day.date === selectedDate
     ? {
         date: selectedDate,
@@ -1046,12 +844,25 @@ export default function SpoonCenterPage() {
       }
     : null;
 
+  const calendarDays =
+    monthDays && monthDays.month === calMonth
+      ? liveCell && monthOf(selectedDate) === calMonth
+        ? { ...monthDays.days, [selectedDate]: liveCell }
+        : monthDays.days
+      : null;
+
   const weekCells =
     weekDays && weekDays.start === calWeekStart
       ? liveCell && selectedDate >= calWeekStart && selectedDate <= shiftDateStr(calWeekStart, 6)
         ? { ...weekDays.days, [selectedDate]: liveCell }
         : weekDays.days
       : null;
+
+  // this week's totals, for the row at the bottom (only when this week is the one loaded)
+  const thisWeekStart = weekStartOf(today);
+  const thisWeekTotals = weekCells && calWeekStart === thisWeekStart
+    ? Object.values(weekCells).reduce((t, d) => ({ spent: t.spent + (d.spent || 0), budget: t.budget + (d.budget || 0) }), { spent: 0, budget: 0 })
+    : null;
 
   /**
    * Never for a future day. For today, only from the evening — or already, if
@@ -1064,697 +875,554 @@ export default function SpoonCenterPage() {
     if (selectedDate === today) return new Date().getHours() >= REFLECTION_OPENS_HOUR;
     return entries.length > 0;
   })();
+  const reflectionQuestion = selectedDate === today ? "How did today actually go?" : "How did this day actually go?";
+
+  // the budget card's words: spent over budget, in the day's own tense
+  const budget = day?.budget ?? 0;
+  const left = Math.max(budget - spent, 0);
+  const countLine = over
+    ? `You used ${spent} of ${budget}.`
+    : isFuture
+      ? `${left} left to plan.`
+      : isPast
+        ? `You used ${spent} of ${budget}.`
+        : `${left} left for the rest of today.`;
+
+  const planTitle = isToday ? "Today's plan" : isFuture ? `Plan for ${weekdayOf(selectedDate)}` : `What ${weekdayOf(selectedDate)} held`;
+
+
+  const weekValue = thisWeekTotals && thisWeekTotals.budget > 0 ? `${thisWeekTotals.spent} of ${thisWeekTotals.budget} used` : undefined;
+
+  const showThisWeek = () => {
+    setCalMode("week");
+    setCalWeekStart(thisWeekStart);
+    daysCardRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  };
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <div
-      className="min-h-screen"
-      style={{
-        background: "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
-        position: "relative",
-        overflowX: "hidden",
-      }}
-    >
-      {/* Background blobs */}
-      <div className="absolute rounded-full opacity-20" style={{ width: "300px", height: "300px", background: "#5C4E8A", filter: "blur(80px)", top: "-50px", left: "-100px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "250px", height: "250px", background: "#DEC8DA", filter: "blur(70px)", top: "200px", right: "-80px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "280px", height: "280px", background: "#9B8EC4", filter: "blur(75px)", bottom: "300px", left: "-50px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "200px", height: "200px", background: "#C4A8C0", filter: "blur(60px)", bottom: "100px", right: "-30px", pointerEvents: "none" }} />
+    <Screen wash>
+      <LargeTitle title="Spoons" />
 
-      {/* Header */}
-      <div className="relative z-20">
-        <PageHeader
-          title="Spoon Center"
-          actions={
-            <>
-              <button
-                onClick={() => { setShowAdd(true); setEditingCosts(false); }}
-                disabled={!day}
-                className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 hover:opacity-90 disabled:opacity-40"
-                style={{ background: "rgba(255,255,255,0.25)", color: "white", border: "1px solid rgba(255,255,255,0.4)" }}
+      {/* ── Days ─────────────────────────────────────────────────────────── */}
+      <div ref={daysCardRef} data-tip="spoons.calendar">
+        <Card>
+          <div style={{ display: "flex", flexDirection: "column", gap: space[5] }}>
+            <div style={{ display: "flex", alignItems: "center", gap: space[3] }}>
+              <RoundButton
+                label={calMode === "week" ? "Previous week" : "Previous month"}
+                onPress={() => (calMode === "week"
+                  ? setCalWeekStart((w) => shiftDateStr(w, -7))
+                  : setCalMonth((m) => shiftMonth(m, -1)))}
               >
-                <FiPlus size={14} /> Add
-              </button>
+                <Arrow left />
+              </RoundButton>
+              <h2 style={text("cardTitle", "ink", { flex: 1, textAlign: "center" })}>
+                {calMode === "week" ? formatWeekLabel(calWeekStart) : formatMonthLabel(calMonth)}
+              </h2>
+              <RoundButton
+                label={calMode === "week" ? "Next week" : "Next month"}
+                onPress={() => (calMode === "week"
+                  ? setCalWeekStart((w) => shiftDateStr(w, 7))
+                  : setCalMonth((m) => shiftMonth(m, 1)))}
+              >
+                <Arrow />
+              </RoundButton>
+            </div>
+
+            <>
+                {/* Week | Month. One card, two modes: the card owns day selection and the live overlay. */}
+                <SegmentedControl
+                  label="View"
+                  options={[{ value: "week", label: "Week" }, { value: "month", label: "Month" }]}
+                  value={calMode}
+                  onChange={setCalMode}
+                />
+                {calMode === "week" ? (
+                  <>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: space[1], opacity: weekCells ? 1 : 0.5 }}>
+                      {Array.from({ length: 7 }, (_, i) => shiftDateStr(calWeekStart, i)).map((date, i) => (
+                        <DayCell
+                          key={date}
+                          date={date}
+                          initial={WEEKDAY_INITIALS[i]}
+                          summary={weekCells?.[date]}
+                          isSelected={date === selectedDate}
+                          isToday={date === today}
+                          isFuture={date > today}
+                          onSelect={selectDate}
+                        />
+                      ))}
+                    </div>
+                    <p style={text("footnote", "ink2")}>A dot means you noted how the day felt.</p>
+                  </>
+                ) : (
+                  <div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", marginBottom: space[1] }} aria-hidden="true">
+                      {WEEKDAY_INITIALS.map((w, i) => (
+                        <span key={i} style={text("footnote", "ink2", { fontWeight: 600, textAlign: "center" })}>{w}</span>
+                      ))}
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2, opacity: calendarDays ? 1 : 0.5 }}>
+                      {buildMonthGrid(calMonth).map((date, i) =>
+                        date ? (
+                          <DayCell
+                            key={date}
+                            compact
+                            date={date}
+                            summary={calendarDays?.[date]}
+                            isSelected={date === selectedDate}
+                            isToday={date === today}
+                            isFuture={date > today}
+                            onSelect={selectDate}
+                          />
+                        ) : (
+                          <span key={`pad-${i}`} />
+                        ),
+                      )}
+                    </div>
+                  </div>
+                )}
             </>
-          }
-        />
+          </div>
+        </Card>
       </div>
 
-      {/* Main content */}
-      <div
-        className="relative z-10 p-6 pb-20 flex flex-col gap-4"
-        style={{ maxWidth: "1024px", margin: "0 auto", width: "100%" }}
-      >
-        {/* Date selector */}
-        <div className="flex items-center justify-center gap-3">
-          <button
-            onClick={() => moveDay(-1)}
-            aria-label="Previous day"
-            className="p-2 rounded-full hover:opacity-70 transition-opacity"
-            style={{ background: "rgba(255,255,255,0.2)" }}
-          >
-            <FiChevronLeft size={16} color="white" />
-          </button>
-          <span
-            className="text-white font-medium text-sm"
-            style={{ minWidth: 128, textAlign: "center" }}
-          >
-            {formatDateLabel(selectedDate)}
-          </span>
-          <button
-            onClick={() => moveDay(1)}
-            aria-label="Next day"
-            className="p-2 rounded-full hover:opacity-70 transition-opacity"
-            style={{ background: "rgba(255,255,255,0.2)" }}
-          >
-            <FiChevronRight size={16} color="white" />
-          </button>
-          {!isToday && (
-            <button
-              onClick={() => selectDate(today)}
-              className="px-3 py-1 rounded-full text-xs hover:opacity-80 transition-opacity"
-              style={{ background: "rgba(255,255,255,0.25)", color: "white", border: "1px solid rgba(255,255,255,0.4)" }}
-            >
-              Today
-            </button>
-          )}
-        </div>
-
-        {loading || !day ? (
-          <div className="flex flex-col items-center justify-center py-10 gap-3 rounded-2xl surface-panel">
-            <div
-              className="w-8 h-8 rounded-full border-2 animate-spin"
-              style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }}
-            />
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>Loading…</p>
-          </div>
-        ) : (
-          <>
-            {/* Budget ring card */}
-            <div
-              data-tip="spoons.ring"
-              className="rounded-2xl p-6 flex flex-col items-center gap-3 surface-panel"
-            >
-              <BudgetRing spent={spent} budget={day.budget} />
-              {isToday &&
-                day.budgetEdited === false &&
-                baseline != null &&
-                day.budget !== baseline && (
-                  <p className="text-xs text-center" style={{ color: "var(--text-secondary)" }}>
-                    Adjusted from your baseline ({baseline}) after today's check-in
-                  </p>
-                )}
-              {isFuture && day.budgetEdited === false && (
-                <p className="text-xs text-center" style={{ color: "var(--text-secondary)" }}>
-                  Planning ahead — this budget will adjust once you check in that day.
-                </p>
-              )}
-              <button
-                onClick={() => { setBudgetInput(String(day.budget)); setShowBudgetEdit(true); }}
-                className="text-xs hover:opacity-80 transition-opacity"
-                style={{ color: "var(--text-secondary)", textDecoration: "underline" }}
-              >
-                {isToday ? "Adjust today's budget" : "Adjust this day's budget"}
-              </button>
-            </div>
-          </>
-        )}
-
-        {/* Calendar — outside the day's loading branch so switching days never
-            takes the grid away mid-navigation */}
-        <div
-          data-tip="spoons.calendar"
-          className="rounded-2xl px-5 py-4 surface-panel"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <button
-              onClick={() => setCalOpen((v) => !v)}
-              aria-expanded={calOpen}
-              className="flex-1 flex items-center justify-between gap-2 hover:opacity-80 transition-opacity text-left"
-            >
-              <span className="text-sm text-white">Calendar</span>
-              {!calOpen && (
-                <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                  {calMode === "week" ? formatWeekLabel(calWeekStart) : formatMonthLabel(calMonth)}
-                </span>
-              )}
-            </button>
-
-            {/* Week | Month. One card, two modes: the card already owns
-                collapse, day selection and the live overlay. */}
-            {calOpen && (
-              <div
-                className="flex rounded-full p-0.5"
-                style={{ background: "rgba(255,255,255,0.15)" }}
-                role="group"
-                aria-label="Calendar mode"
-              >
-                {[["week", "Week"], ["month", "Month"]].map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    onClick={() => setCalMode(mode)}
-                    aria-pressed={calMode === mode}
-                    className="px-4 rounded-full text-xs transition-all"
-                    style={{
-                      minHeight: 44,
-                      background: calMode === mode ? "white" : "transparent",
-                      color: calMode === mode ? "#7C6BAE" : "var(--text-secondary)",
-                      fontWeight: calMode === mode ? 700 : 400,
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <button
-              onClick={() => setCalOpen((v) => !v)}
-              aria-expanded={calOpen}
-              aria-label={calOpen ? "Collapse calendar" : "Expand calendar"}
-              className="p-2 hover:opacity-80 transition-opacity"
-            >
-              {calOpen
-                ? <FiChevronUp size={16} color="rgba(255,255,255,0.7)" />
-                : <FiChevronDown size={16} color="rgba(255,255,255,0.7)" />}
-            </button>
-          </div>
-          {calOpen && (
-            <>
-              <div className="mt-3">
-                {calMode === "week" ? (
-                  <WeekStrip
-                    weekStart={calWeekStart}
-                    weekDays={weekCells}
-                    selectedDate={selectedDate}
-                    today={today}
-                    loading={!weekCells}
-                    onSelectDate={selectDate}
-                    onMoveWeek={(delta) => setCalWeekStart((w) => shiftDateStr(w, delta * 7))}
-                    onJumpToWeek={() => setCalWeekStart(weekStartOf(today))}
+      {dayError ? (
+        <Card>
+          <p style={text("secondary", "ink3", { marginBottom: space[5] })}>{LOAD_ERROR}</p>
+          <Button kind="soft" label="Try again" onPress={() => loadDay(selectedDate)} />
+        </Card>
+      ) : loading || !day ? (
+        <Card>
+          <p role="status" style={text("secondary", "ink2")}>Loading…</p>
+        </Card>
+      ) : (
+        <>
+          {/* ── Budget ─────────────────────────────────────────────────── */}
+          <div data-tip="spoons.ring">
+            <Card>
+              <div style={{ display: "flex", flexDirection: "column", gap: space[5] }}>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: space[5] }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={text("display")}>{spent}</p>
+                    <p style={text("cardTitle", "ink2", { fontWeight: 400 })}>
+                      of {spoons(budget)} {isFuture ? "planned" : "used"}
+                    </p>
+                  </div>
+                  <Button
+                    kind="text"
+                    label="Change"
+                    accessibilityLabel={isToday ? "Change today's budget" : "Change this day's budget"}
+                    onPress={() => { setSheetError(""); setBudgetInput(String(day.budget)); setShowBudgetEdit(true); }}
                   />
-                ) : (
-                  <MonthCalendar
-                    month={calMonth}
-                    monthDays={calendarDays}
-                    selectedDate={selectedDate}
-                    today={today}
-                    loading={!calendarDays}
-                    onSelectDate={selectDate}
-                    onMoveMonth={(delta) => setCalMonth((m) => shiftMonth(m, delta))}
-                    onJumpToMonth={() => setCalMonth(monthOf(today))}
-                  />
-                )}
-              </div>
-            </>
-          )}
-        </div>
+                </div>
 
-        {loading || !day ? null : (
-          <>
-            {/* Over-budget nudge */}
-            {over && (
-              <div
-                className="rounded-2xl px-5 py-4 surface-panel"
-              >
-                <p className="text-sm" style={{ color: "#DEC8DA" }}>
-                  That's a fuller day than usual — anything that can wait until tomorrow?
-                </p>
-              </div>
-            )}
+                <SpoonPips spent={spent} budget={budget} label={countLine} />
 
-            {/* Activity list */}
-            <div
-              data-tip="spoons.activities"
-              className="rounded-2xl overflow-hidden surface-panel"
-            >
-              {entries.length === 0 ? (
-                <div className="px-5 py-8 flex flex-col items-center gap-4 text-center">
-                  <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
+                  <p style={text("secondary", "ink2")}>{countLine}</p>
+                  {over ? (
+                    <p style={text("secondary", "ink3")}>
+                      That&apos;s a fuller day than usual — anything that can wait until tomorrow?
+                    </p>
+                  ) : null}
+                  {isToday && day.budgetEdited === false && baseline != null && day.budget !== baseline ? (
+                    <p style={text("caption", "ink2")}>Adjusted from your baseline ({baseline}) after today&apos;s check-in</p>
+                  ) : null}
+                  {isFuture && day.budgetEdited === false ? (
+                    <p style={text("caption", "ink2")}>Planning ahead — this budget will adjust once you check in that day.</p>
+                  ) : null}
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          {/* ── The plan ───────────────────────────────────────────────── */}
+          <SectionHeading title={planTitle} action="Add" onAction={openAdd} />
+          <div data-tip="spoons.activities">
+            {entries.length === 0 ? (
+              <Card>
+                <div style={{ display: "flex", flexDirection: "column", gap: space[5], alignItems: "flex-start" }}>
+                  <p style={text("secondary", "ink3")}>
                     {isPast
                       ? "Nothing was planned for this day — you can still fill it in."
                       : isFuture
                         ? `Nothing planned for ${formatDateLabel(selectedDate)} yet — sketch the day out ahead of time.`
                         : "No activities planned yet — add the first one for your day."}
                   </p>
-                  <button
-                    onClick={() => { setShowAdd(true); setEditingCosts(false); }}
-                    className="px-6 py-2.5 rounded-full text-sm font-medium transition-all hover:opacity-90"
-                    style={{ background: "white", color: "#7C6BAE" }}
-                  >
-                    + Add activity
-                  </button>
-                  {/* the auto-plan only runs for today, so any other day gets the
-                      routine on request instead */}
-                  {!isToday && pinnedActivities.length > 0 && (
-                    <button
-                      onClick={addRoutine}
-                      className="px-5 py-2 rounded-full text-sm transition-all hover:opacity-90"
-                      style={{
-                        background: "rgba(255,255,255,0.15)",
-                        color: "rgba(255,255,255,0.85)",
-                        border: "1px solid rgba(255,255,255,0.3)",
-                      }}
-                    >
-                      Add my routine ({pinnedActivities.length}{" "}
-                      {pinnedActivities.length === 1 ? "activity" : "activities"})
-                    </button>
-                  )}
-                  {prevEntries.length > 0 && (
-                    <button
-                      onClick={copyPreviousDay}
-                      className="px-5 py-2 rounded-full text-sm transition-all hover:opacity-90"
-                      style={{
-                        background: "rgba(255,255,255,0.15)",
-                        color: "rgba(255,255,255,0.85)",
-                        border: "1px solid rgba(255,255,255,0.3)",
-                      }}
-                    >
-                      Copy {isToday ? "yesterday's" : "the day before's"} plan (
-                      {prevEntries.length}{" "}
-                      {prevEntries.length === 1 ? "activity" : "activities"})
-                    </button>
-                  )}
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: space[3] }}>
+                    <Button kind="soft" label="Add an activity" onPress={openAdd} />
+                    {/* the auto-plan only runs for today, so any other day gets the routine on request */}
+                    {!isToday && pinnedActivities.length > 0 ? (
+                      <Button
+                        kind="soft"
+                        label={`Add my routine (${pinnedActivities.length} ${pinnedActivities.length === 1 ? "activity" : "activities"})`}
+                        busy={busy === "bulk"}
+                        busyLabel="Adding…"
+                        onPress={addRoutine}
+                      />
+                    ) : null}
+                    {prevEntries.length > 0 ? (
+                      <Button
+                        kind="soft"
+                        label={`Copy ${isToday ? "yesterday's" : "the day before's"} plan (${prevEntries.length} ${prevEntries.length === 1 ? "activity" : "activities"})`}
+                        busy={busy === "bulk"}
+                        busyLabel="Adding…"
+                        onPress={copyPreviousDay}
+                      />
+                    ) : null}
+                  </div>
                 </div>
-              ) : (
-                <>
-                  {entries.map((entry, idx) => (
-                    <div
-                      key={entry.id}
-                      className="flex items-center gap-3 px-4 py-3 transition-opacity"
+              </Card>
+            ) : (
+              <ListGroup>
+                {entries.map((entry, idx) => (
+                  <div
+                    key={entry.id}
+                    style={{ display: "flex", alignItems: "center", borderTop: idx === 0 ? "none" : `1px solid ${c("line")}` }}
+                  >
+                    {/* the checkbox ticks it; the rest of the row opens it */}
+                    <label style={{ width: size.touch + space[5], minHeight: size.row, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={entry.completed}
+                        onChange={() => toggleEntry(entry)}
+                        aria-label={`${entry.name}, ${entry.completed ? "done" : "not done"}`}
+                        style={{ width: 22, height: 22, accentColor: c("accent"), cursor: "pointer", margin: 0 }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => openEntry(entry)}
+                      aria-label={`${entry.name}, ${spoons(entry.cost)}. Change`}
                       style={{
-                        borderBottom: idx < entries.length - 1 ? "1px solid rgba(255,255,255,0.1)" : undefined,
-                        opacity: entry.completed ? 0.5 : 1,
+                        flex: 1, minWidth: 0, minHeight: size.row, display: "flex", alignItems: "center", gap: space[5],
+                        padding: `${space[3]}px ${space[7]}px ${space[3]}px 0`, border: "none", background: "none",
+                        textAlign: "left", cursor: "pointer", font: "inherit",
                       }}
                     >
-                      {/* Check toggle */}
-                      <button role="checkbox" aria-checked={entry.completed} aria-label={entry.name}
-                        onClick={() => toggleEntry(entry)}
-                        className="flex-shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all duration-200"
-                        style={{
-                          borderColor: entry.completed ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.35)",
-                          background: entry.completed ? "rgba(255,255,255,0.18)" : "transparent",
-                        }}
-                      >
-                        {entry.completed && <FiCheck size={12} color="white" />}
-                      </button>
-
-                      {/* Name + cost */}
-                      <div className="flex-1 min-w-0">
-                        <span
-                          className="text-sm"
-                          style={{
-                            color: "white",
-                            textDecoration: entry.completed ? "line-through" : "none",
-                          }}
-                        >
-                          {entry.name}
-                        </span>
-                        <span className="text-xs ml-2" style={{ color: "var(--text-secondary)" }}>
-                          · {entry.cost}
-                        </span>
-                      </div>
-
-                      {/* Remove */}
-                      <button aria-label={`Remove ${entry.name}`}
-                        onClick={() => removeEntry(entry.id)}
-                        className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center hover:opacity-75 transition-opacity"
-                        style={{ background: "rgba(255,255,255,0.15)" }}
-                      >
-                        <FiX size={11} color="rgba(255,255,255,0.7)" />
-                      </button>
-                    </div>
-                  ))}
-
-                  {/* Add-more row */}
-                  <div className="px-4 py-3" style={{ borderTop: "1px solid rgba(255,255,255,0.1)" }}>
-                    <button
-                      onClick={() => { setShowAdd(true); setEditingCosts(false); }}
-                      className="w-full py-2 rounded-full text-sm font-medium transition-all hover:opacity-90"
-                      style={{ background: "white", color: "#7C6BAE" }}
-                    >
-                      + Add activity
+                      <span style={text("bodyStrong", entry.completed ? "ink2" : "ink", { flex: 1, minWidth: 0 })}>{entry.name}</span>
+                      <span style={text("secondary", "ink2")}>{spoons(entry.cost)}</span>
+                      <Chevron />
                     </button>
                   </div>
-                </>
-              )}
-            </div>
-
-            {/* ── End-of-day reflection ────────────────────────────────────── */}
-            {showReflection && (
-              <div
-                className="rounded-2xl px-5 py-4 flex flex-col gap-3 surface-panel"
-                data-tip="spoons.reflection"
-              >
-                <div>
-                  <p className="text-white" style={{ fontSize: 15 }}>
-                    {selectedDate === today ? "How did today actually go?" : "How did this day actually go?"}
-                  </p>
-                  <p style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
-                    One tap is enough. Only you see this.
-                  </p>
-                </div>
-
-                <div
-                  role="radiogroup"
-                  aria-label={selectedDate === today ? "How did today actually go?" : "How did this day actually go?"}
-                  className="flex flex-wrap gap-2"
-                >
-                  {REFLECTION_CHOICES.map((choice) => {
-                    const selected = day.reflection === choice.value;
-                    return (
-                      <button
-                        key={choice.value}
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => pickReflection(choice.value)}
-                        className="px-4 rounded-full text-sm transition-all hover:opacity-90"
-                        style={{
-                          minHeight: 44,
-                          background: selected ? "white" : "rgba(255,255,255,0.12)",
-                          border: "1px solid rgba(255,255,255,0.18)",
-                          color: selected ? "#7C6BAE" : "white",
-                          fontWeight: selected ? 700 : 400,
-                        }}
-                      >
-                        {choice.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {day.reflection && (
-                  <>
-                    {day.reflectionNote && (
-                      <p style={{ fontSize: 13, color: "var(--text-secondary)", whiteSpace: "pre-line" }}>
-                        {day.reflectionNote}
-                      </p>
-                    )}
-                    <div className="flex items-center gap-4">
-                      <button
-                        onClick={() => { setNoteDraft(day.reflectionNote || ""); setShowNoteEditor(true); }}
-                        className="text-xs underline hover:opacity-80 transition-opacity"
-                        style={{ color: "var(--text-secondary)", minHeight: 44 }}
-                      >
-                        {day.reflectionNote ? "Edit note" : "Add a note"}
-                      </button>
-                      <button
-                        onClick={() => (day.reflectionNote ? setClearConfirm(true) : clearReflection())}
-                        className="text-xs underline hover:opacity-80 transition-opacity"
-                        style={{ color: "var(--text-secondary)", minHeight: 44 }}
-                      >
-                        Clear
-                      </button>
-                    </div>
-                  </>
-                )}
-
-                {reflectError && (
-                  <p style={{ fontSize: 12, color: "#DEC8DA" }}>{reflectError}</p>
-                )}
-              </div>
+                ))}
+              </ListGroup>
             )}
-          </>
-        )}
-      </div>
-
-      {/* ── Reflection note editor ──────────────────────────────────────────── */}
-      {showNoteEditor && (
-        <FormModal
-          open
-          onClose={() => setShowNoteEditor(false)}
-          title="A note about this day"
-          footer={
-            <ModalFooter
-              onCancel={() => setShowNoteEditor(false)}
-              onSave={saveReflectionNote}
-              canSave={noteDraft.length <= REFLECTION_NOTE_MAX}
-            />
-          }
-        >
-          <div className="pb-1">
-            <label htmlFor="reflection-note" className={labelClass}>
-              Note (optional)
-            </label>
-            <textarea
-              id="reflection-note"
-              rows={3}
-              maxLength={REFLECTION_NOTE_MAX}
-              value={noteDraft}
-              onChange={(e) => setNoteDraft(e.target.value)}
-              placeholder="What made it lighter or heavier?"
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
-              style={frostedInput}
-            />
-            {noteDraft.length >= REFLECTION_COUNTER_FROM && (
-              <p className="text-xs text-right mt-1 text-white/80" aria-live="polite">
-                {noteDraft.length}/{REFLECTION_NOTE_MAX}
-              </p>
-            )}
+            {planError ? <p role="alert" style={text("caption", "caution", { fontWeight: 600, marginTop: space[2], paddingInline: space[7] })}>{planError}</p> : null}
           </div>
-        </FormModal>
+
+          {/* ── End-of-day reflection ──────────────────────────────────── */}
+          {showReflection ? (
+            <div data-tip="spoons.reflection">
+              <Card>
+                <div style={{ display: "flex", flexDirection: "column", gap: space[5] }}>
+                  <div>
+                    <h2 style={text("cardTitle")}>{reflectionQuestion}</h2>
+                    <p style={text("caption", "ink2", { marginTop: space[1] })}>One tap is enough. Only you see this.</p>
+                  </div>
+                  <div role="group" aria-label={reflectionQuestion} style={{ display: "flex", flexWrap: "wrap", gap: space[3] }}>
+                    {REFLECTION_CHOICES.map((choice) => (
+                      <Button
+                        key={choice.value}
+                        kind="soft"
+                        label={choice.label}
+                        pressed={day.reflection === choice.value}
+                        onPress={() => pickReflection(choice.value)}
+                      />
+                    ))}
+                  </div>
+                  {day.reflection ? (
+                    <div style={{ display: "flex", flexDirection: "column", gap: space[2], alignItems: "flex-start" }}>
+                      {day.reflectionNote ? (
+                        <p style={text("secondary", "ink3", { whiteSpace: "pre-line" })}>{day.reflectionNote}</p>
+                      ) : null}
+                      <Button
+                        kind="text"
+                        label={day.reflectionNote ? "Edit note" : "Add a note"}
+                        onPress={() => { setSheetError(""); setNoteDraft(day.reflectionNote || ""); setShowNoteEditor(true); }}
+                      />
+                    </div>
+                  ) : null}
+                  {reflectError ? <p role="alert" style={text("caption", "caution", { fontWeight: 600 })}>{reflectError}</p> : null}
+                </div>
+              </Card>
+            </div>
+          ) : null}
+
+          {/* ── This week ──────────────────────────────────────────────── */}
+          <ListGroup>
+            <ListRow
+              first
+              label="This week"
+              value={weekValue}
+              chevron
+              accessibilityLabel={`This week${weekValue ? `, ${weekValue}` : ""}. Show it`}
+              onPress={showThisWeek}
+            />
+          </ListGroup>
+        </>
       )}
 
+      {/* ── Reflection note ─────────────────────────────────────────────── */}
+      {showNoteEditor ? (
+        <Sheet
+          visible
+          title="Note"
+          onCancel={() => setShowNoteEditor(false)}
+          onSave={() => saveReflectionNote()}
+          canSave={noteDraft.length <= REFLECTION_NOTE_MAX}
+          busy={busy === "note"}
+          error={sheetError}
+        >
+          <ListGroup>
+            <FieldRow id="reflection-note" label="Note (optional)" first>
+              <textarea
+                id="reflection-note"
+                aria-label="Note (optional)"
+                rows={3}
+                maxLength={REFLECTION_NOTE_MAX}
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                placeholder="What made it lighter or heavier?"
+                style={{ ...inputStyle, padding: space[5], resize: "none" }}
+              />
+              {noteDraft.length >= REFLECTION_COUNTER_FROM ? (
+                <p aria-live="polite" style={text("caption", "ink2", { textAlign: "right" })}>{noteDraft.length}/{REFLECTION_NOTE_MAX}</p>
+              ) : null}
+            </FieldRow>
+          </ListGroup>
+          {day?.reflectionNote ? (
+            <Button kind="destructive" label="Remove note" onPress={() => saveReflectionNote("")} />
+          ) : null}
+        </Sheet>
+      ) : null}
+
       <ConfirmDialog
-        open={clearConfirm}
-        onCancel={() => setClearConfirm(false)}
-        onConfirm={clearReflection}
+        visible={clearConfirm}
         title="Clear this reflection?"
         message="Your note for this day will be removed too."
         confirmLabel="Clear"
         cancelLabel="Keep"
+        destructive
+        onCancel={() => setClearConfirm(false)}
+        onConfirm={clearReflection}
       />
 
-      {/* ── Add Activity modal ──────────────────────────────────────────────── */}
-      {showAdd && (
-        <FormModal
-          open
-          onClose={() => setShowAdd(false)}
-          title="Add to day"
-          bodyClassName=""
-          right={
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setEditingCosts((v) => !v)}
-                className="px-3 py-1 rounded-full text-xs transition-all"
-                style={{
-                  background: editingCosts ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.15)",
-                  color: "rgba(255,255,255,0.85)",
-                }}
-              >
-                {editingCosts ? "Done editing" : "Edit costs"}
-              </button>
-            </div>
-          }
-          footer={<ModalFooter onSave={() => setShowAdd(false)} saveLabel="Done" />}
+      {/* ── An entry ────────────────────────────────────────────────────── */}
+      {editEntry ? (
+        <Sheet
+          visible
+          title={editEntry.entry.name}
+          onCancel={() => setEditEntry(null)}
+          onSave={saveEntryCost}
+          canSave={parseInt(editEntry.cost) >= 1}
+          busy={busy === "entry"}
+          error={sheetError}
         >
-            {/* Library list */}
-              {hasPinned && (
-                <p
-                  className="px-5 pt-3 pb-1 uppercase"
-                  style={{ fontSize: 12, letterSpacing: "0.08em", color: "var(--text-secondary)" }}
-                >
-                  Routine
-                </p>
-              )}
-              {sortedActivities.length === 0 ? (
-                <p className="px-5 py-4 text-sm" style={{ color: "var(--text-secondary)" }}>
-                  No activities yet — add one below.
-                </p>
-              ) : (
-                sortedActivities.map((act) => (
-                  <div
-                    key={act.id}
-                    className="flex items-center px-5 py-3"
-                    style={{ borderBottom: "1px solid rgba(255,255,255,0.1)" }}
-                  >
+          <ListGroup>
+            <FieldRow id="entry-cost" label="Spoons" first>
+              <input
+                id="entry-cost"
+                aria-label="Spoons"
+                type="number"
+                min={1}
+                value={editEntry.cost}
+                onChange={(e) => setEditEntry({ ...editEntry, cost: e.target.value })}
+                style={inputStyle}
+              />
+            </FieldRow>
+          </ListGroup>
+          <Button kind="destructive" label="Remove from this day" onPress={() => setRemoveConfirm(true)} />
+        </Sheet>
+      ) : null}
+
+      <ConfirmDialog
+        visible={removeConfirm && !!editEntry}
+        title={editEntry ? `Remove ${editEntry.entry.name} from this day?` : ""}
+        message="It stays in your activities, ready for another day."
+        confirmLabel="Remove"
+        cancelLabel="Keep"
+        destructive
+        onCancel={() => setRemoveConfirm(false)}
+        onConfirm={() => removeEntry(editEntry.entry.id)}
+      />
+
+      {/* ── Add an activity ─────────────────────────────────────────────── */}
+      {showAdd ? (
+        <Sheet
+          visible
+          title="Add an activity"
+          cancelLabel="Close"
+          onCancel={() => setShowAdd(false)}
+          onSave={addCustom}
+          saveLabel="Save"
+          canSave={!!search.trim() && parseInt(customCost) >= 1}
+          busy={busy === "custom"}
+          error={sheetError || (actsError ? "Couldn't load your activities. Close this and try again." : "")}
+        >
+          <ListGroup>
+            <FieldRow id="activity-search" label="Search or name an activity" first>
+              <input
+                id="activity-search"
+                aria-label="Search or name an activity"
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="e.g. Shower"
+                style={inputStyle}
+              />
+            </FieldRow>
+          </ListGroup>
+
+          {sortedActivities.length === 0 && !query ? (
+            <p style={text("secondary", "ink2")}>No activities yet — add one below.</p>
+          ) : null}
+
+          {[["Routine", routineRows], [routineRows.length ? "Your activities" : null, otherRows]].map(([groupLabel, rows]) =>
+            rows.length ? (
+              <ListGroup key={groupLabel || "all"} label={groupLabel || undefined}>
+                {rows.map((act, i) => (
+                  <div key={act.id} style={{ display: "flex", alignItems: "center", borderTop: i === 0 ? "none" : `1px solid ${c("line")}` }}>
                     {!editingCosts ? (
                       <>
                         <button
-                          className="flex-1 text-left flex items-center justify-between gap-2 hover:opacity-80 transition-opacity"
+                          type="button"
                           onClick={() => addFromLibrary(act)}
+                          disabled={!!busy}
+                          aria-label={`Add ${act.name}, ${spoons(act.cost)}`}
+                          style={{
+                            flex: 1, minWidth: 0, minHeight: size.row, display: "flex", alignItems: "center", gap: space[5],
+                            padding: `${space[3]}px ${space[7]}px`, border: "none", background: "none", textAlign: "left",
+                            cursor: busy ? "default" : "pointer", font: "inherit",
+                          }}
                         >
-                          <span className="text-sm text-white">{act.name}</span>
-                          <span className="text-xs flex-shrink-0" style={{ color: "var(--text-secondary)" }}>
-                            {act.cost} {act.cost === 1 ? "spoon" : "spoons"}
-                          </span>
+                          <span style={text("body", "ink", { flex: 1, minWidth: 0 })}>{act.name}</span>
+                          <span style={text("secondary", "ink2")}>{busy === `add-${act.id}` ? "Adding…" : spoons(act.cost)}</span>
                         </button>
-                        <button
-                          onClick={() => togglePin(act)}
-                          aria-label={
-                            act.pinned
-                              ? `Unpin ${act.name} from routine`
-                              : `Pin ${act.name} to routine`
-                          }
-                          className="flex-shrink-0 ml-3 p-1 hover:opacity-80 transition-opacity"
-                        >
-                          {act.pinned ? (
-                            <BsPinFill size={14} color="#B7A6D9" />
-                          ) : (
-                            <BsPin size={14} color="rgba(255,255,255,0.4)" />
-                          )}
-                        </button>
+                        <Button
+                          kind="text"
+                          label={act.pinned ? "Unpin" : "Pin"}
+                          accessibilityLabel={act.pinned ? `Unpin ${act.name} from routine` : `Pin ${act.name} to routine`}
+                          onPress={() => togglePin(act)}
+                        />
                       </>
                     ) : (
-                      <>
-                        <span className="text-sm text-white flex-1">{act.name}</span>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="number"
-                            min={1}
-                            defaultValue={act.cost} aria-label={`Spoon cost for ${act.name}`}
-                            onBlur={(e) => saveActivityCost(act.id, e.target.value)}
-                            className="w-14 px-2 py-1 rounded-lg text-sm text-center outline-none"
-                            style={frostedInput}
-                          />
-                          <button
-                            onClick={() => archiveActivity(act.id)}
-                            className="text-xs px-2.5 py-1 rounded-full hover:opacity-80 transition-opacity"
-                            style={{ background: "rgba(176,112,136,0.4)", color: "rgba(255,255,255,0.85)" }}
-                          >
-                            Hide
-                          </button>
-                        </div>
-                      </>
+                      <div style={{ flex: 1, display: "flex", alignItems: "center", gap: space[3], padding: `${space[2]}px ${space[7]}px` }}>
+                        <span style={text("body", "ink", { flex: 1, minWidth: 0 })}>{act.name}</span>
+                        <input
+                          type="number"
+                          min={1}
+                          defaultValue={act.cost}
+                          aria-label={`Spoon cost for ${act.name}`}
+                          onBlur={(e) => saveActivityCost(act.id, e.target.value)}
+                          style={{ ...inputStyle, width: 72, textAlign: "center" }}
+                        />
+                        <Button kind="text" label="Hide" accessibilityLabel={`Hide ${act.name}`} onPress={() => archiveActivity(act.id)} />
+                      </div>
                     )}
                   </div>
-                ))
-              )}
+                ))}
+              </ListGroup>
+            ) : null,
+          )}
 
-              {/* Custom activity form */}
-              <div
-                className="px-5 py-4"
-                style={{ borderTop: "1px solid rgba(255,255,255,0.15)" }}
-              >
-                <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>
-                  Add a custom activity
-                </p>
-                <div className="flex gap-2 mb-2">
-                  <input
-                    type="text"
-                    placeholder="Activity name" aria-label="Activity name"
-                    value={customName}
-                    onChange={(e) => setCustomName(e.target.value)}
-                    className="flex-1 px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
-                    style={frostedInput}
-                  />
-                  <input
-                    type="number"
-                    placeholder="Cost" aria-label="Spoon cost"
-                    min={1}
-                    value={customCost}
-                    onChange={(e) => setCustomCost(e.target.value)}
-                    className="w-20 px-3 py-2 rounded-lg text-sm text-center outline-none placeholder-white/60"
-                    style={frostedInput}
-                  />
-                </div>
-                <button
-                  onClick={addCustom}
-                  disabled={!customName.trim() || !customCost}
-                  className="w-full py-2 rounded-full text-sm font-medium transition-all hover:opacity-90 disabled:opacity-40"
-                  style={{ background: "white", color: "#7C6BAE" }}
-                >
-                  Add &amp; save to library
-                </button>
-              </div>
-        </FormModal>
-      )}
+          {activities.length > 0 ? (
+            <Button kind="text" label={editingCosts ? "Done editing" : "Edit costs"} onPress={() => setEditingCosts((v) => !v)} />
+          ) : null}
 
-      {/* ── Baseline modal ──────────────────────────────────────────────────── */}
-      {showBaseline && (
-        <FormModal
-          open
-          onClose={() => setShowBaseline(false)}
-          title="Your spoon baseline"
-          footer={
-            <ModalFooter
-              onCancel={() => setShowBaseline(false)}
-              onSave={saveBaseline}
-              saveLabel="Set my baseline"
-              canSave={!!baselineInput && parseInt(baselineInput) >= 1}
-            />
-          }
+          <ListGroup label="Create">
+            <FieldRow id="activity-name" label="Activity name" first>
+              <input id="activity-name" aria-label="Activity name" type="text" value={search} onChange={(e) => setSearch(e.target.value)} style={inputStyle} />
+            </FieldRow>
+            <FieldRow id="activity-cost" label="Spoon cost">
+              <input id="activity-cost" aria-label="Spoon cost" type="number" min={1} value={customCost} onChange={(e) => setCustomCost(e.target.value)} placeholder="e.g. 2" style={inputStyle} />
+            </FieldRow>
+          </ListGroup>
+          <p style={text("footnote", "ink2")}>Save adds it to this day and keeps it in your activities.</p>
+        </Sheet>
+      ) : null}
+
+      {/* ── Usual daily budget ──────────────────────────────────────────── */}
+      {showBaseline ? (
+        <Sheet
+          visible
+          title="Usual daily budget"
+          onCancel={() => setShowBaseline(false)}
+          onSave={saveBaseline}
+          canSave={!!baselineInput && parseInt(baselineInput) >= 1}
+          busy={busy === "baseline"}
+          error={sheetError}
         >
-          <div className="flex flex-col gap-4 pb-1">
-            <div className="flex flex-col gap-1.5">
-              <p className="text-sm leading-relaxed" style={{ color: "rgba(255,255,255,0.8)" }}>
-                🥄 Spoon theory is the community's shorthand for limited daily energy — each activity spends some of today's spoons.
+          <Card>
+            <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
+              <p style={text("secondary", "ink3")}>
+                🥄 Spoon theory is the community&apos;s shorthand for limited daily energy — each activity spends some of today&apos;s spoons.
               </p>
-              <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              <p style={text("caption", "ink2")}>
                 Examples (yours may differ): Shower 2 · Cooking a meal 2 · Errand 3 · Work meeting 2 · Social visit 3–4
               </p>
-              <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              <p style={text("caption", "ink2")}>
                 Most people start somewhere around 10–14. Yours is yours — change it anytime.
               </p>
             </div>
-            <label htmlFor="spoons-baseline" className="block text-sm" style={{ color: "rgba(255,255,255,0.8)" }}>
-              How many spoons is a typical day for you?
-            </label>
-            <input
-              id="spoons-baseline"
-              type="number"
-              min={1}
-              placeholder="e.g. 12"
-              value={baselineInput}
-              onChange={(e) => setBaselineInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && saveBaseline()}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
-              style={frostedInput}
-              autoFocus
-            />
-            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              Spoon Center will gently adjust your daily budget up or down based on how you feel each day.
-            </p>
-          </div>
-        </FormModal>
-      )}
+          </Card>
+          <ListGroup>
+            <FieldRow id="spoons-baseline" label="How many spoons is a typical day for you?" first>
+              <input
+                id="spoons-baseline"
+                aria-label="How many spoons is a typical day for you?"
+                type="number"
+                min={1}
+                placeholder="e.g. 12"
+                value={baselineInput}
+                onChange={(e) => setBaselineInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && saveBaseline()}
+                style={inputStyle}
+              />
+            </FieldRow>
+          </ListGroup>
+          <p style={text("footnote", "ink2")}>
+            Spoon Center will gently adjust your daily budget up or down based on how you feel each day.
+          </p>
+        </Sheet>
+      ) : null}
 
-      {/* ── Budget edit modal ───────────────────────────────────────────────── */}
-      {showBudgetEdit && day && (
-        <FormModal
-          open
-          onClose={() => setShowBudgetEdit(false)}
-          title={isToday ? "Adjust today's budget" : "Adjust this day's budget"}
-          footer={
-            <ModalFooter
-              onCancel={() => setShowBudgetEdit(false)}
-              onSave={saveBudget}
-              canSave={!!budgetInput && parseInt(budgetInput) >= 1}
-            />
-          }
+      {/* ── Budget for this day ─────────────────────────────────────────── */}
+      {showBudgetEdit && day ? (
+        <Sheet
+          visible
+          title={isToday ? "Budget for today" : `Budget for ${parseDateStr(selectedDate).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}`}
+          onCancel={() => setShowBudgetEdit(false)}
+          onSave={saveBudget}
+          canSave={!!budgetInput && parseInt(budgetInput) >= 1}
+          busy={busy === "budget"}
+          error={sheetError}
         >
-          <div className="flex flex-col gap-4 pb-1">
-            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              Overrides the auto-computed budget for this day only. Future check-ins won't update it.
-            </p>
-            <input
-              type="number"
-              min={1}
-              value={budgetInput} aria-label={isToday ? "Today's spoon budget" : "This day's spoon budget"}
-              onChange={(e) => setBudgetInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && saveBudget()}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-              style={frostedInput}
-              autoFocus
-            />
-            <button
-              onClick={() => {
-                setShowBudgetEdit(false);
-                setBaselineInput(baseline != null ? String(baseline) : "");
-                setShowBaseline(true);
-              }}
-              className="text-xs text-center self-center hover:opacity-80 transition-opacity"
-              style={{ color: "var(--text-secondary)", textDecoration: "underline" }}
-            >
-              Adjust my baseline instead
-            </button>
-          </div>
-        </FormModal>
-      )}
-
+          <ListGroup>
+            <FieldRow id="day-budget" label={isToday ? "Today's spoon budget" : "This day's spoon budget"} first>
+              <input
+                id="day-budget"
+                aria-label={isToday ? "Today's spoon budget" : "This day's spoon budget"}
+                type="number"
+                min={1}
+                value={budgetInput}
+                onChange={(e) => setBudgetInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && saveBudget()}
+                style={inputStyle}
+              />
+            </FieldRow>
+          </ListGroup>
+          <p style={text("footnote", "ink2")}>
+            Overrides the auto-computed budget for this day only. Future check-ins won&apos;t update it.
+          </p>
+          <Button kind="text" label="Change your usual budget" onPress={openBaseline} />
+        </Sheet>
+      ) : null}
 
       {tips.show && <TipsOverlay screen="spoons" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
-    </div>
+    </Screen>
   );
 }

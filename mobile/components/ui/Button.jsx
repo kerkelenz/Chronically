@@ -9,11 +9,13 @@ import { useTheme } from "../../theme/useTheme";
  * `accessibilityLabel` replaces the spoken name when the visible label alone
  * would be unclear ("It's eased" → "End this flare").
  * `accessibilityRole` is "button" unless the press opens somewhere else
- * ("link", as the support link on a check-in toast does).
+ * ("link", as the support link on a check-in toast does). `pressed` makes it
+ * a toggle that is on: selected state exposed, and a soft button fills with
+ * the accent (one of a few choices, such as a reflection's answer).
  */
 export default function Button({
   kind = "primary", label, onPress, busy = false, busyLabel, disabled = false, footer = false,
-  fill = false, accessibilityLabel, accessibilityRole = "button", tone,
+  fill = false, accessibilityLabel, accessibilityRole = "button", tone, pressed: on,
 }) {
   const { c, radius, size, space } = useTheme();
   const kinds = {
@@ -22,16 +24,17 @@ export default function Button({
     text: { bg: "transparent", fg: c.accent },
     destructive: { bg: "transparent", fg: c.destructive },
   };
-  const { bg } = kinds[kind];
+  const filled = on && kind === "soft";
+  const bg = filled ? c.accent : kinds[kind].bg;
   // a text button directly on the screen background uses onBgLink (docs/DESIGN.md)
-  const fg = tone === "onBackground" && kind === "text" ? c.onBgLink : kinds[kind].fg;
+  const fg = filled ? c.onAccent : tone === "onBackground" && kind === "text" ? c.onBgLink : kinds[kind].fg;
   const off = disabled || busy;
   const text = busy && busyLabel ? busyLabel : label;
   return (
     <Pressable
       accessibilityRole={accessibilityRole}
       accessibilityLabel={busy && busyLabel ? busyLabel : accessibilityLabel ?? text}
-      accessibilityState={{ disabled: off, busy }}
+      accessibilityState={on === undefined ? { disabled: off, busy } : { disabled: off, busy, selected: !!on }}
       onPress={onPress}
       disabled={off}
       style={({ pressed }) => ({
@@ -45,7 +48,7 @@ export default function Button({
         opacity: off ? 0.55 : pressed ? 0.8 : 1,
       })}
     >
-      <Text style={{ color: fg, fontSize: 16, lineHeight: 21, fontWeight: "600" }}>{text}</Text>
+      <Text style={{ color: fg, fontSize: 16, lineHeight: 21, fontWeight: "600", textAlign: "center" }}>{text}</Text>
     </Pressable>
   );
 }

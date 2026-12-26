@@ -235,3 +235,22 @@ describe("the wash and text on the background", () => {
     expect(flat(screen.getByText("Edit")).color).toBe(colors.light.accent);
   });
 });
+
+describe("Button pressed", () => {
+  const colorOf = (el) => [].concat(el.props.style).flat(Infinity).reduce((acc, st) => ({ ...acc, ...(st || {}) }), {});
+  test("a pressed soft button exposes selected and fills with the accent; unpressed does not", async () => {
+    const { rerender } = render(<Button kind="soft" label="About right" pressed={false} onPress={() => {}} />);
+    let btn = await screen.findByRole("button", { name: "About right" }, { timeout: 10000 });
+    expect(btn.props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
+    expect(colorOf(btn).backgroundColor).toBe(colors.light.accentSoft);
+    rerender(<Button kind="soft" label="About right" pressed onPress={() => {}} />);
+    btn = screen.getByRole("button", { name: "About right", selected: true });
+    expect(colorOf(btn).backgroundColor).toBe(colors.light.accent);
+    expect(colorOf(screen.getByText("About right")).color).toBe(colors.light.onAccent);
+  });
+  test("without the prop there is no selected state at all", async () => {
+    render(<Button kind="soft" label="Plain" onPress={() => {}} />);
+    const btn = await screen.findByRole("button", { name: "Plain" }, { timeout: 10000 });
+    expect(btn.props.accessibilityState.selected).toBeUndefined();
+  });
+});
