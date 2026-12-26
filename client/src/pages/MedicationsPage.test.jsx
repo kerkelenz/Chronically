@@ -6,7 +6,7 @@ import axios from "axios";
 import MedicationsPage from "./MedicationsPage";
 
 // ── a fake API: the two reads the page makes, and the writes it can make ─────
-const api = vi.hoisted(() => ({ medications: [], logs: [], failLoad: false, failSave: false, nextId: 100 }));
+const api = vi.hoisted(() => ({ medications: [], logs: [], failLoad: false, failSave: false, nextId: 100, saved: {} }));
 
 vi.mock("axios", () => ({
   default: {
@@ -21,7 +21,9 @@ vi.mock("axios", () => ({
     }),
     post: vi.fn(async (url, body) => {
       if (url.endsWith("/api/medications/logs")) {
-        return { data: { log: { id: api.nextId++, ...body, takenAt: body.takenAt ?? null } } };
+        const log = { id: api.nextId++, skipReason: null, ...body, takenAt: body.takenAt ?? null };
+        api.saved[log.id] = log;
+        return { data: { log } };
       }
       if (url.endsWith("/api/medications")) {
         if (api.failSave) {
@@ -33,7 +35,14 @@ vi.mock("axios", () => ({
       }
       return { data: {} };
     }),
-    put: vi.fn(async () => ({ data: {} })),
+    put: vi.fn(async (url, body) => {
+      const id = Number(url.split("/api/medications/logs/")[1]);
+      if (api.saved[id]) {
+        api.saved[id] = { ...api.saved[id], ...body };
+        return { data: { log: api.saved[id] } };
+      }
+      return { data: {} };
+    }),
     delete: vi.fn(async () => ({ data: {} })),
   },
 }));
@@ -61,10 +70,11 @@ const logPosts = () => axios.post.mock.calls.filter(([url]) => url.endsWith("/ap
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  Object.assign(api, { medications: [], logs: [], failLoad: false, failSave: false, nextId: 100 });
+  Object.assign(api, { medications: [], logs: [], failLoad: false, failSave: false, nextId: 100, saved: {} });
   axios.get.mockClear();
   axios.post.mockClear();
   axios.put.mockClear();
+  axios.delete.mockClear();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -104,19 +114,68 @@ describe("Medications: the due-now card", () => {
     expect(screen.queryByText("Due now")).toBeNull();
   });
 
-  it("Skip needs a reason from the list, and records it", async () => {
+  it("Skip records the skip at once, with no reason, in one request", async () => {
     api.medications = [med()];
     await open();
     await userEvent.click(within(dueCard()).getByRole("button", { name: "Skip" }));
-    const sheet = screen.getByRole("dialog", { name: "Skip this dose" });
-    const save = within(sheet).getByRole("button", { name: "Save" });
-    expect(save.disabled).toBe(true);
-    await userEvent.click(within(sheet).getByRole("radio", { name: "Forgot" }));
-    expect(save.disabled).toBe(false);
-    await userEvent.click(save);
     await vi.waitFor(() => expect(logPosts()).toHaveLength(1));
-    expect(logPosts()[0][1]).toMatchObject({ medicationId: 10, scheduledTime: "11:30", status: "skipped", skipReason: "Forgot" });
-    await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "Skip this dose" })).toBeNull());
+    const [, body] = logPosts()[0];
+    expect(body).toMatchObject({ medicationId: 10, scheduledTime: "11:30", status: "skipped" });
+    expect(body.skipReason).toBeUndefined();
+    // no sheet asks why; the row just says so, and offers a reason for later
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Gabapentin 300 mg, 11:30 AM, skipped. Add a reason" })).toBeTruthy();
+  });
+});
+
+describe("Medications: a skipped dose", () => {
+  async function skipFirst() {
+    api.medications = [med()];
+    await open();
+    await userEvent.click(within(dueCard()).getByRole("button", { name: "Skip" }));
+    return screen.findByRole("button", { name: "Gabapentin 300 mg, 11:30 AM, skipped. Add a reason" });
+  }
+  const reasonPuts = () => axios.put.mock.calls.filter(([url]) => url.includes("/api/medications/logs/"));
+
+  it("a reason can be added afterwards, then changed, then cleared", async () => {
+    await userEvent.click(await skipFirst());
+    let sheet = screen.getByRole("dialog", { name: "Skipped dose" });
+    expect(within(sheet).getByRole("group", { name: "Reason (optional)" })).toBeTruthy();
+    await userEvent.click(within(sheet).getByRole("radio", { name: "Forgot" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(reasonPuts()).toHaveLength(1));
+    expect(reasonPuts()[0][1]).toEqual({ skipReason: "Forgot" });
+
+    // the row names the reason, and the sheet opens on it
+    await userEvent.click(await screen.findByRole("button", { name: "Gabapentin 300 mg, 11:30 AM, skipped, forgot. Change" }));
+    sheet = screen.getByRole("dialog", { name: "Skipped dose" });
+    expect(within(sheet).getByRole("radio", { name: "Forgot" }).checked).toBe(true);
+    await userEvent.click(within(sheet).getByRole("radio", { name: "Side effects" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(reasonPuts()).toHaveLength(2));
+    expect(reasonPuts()[1][1]).toEqual({ skipReason: "Side effects" });
+
+    // choosing the chosen reason again clears it
+    await userEvent.click(await screen.findByRole("button", { name: "Gabapentin 300 mg, 11:30 AM, skipped, side effects. Change" }));
+    sheet = screen.getByRole("dialog", { name: "Skipped dose" });
+    await userEvent.click(within(sheet).getByRole("radio", { name: "Side effects" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(reasonPuts()).toHaveLength(3));
+    expect(reasonPuts()[2][1]).toEqual({ skipReason: null });
+    expect(await screen.findByRole("button", { name: "Gabapentin 300 mg, 11:30 AM, skipped. Add a reason" })).toBeTruthy();
+  });
+
+  it("Undo skip confirms, then removes the skip", async () => {
+    await userEvent.click(await skipFirst());
+    const sheet = screen.getByRole("dialog", { name: "Skipped dose" });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Undo skip" }));
+    // the same confirm a taken dose's undo uses; nothing is removed until it is answered
+    const confirm = await screen.findByRole("alertdialog", { name: "Undo this dose?" });
+    expect(axios.delete).not.toHaveBeenCalled();
+    await userEvent.click(within(confirm).getByRole("button", { name: "Undo" }));
+    await vi.waitFor(() => expect(axios.delete).toHaveBeenCalledTimes(1));
+    expect(axios.delete.mock.calls[0][0]).toMatch(/\/api\/medications\/logs\/100$/);
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: /skipped/ })).toBeNull());
   });
 });
 
@@ -182,6 +241,37 @@ describe("Medications: the add sheet", () => {
     expect(within(sheet).queryByRole("group", { name: "Schedule" })).toBeNull();
     expect(within(sheet).queryByText("Times")).toBeNull();
     expect(within(sheet).getByText(/^No schedule and no reminders\./)).toBeTruthy();
+  });
+
+  it("the refill reminder saves its days, and null when it is switched off", async () => {
+    api.medications = [med()];
+    await open();
+    const medPosts = () => axios.post.mock.calls.filter(([url]) => url.endsWith("/api/medications"));
+
+    const fill = async (sheet) => {
+      await userEvent.type(within(sheet).getByLabelText("Name"), "Baclofen");
+      await userEvent.click(within(sheet).getByRole("switch", { name: "Track supply" }));
+      await userEvent.type(within(sheet).getByLabelText(/^How many on hand/), "30");
+    };
+
+    await userEvent.click(screen.getByRole("button", { name: "Add a medication" }));
+    let sheet = screen.getByRole("dialog", { name: "Add medication" });
+    await fill(sheet);
+    const remind = within(sheet).getByRole("switch", { name: "Remind me before I run out" });
+    expect(remind.checked).toBe(true);
+    expect(within(sheet).getByLabelText("Days left before reminding").value).toBe("7");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(medPosts()).toHaveLength(1));
+    expect(medPosts()[0][1].refillReminderDays).toBe(7);
+
+    await userEvent.click(screen.getByRole("button", { name: "Add a medication" }));
+    sheet = screen.getByRole("dialog", { name: "Add medication" });
+    await fill(sheet);
+    await userEvent.click(within(sheet).getByRole("switch", { name: "Remind me before I run out" }));
+    expect(within(sheet).queryByLabelText("Days left before reminding")).toBeNull();
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(medPosts()).toHaveLength(2));
+    expect(medPosts()[1][1].refillReminderDays).toBeNull();
   });
 
   it("a failed save shows in the sheet and keeps it open", async () => {

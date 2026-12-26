@@ -151,10 +151,11 @@ function MedicationsPage() {
   const [detailId, setDetailId] = useState(null);
   const [detailError, setDetailError] = useState("");
   const [answerFor, setAnswerFor] = useState(null); // a later or not-logged dose being answered early
-  const [skipFor, setSkipFor] = useState(null);
-  const [skipReason, setSkipReason] = useState(null);
-  const [skipBusy, setSkipBusy] = useState(false);
-  const [skipError, setSkipError] = useState("");
+  // a skipped dose being given (or relieved of) a reason: { log, doseKey, name, time }
+  const [skippedFor, setSkippedFor] = useState(null);
+  const [reasonPick, setReasonPick] = useState(null);
+  const [reasonBusy, setReasonBusy] = useState(false);
+  const [reasonError, setReasonError] = useState("");
   const [undoFor, setUndoFor] = useState(null); // { log, key, title, message }
   const [loadNonce, setLoadNonce] = useState(0);
 
@@ -167,7 +168,7 @@ function MedicationsPage() {
   const tips = useScreenTips("medications", {
     blocked:
       loading || showModal || deleteConfirm !== null || refillFor !== null || historyFor !== null ||
-      detailMed !== null || answerFor !== null || skipFor !== null || undoFor !== null,
+      detailMed !== null || answerFor !== null || skippedFor !== null || undoFor !== null,
   });
 
   // One range call covers both: today's list reads the today slice, the
@@ -374,33 +375,55 @@ function MedicationsPage() {
     }
   };
 
-  const openSkip = (dose) => {
-    setSkipReason(null);
-    setSkipError("");
-    setSkipFor(dose);
-  };
-
-  // a skip is recorded with its reason, in the one request that creates the log
-  const handleSkip = async () => {
-    if (!skipFor || !skipReason || skipBusy) return;
-    const { med, slot } = skipFor;
-    setSkipBusy(true);
-    setSkipError("");
+  // skip logs immediately, no reason required — the skipped row offers one after
+  const handleSkip = async (dose) => {
+    const { med, slot, doseKey } = dose;
+    if (busyKey === doseKey) return;
+    setBusyKey(doseKey);
+    setActionError(null);
     try {
       const res = await axios.post(
         `${import.meta.env.VITE_API_URL}/api/medications/logs`,
-        { medicationId: med.id, date: today, scheduledTime: slot, status: "skipped", skipReason },
+        { medicationId: med.id, date: today, scheduledTime: slot, status: "skipped" },
         { headers: hdrs },
       );
       track("medication_logged", { status: "skipped" });
       setWeekLogs((prev) => [...prev, res.data.log]);
       applyMedFromLog(res);
-      setSkipFor(null);
     } catch (err) {
       console.error("Error logging skip:", err);
-      setSkipError(err?.response?.data?.error || "Couldn't save that. Please try again.");
+      setActionError(doseKey);
     } finally {
-      setSkipBusy(false);
+      setBusyKey(null);
+    }
+  };
+
+  const openSkipped = (dose) => {
+    setReasonPick(dose.log.skipReason || null);
+    setReasonError("");
+    setSkippedFor({ log: dose.log, doseKey: dose.doseKey, name: nameOf(dose.med), time: timeLabel(dose.slot) });
+  };
+
+  // the reason is optional and can be added, changed or cleared afterwards
+  const handleReasonSave = async () => {
+    if (!skippedFor || reasonBusy) return;
+    const { log } = skippedFor;
+    setReasonBusy(true);
+    setReasonError("");
+    try {
+      const res = await axios.put(
+        `${import.meta.env.VITE_API_URL}/api/medications/logs/${log.id}`,
+        { skipReason: reasonPick },
+        { headers: hdrs },
+      );
+      setWeekLogs((prev) => prev.map((l) => (l.id === log.id ? res.data.log : l)));
+      applyMedFromLog(res);
+      setSkippedFor(null);
+    } catch (err) {
+      console.error("Error saving skip reason:", err);
+      setReasonError(err?.response?.data?.error || "Couldn't save that. Please try again.");
+    } finally {
+      setReasonBusy(false);
     }
   };
 
@@ -452,6 +475,10 @@ function MedicationsPage() {
     if (!undoFor) return;
     const { log, key } = undoFor;
     setUndoFor(null);
+    await undoLog(log, key);
+  };
+
+  const undoLog = async (log, key) => {
     setActionError(null);
     try {
       const res = await axios.delete(`${import.meta.env.VITE_API_URL}/api/medications/logs/${log.id}`, {
@@ -522,8 +549,10 @@ function MedicationsPage() {
           first={i === 0} leading={leading} label={label}
           sublabel={log.skipReason ? `${amount} · ${log.skipReason}` : amount}
           trailing={<span style={text("secondary", "ink2")}>Skipped</span>}
-          accessibilityLabel={`${name}, ${time}, skipped`}
-          onPress={() => setUndoFor({ log, key: doseKey, title: "Undo this dose?", message: `${name}, skipped${log.skipReason ? ` · ${log.skipReason}` : ""}.` })}
+          accessibilityLabel={log.skipReason
+            ? `${name}, ${time}, skipped, ${log.skipReason.toLowerCase()}. Change`
+            : `${name}, ${time}, skipped. Add a reason`}
+          onPress={() => openSkipped(dose)}
         />
       );
     } else if (state === "due") {
@@ -537,7 +566,7 @@ function MedicationsPage() {
                 accessibilityLabel={`Taken: ${name}, ${time}`}
                 onPress={busyKey === doseKey ? undefined : () => handleTake(dose)}
               />
-              <Button kind="text" label="Skip" accessibilityLabel={`Skip ${name}, ${time}`} onPress={() => openSkip(dose)} />
+              <Button kind="text" label="Skip" accessibilityLabel={`Skip ${name}, ${time}`} onPress={busyKey === doseKey ? undefined : () => handleSkip(dose)} />
             </span>
           }
         />
@@ -617,7 +646,7 @@ function MedicationsPage() {
                     onPress={() => handleTake(dueDose)} />
                 </div>
                 <div style={{ flex: 1, display: "flex" }}>
-                  <Button kind="soft" fill label="Skip" onPress={() => openSkip(dueDose)} />
+                  <Button kind="soft" fill label="Skip" onPress={busyKey === dueDose.doseKey ? undefined : () => handleSkip(dueDose)} />
                 </div>
               </div>
               {actionError === dueDose.doseKey ? (
@@ -739,29 +768,42 @@ function MedicationsPage() {
                 <Button kind="primary" fill label="Taken" onPress={() => { const d = answerFor; setAnswerFor(null); handleTake(d); }} />
               </div>
               <div style={{ flex: 1, display: "flex" }}>
-                <Button kind="soft" fill label="Skip" onPress={() => { const d = answerFor; setAnswerFor(null); openSkip(d); }} />
+                <Button kind="soft" fill label="Skip" onPress={() => { const d = answerFor; setAnswerFor(null); handleSkip(d); }} />
               </div>
             </div>
           </Card>
         </Sheet>
       ) : null}
 
-      {skipFor ? (
+      {skippedFor ? (
         <Sheet
           visible
-          title="Skip this dose"
-          onCancel={() => setSkipFor(null)}
-          onSave={handleSkip}
-          busy={skipBusy}
-          canSave={!!skipReason}
-          error={skipError}
+          title="Skipped dose"
+          onCancel={() => setSkippedFor(null)}
+          onSave={handleReasonSave}
+          busy={reasonBusy}
+          error={reasonError}
         >
-          <p style={text("secondary", "ink2")}>{`${nameOf(skipFor.med)} · ${timeLabel(skipFor.slot)}`}</p>
-          <OptionList
-            label="Why are you skipping it?"
-            options={SKIP_REASONS.map((r) => ({ value: r, label: r }))}
-            value={skipReason}
-            onChange={setSkipReason}
+          <p style={text("secondary", "ink2")}>{`${skippedFor.name} · ${skippedFor.time}`}</p>
+          <ListGroup label="Reason (optional)">
+            {/* choosing the chosen reason again clears it */}
+            <OptionList
+              label="Reason (optional)"
+              options={SKIP_REASONS.map((r) => ({ value: r, label: r }))}
+              value={reasonPick}
+              onPreview={setReasonPick}
+              onChange={(r) => setReasonPick((cur) => (cur === r ? null : r))}
+            />
+          </ListGroup>
+          <Button
+            kind="text"
+            label="Undo skip"
+            onPress={() => {
+              const { log, doseKey, name } = skippedFor;
+              setSkippedFor(null);
+              // the same confirm a taken row's undo uses
+              setUndoFor({ log, key: doseKey, title: "Undo this dose?", message: `${name}, skipped${log.skipReason ? ` · ${log.skipReason}` : ""}.` });
+            }}
           />
         </Sheet>
       ) : null}

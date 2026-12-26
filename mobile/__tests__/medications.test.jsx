@@ -18,7 +18,7 @@ const TECFIDERA = med(11, "Tecfidera", ["21:00"], {
 const VITAMIN_D = med(12, "Vitamin D", ["21:00"], { dosage: "2000 IU", type: "supplement" });
 
 // ── a fake API: what the screen loads, and what it writes ───────────────────
-const mockApi = { medications: [], logs: [], failLoad: false, failSave: false, posts: [] };
+const mockApi = { medications: [], logs: [], failLoad: false, failSave: false, posts: [], puts: [], deletes: [], created: {} };
 
 jest.mock("../lib/api", () => ({
   __esModule: true,
@@ -33,12 +33,19 @@ jest.mock("../lib/api", () => ({
       mockApi.posts.push([url, body]);
       if (url === "/api/medications" && mockApi.failSave) throw new Error("server");
       if (url === "/api/medications/logs") {
-        return { data: { log: { id: 900 + mockApi.posts.length, takenAt: body.takenAt ?? null, ...body } } };
+        const log = { id: 900 + mockApi.posts.length, takenAt: body.takenAt ?? null, skipReason: null, ...body };
+        mockApi.created[log.id] = log;
+        return { data: { log } };
       }
       return { data: { medication: { id: 99, ...body, active: true } } };
     }),
-    put: jest.fn(async () => ({ data: {} })),
-    delete: jest.fn(async () => ({ data: {} })),
+    put: jest.fn(async (url, body) => {
+      mockApi.puts.push([url, body]);
+      const id = Number(url.split("/").pop());
+      if (url.startsWith("/api/medications/logs/")) return { data: { log: { ...mockApi.created[id], ...body } } };
+      return { data: { medication: { id, ...body } } };
+    }),
+    delete: jest.fn(async (url) => { mockApi.deletes.push(url); return { data: {} }; }),
   },
 }));
 jest.mock("../lib/analytics", () => ({ track: jest.fn() }));
@@ -53,7 +60,9 @@ beforeEach(() => {
   });
   jest.setSystemTime(NOW);
   jest.clearAllMocks();
-  Object.assign(mockApi, { medications: [TECFIDERA, VITAMIN_D], logs: [], failLoad: false, failSave: false, posts: [] });
+  Object.assign(mockApi, {
+    medications: [TECFIDERA, VITAMIN_D], logs: [], failLoad: false, failSave: false, posts: [], puts: [], deletes: [], created: {},
+  });
   useLocalSearchParams.mockReturnValue({});
 });
 afterEach(() => jest.useRealTimers());
@@ -121,19 +130,59 @@ describe("due now", () => {
     await waitFor(() => expect(screen.queryByText("Due now")).toBeNull(), T);
   });
 
-  it("Skip needs a reason from the list, and records it", async () => {
+  it("Skip records the skip at once, in one request, with no reason", async () => {
     await open();
     fireEvent.press(screen.getByRole("button", { name: "Skip Beta 10 mg" }));
-    expect(await screen.findByRole("header", { name: "Skip this dose" }, T)).toBeTruthy();
-    const save = screen.getByRole("button", { name: "Save" });
-    expect(save.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
-    fireEvent.press(save);
-    expect(logPosts()).toHaveLength(0);
+    await waitFor(() => expect(logPosts()).toHaveLength(1));
+    expect(logPosts()[0][1]).toMatchObject({ medicationId: 2, scheduledTime: "14:00", status: "skipped" });
+    expect(logPosts()[0][1].skipReason).toBeUndefined();
+    // no sheet asks why; the row just reads Skipped
+    expect(screen.queryByRole("header", { name: "Skipped dose" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Beta 10 mg, 2:00 PM, skipped. Add a reason" }, T)).toBeTruthy();
+  });
 
+  it("a reason can be added to a skipped dose afterwards, then changed, then cleared", async () => {
+    await open();
+    fireEvent.press(screen.getByRole("button", { name: "Skip Beta 10 mg" }));
+    fireEvent.press(await screen.findByRole("button", { name: "Beta 10 mg, 2:00 PM, skipped. Add a reason" }, T));
+    expect(await screen.findByRole("header", { name: "Skipped dose" }, T)).toBeTruthy();
+    expect(screen.getByLabelText("Reason (optional)")).toBeTruthy();
+
+    // add
     fireEvent.press(screen.getByRole("radio", { name: "Forgot" }));
     fireEvent.press(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(logPosts()).toHaveLength(1));
-    expect(logPosts()[0][1]).toMatchObject({ medicationId: 2, scheduledTime: "14:00", status: "skipped", skipReason: "Forgot" });
+    await waitFor(() => expect(mockApi.puts).toHaveLength(1));
+    expect(mockApi.puts[0]).toEqual([expect.stringMatching(/^\/api\/medications\/logs\/\d+$/), { skipReason: "Forgot" }]);
+    const row = await screen.findByRole("button", { name: "Beta 10 mg, 2:00 PM, skipped, forgot. Change" }, T);
+    expect(screen.getByText("Forgot")).toBeTruthy(); // the reason in the sublabel
+
+    // change: the sheet opens on the saved reason
+    fireEvent.press(row);
+    expect(await screen.findByRole("radio", { name: "Forgot", checked: true }, T)).toBeTruthy();
+    fireEvent.press(screen.getByRole("radio", { name: "Side effects" }));
+    fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mockApi.puts).toHaveLength(2));
+    expect(mockApi.puts[1][1]).toEqual({ skipReason: "Side effects" });
+
+    // clear: choosing the selected reason again removes it
+    fireEvent.press(await screen.findByRole("button", { name: "Beta 10 mg, 2:00 PM, skipped, side effects. Change" }, T));
+    fireEvent.press(await screen.findByRole("radio", { name: "Side effects", checked: true }, T));
+    fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mockApi.puts).toHaveLength(3));
+    expect(mockApi.puts[2][1]).toEqual({ skipReason: null });
+    expect(await screen.findByRole("button", { name: "Beta 10 mg, 2:00 PM, skipped. Add a reason" }, T)).toBeTruthy();
+  });
+
+  it("Undo skip, from the skipped dose's sheet, removes the log after confirming", async () => {
+    await open();
+    fireEvent.press(screen.getByRole("button", { name: "Skip Beta 10 mg" }));
+    fireEvent.press(await screen.findByRole("button", { name: "Beta 10 mg, 2:00 PM, skipped. Add a reason" }, T));
+    fireEvent.press(await screen.findByRole("button", { name: "Undo skip" }, T));
+    expect(await screen.findByRole("header", { name: "Undo this dose?" }, T)).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(mockApi.deletes).toEqual([expect.stringMatching(/^\/api\/medications\/logs\/\d+$/)]));
+    // the dose is unanswered again: the due card offers it
+    expect(await screen.findByRole("button", { name: "Skip Beta 10 mg" }, T)).toBeTruthy();
   });
 
   it("a dose long past and unanswered reads Not logged, in ink2 — no warning colour", async () => {
@@ -178,6 +227,35 @@ describe("the add sheet", () => {
     expect(await screen.findByText(/^No schedule and no reminders\./, {}, T)).toBeTruthy();
     expect(screen.queryByText("Times")).toBeNull();
     expect(screen.queryByText("Schedule")).toBeNull();
+  });
+
+  it("Remind me before I run out saves refillReminderDays, and null when it is off", async () => {
+    await open();
+    fireEvent.press(screen.getByRole("button", { name: "Add a medication" }));
+    fireEvent.changeText(await screen.findByLabelText("Name", {}, T), "Baclofen");
+    fireEvent(screen.getByLabelText("Track supply"), "valueChange", true);
+    fireEvent.changeText(await screen.findByLabelText("How many on hand", {}, T), "60");
+    expect(screen.getByLabelText("Remind me before I run out").props.value).toBe(true);
+    // the number is held to 1–60, as on the web
+    fireEvent.changeText(screen.getByLabelText("Days left before reminding"), "90");
+    expect(screen.getByLabelText("Days left before reminding").props.value).toBe("60");
+    fireEvent.changeText(screen.getByLabelText("Days left before reminding"), "10");
+    fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mockApi.posts.filter(([u]) => u === "/api/medications")).toHaveLength(1));
+    expect(mockApi.posts.find(([u]) => u === "/api/medications")[1]).toMatchObject({ refillReminderDays: 10 });
+  });
+
+  it("with the reminder switched off, refillReminderDays is null", async () => {
+    await open();
+    fireEvent.press(screen.getByRole("button", { name: "Add a medication" }));
+    fireEvent.changeText(await screen.findByLabelText("Name", {}, T), "Baclofen");
+    fireEvent(screen.getByLabelText("Track supply"), "valueChange", true);
+    fireEvent.changeText(await screen.findByLabelText("How many on hand", {}, T), "60");
+    fireEvent(screen.getByLabelText("Remind me before I run out"), "valueChange", false);
+    expect(screen.queryByLabelText("Days left before reminding")).toBeNull();
+    fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mockApi.posts.filter(([u]) => u === "/api/medications")).toHaveLength(1));
+    expect(mockApi.posts.find(([u]) => u === "/api/medications")[1]).toMatchObject({ refillReminderDays: null });
   });
 
   it("a failed save shows in the sheet and keeps it open", async () => {

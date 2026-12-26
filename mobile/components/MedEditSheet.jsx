@@ -196,12 +196,12 @@ export default function MedEditSheet({ visible, form, setForm, onSave, onCancel,
             />
           </View>
         ) : null}
-        <FieldRow label="Strength">
+        <FieldRow label="Strength (optional)">
           <TextInput
             style={input}
             placeholder="e.g. 20mg"
             placeholderTextColor={c.ink2}
-            accessibilityLabel="Strength"
+            accessibilityLabel="Strength (optional)"
             value={form.dosage}
             onChangeText={(v) => setForm({ ...form, dosage: v })}
             returnKeyType="done"
@@ -395,9 +395,9 @@ export default function MedEditSheet({ visible, form, setForm, onSave, onCancel,
               {!asNeeded ? (
                 <>
                   <View style={{ flexDirection: "row", alignItems: "center", minHeight: 50, paddingHorizontal: space[7], gap: space[5], borderTopWidth: 1, borderTopColor: c.line }}>
-                    <Text style={[textStyle("body"), { color: c.ink, flex: 1 }]}>Remind me when running low</Text>
+                    <Text style={[textStyle("body"), { color: c.ink, flex: 1 }]}>Remind me before I run out</Text>
                     <Switch
-                      accessibilityLabel="Remind me when running low"
+                      accessibilityLabel="Remind me before I run out"
                       value={!!form.remindRefill}
                       onValueChange={(v) => setForm({ ...form, remindRefill: v })}
                       trackColor={{ true: c.accent, false: c.track }}
@@ -408,7 +408,12 @@ export default function MedEditSheet({ visible, form, setForm, onSave, onCancel,
                       <TextInput
                         style={input}
                         value={form.refillReminderDays}
-                        onChangeText={(v) => setForm({ ...form, refillReminderDays: v })}
+                        // 1 to 60, as on the web; empty while typing falls back to 7 on save
+                        onChangeText={(v) => {
+                          const n = parseInt(v, 10);
+                          setForm({ ...form, refillReminderDays: v === "" || isNaN(n) ? "" : String(Math.min(60, Math.max(1, n))) });
+                        }}
+                        maxLength={2}
                         keyboardType="number-pad"
                         accessibilityLabel="Days left before reminding"
                       />
@@ -425,12 +430,12 @@ export default function MedEditSheet({ visible, form, setForm, onSave, onCancel,
       </View>
 
       <ListGroup>
-        <FieldRow label="Notes" first>
+        <FieldRow label="Notes (optional)" first>
           <TextInput
             style={[input, { minHeight: 88, paddingTop: space[3], textAlignVertical: "top" }]}
-            placeholder="Any notes about this medication…"
+            placeholder="Any notes…"
             placeholderTextColor={c.ink2}
-            accessibilityLabel="Notes"
+            accessibilityLabel="Notes (optional)"
             value={form.notes}
             onChangeText={(v) => setForm({ ...form, notes: v })}
             multiline

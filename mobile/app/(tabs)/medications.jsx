@@ -106,7 +106,7 @@ function nextDoseLabel(med, today) {
 // Neutral all day: an unanswered dose is never red, never "missed", no
 // countdowns. "Not logged" is grey text and nothing else.
 
-function TodayDoseRow({ dose, state, first, timeWidth, onTimeLayout, busy, failed, onTake, onSkip, onAnswer, onUndo }) {
+function TodayDoseRow({ dose, state, first, timeWidth, onTimeLayout, busy, failed, onTake, onSkip, onAnswer, onUndo, onReason }) {
   const { c, size, space } = useTheme();
   const { med, slot, log } = dose;
   const name = medName(med);
@@ -127,8 +127,11 @@ function TodayDoseRow({ dose, state, first, timeWidth, onTimeLayout, busy, faile
       </View>
     );
   } else if (state === "skipped") {
-    label = `${name}, ${spokenTime}, skipped`;
-    onPress = onUndo;
+    // a reason is never required; the row is where one can be added or changed
+    label = log.skipReason
+      ? `${name}, ${spokenTime}, skipped, ${log.skipReason.toLowerCase()}. Change`
+      : `${name}, ${spokenTime}, skipped. Add a reason`;
+    onPress = onReason;
     status = <Text style={[textStyle("secondary"), { color: c.ink2 }]}>Skipped</Text>;
   } else if (state === "later") {
     label = `${name}, ${spokenTime}, later`;
@@ -257,10 +260,10 @@ export default function MedicationsScreen() {
   // dose actions
   const [actionLoading, setActionLoading] = useState(null);
   const [actionError, setActionError] = useState(null);
-  const [skipFor, setSkipFor] = useState(null); // the dose being skipped
-  const [skipReason, setSkipReason] = useState(null);
-  const [skipBusy, setSkipBusy] = useState(false);
-  const [skipError, setSkipError] = useState("");
+  const [reasonFor, setReasonFor] = useState(null); // a skipped dose: { log, doseKey, name, time }
+  const [reasonValue, setReasonValue] = useState(null);
+  const [reasonBusy, setReasonBusy] = useState(false);
+  const [reasonError, setReasonError] = useState("");
   const [answerFor, setAnswerFor] = useState(null); // a later or not-logged dose answered early
   const [undoFor, setUndoFor] = useState(null); // { log, doseKey, label }
   const [timeWidth, setTimeWidth] = useState(0);
@@ -286,7 +289,7 @@ export default function MedicationsScreen() {
   const tipScroll = useTipScroll();
   const tips = useScreenTips("medications", {
     blocked: loading || !!error || showModal || deleteConfirm !== null || refillFor !== null ||
-      historyFor !== null || helpedPrompt !== null || detailId !== null || skipFor !== null ||
+      historyFor !== null || helpedPrompt !== null || detailId !== null || reasonFor !== null ||
       answerFor !== null || undoFor !== null,
   });
 
@@ -372,34 +375,54 @@ export default function MedicationsScreen() {
     }
   }
 
-  function openSkip(dose) {
-    setSkipReason(null);
-    setSkipError("");
-    setSkipFor(dose);
-  }
-
-  // a skip records its reason with it: the same endpoint and status as before
-  async function handleSkip() {
-    if (!skipFor || !skipReason || skipBusy) return;
-    const { med, slot } = skipFor;
-    setSkipBusy(true);
-    setSkipError("");
+  // skip logs immediately, no reason required — the skipped row offers one after
+  async function handleSkip(dose) {
+    const { med, slot, doseKey } = dose;
+    if (actionLoading) return;
+    setActionLoading(doseKey);
+    setActionError(null);
     try {
       const res = await api.post("/api/medications/logs", {
         medicationId: med.id,
         date: today,
         scheduledTime: slot,
         status: "skipped",
-        skipReason,
       });
       track("medication_logged", { status: "skipped" });
       setWeekLogs((prev) => [...prev, res.data.log]);
       applyMedFromLog(res);
-      setSkipFor(null);
     } catch {
-      setSkipError(SAVE_ERROR);
+      setActionError(doseKey);
     } finally {
-      setSkipBusy(false);
+      setActionLoading(null);
+    }
+  }
+
+  function openReason(dose) {
+    setReasonValue(dose.log?.skipReason ?? null);
+    setReasonError("");
+    setReasonFor({
+      log: dose.log,
+      doseKey: dose.doseKey,
+      name: medName(dose.med),
+      time: dose.slot ? formatTime(dose.slot) : "any time today",
+    });
+  }
+
+  // the reason is optional and can be added, changed or cleared (null) afterwards
+  async function handleReasonSave() {
+    if (!reasonFor || reasonBusy) return;
+    setReasonBusy(true);
+    setReasonError("");
+    try {
+      const res = await api.put(`/api/medications/logs/${reasonFor.log.id}`, { skipReason: reasonValue });
+      setWeekLogs((prev) => prev.map((l) => (l.id === reasonFor.log.id ? res.data.log : l)));
+      applyMedFromLog(res);
+      setReasonFor(null);
+    } catch {
+      setReasonError(SAVE_ERROR);
+    } finally {
+      setReasonBusy(false);
     }
   }
 
@@ -788,7 +811,7 @@ export default function MedicationsScreen() {
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Button kind="soft" fill label="Skip" accessibilityLabel={`Skip ${medName(dueNow.med)}`} onPress={() => openSkip(dueNow)} />
+                <Button kind="soft" fill label="Skip" accessibilityLabel={`Skip ${medName(dueNow.med)}`} onPress={() => handleSkip(dueNow)} disabled={actionLoading === dueNow.doseKey} />
               </View>
             </View>
             {actionError === dueNow.doseKey ? (
@@ -838,7 +861,8 @@ export default function MedicationsScreen() {
                       busy={actionLoading === dose.doseKey}
                       failed={actionError === dose.doseKey}
                       onTake={() => handleTake(dose)}
-                      onSkip={() => openSkip(dose)}
+                      onSkip={() => handleSkip(dose)}
+                      onReason={() => openReason(dose)}
                       onAnswer={() => setAnswerFor(dose)}
                       onUndo={() => setUndoFor({ log: dose.log, doseKey: dose.doseKey, name: medName(dose.med) })}
                     />
@@ -961,25 +985,33 @@ export default function MedicationsScreen() {
         />
       ) : null}
 
+      {/* a skipped dose: an optional reason, added, changed or cleared; or undo the skip */}
       <Sheet
-        visible={!!skipFor}
-        title="Skip this dose"
-        onCancel={() => setSkipFor(null)}
-        onSave={handleSkip}
-        canSave={!!skipReason}
-        busy={skipBusy}
-        error={skipError || undefined}
+        visible={!!reasonFor}
+        title="Skipped dose"
+        onCancel={() => setReasonFor(null)}
+        onSave={handleReasonSave}
+        busy={reasonBusy}
+        error={reasonError || undefined}
       >
-        {skipFor ? (
-          <Text style={[textStyle("secondary"), { color: c.ink2 }]}>
-            {skipFor.slot ? `${medName(skipFor.med)}, ${formatTime(skipFor.slot)}` : `${medName(skipFor.med)}, any time today`}
-          </Text>
+        {reasonFor ? (
+          <Text style={[textStyle("secondary"), { color: c.ink2 }]}>{`${reasonFor.name}, ${reasonFor.time}`}</Text>
         ) : null}
         <OptionList
-          label="Why are you skipping it?"
+          label="Reason (optional)"
           options={SKIP_REASONS.map((r) => ({ value: r, label: r }))}
-          value={skipReason}
-          onChange={setSkipReason}
+          value={reasonValue}
+          // choosing the selected reason again clears it
+          onChange={(v) => setReasonValue((prev) => (prev === v ? null : v))}
+        />
+        <Button
+          kind="text"
+          label="Undo skip"
+          onPress={() => {
+            const r = reasonFor;
+            setReasonFor(null);
+            thenOpen(() => setUndoFor({ log: r.log, doseKey: r.doseKey, name: r.name }));
+          }}
         />
       </Sheet>
 
@@ -1005,7 +1037,7 @@ export default function MedicationsScreen() {
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Button kind="soft" fill label="Skip" onPress={() => { const d = answerFor; setAnswerFor(null); thenOpen(() => openSkip(d)); }} />
+                <Button kind="soft" fill label="Skip" onPress={() => { const d = answerFor; setAnswerFor(null); handleSkip(d); }} />
               </View>
             </View>
           </>

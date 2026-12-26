@@ -135,6 +135,12 @@ function SwitchRow({ label, checked, onChange, first }) {
   );
 }
 
+// "about a week" at the default, otherwise the days, singular when one (as on mobile)
+function reminderSentence(days) {
+  if (days === 7) return "You'll get one reminder when about a week is left.";
+  return `You'll get one reminder when about ${days} ${days === 1 ? "day is" : "days are"} left.`;
+}
+
 export default function MedFormSheet({ form, setForm, onSave, onClose, saving, error }) {
   // open already when the medication is being tracked, so an existing count is
   // visible rather than hidden behind a switch that reads "off"
@@ -268,7 +274,7 @@ export default function MedFormSheet({ form, setForm, onSave, onClose, saving, e
               </div>
             ) : null}
           </ListGroup>
-          <p style={{ ...help, marginTop: -space[3], paddingInline: space[7] }}>Optional — leave no times for anytime.</p>
+          <p style={{ ...help, marginTop: -space[3], paddingInline: space[7] }}>Optional — leave empty for anytime.</p>
         </>
       )}
 
@@ -285,7 +291,11 @@ export default function MedFormSheet({ form, setForm, onSave, onClose, saving, e
                   onChange={(on) => setForm({ ...form, remindRefill: on })} />
                 {form.remindRefill ? (
                   <InputField label="Days left before reminding" type="number" min={1} max={60} value={form.refillReminderDays}
-                    onChange={(e) => setForm({ ...form, refillReminderDays: e.target.value })} />
+                    // 1 to 60, as on mobile; empty while typing falls back to 7 on save
+                    onChange={(e) => {
+                      const n = parseInt(e.target.value, 10);
+                      setForm({ ...form, refillReminderDays: e.target.value === "" || isNaN(n) ? "" : String(Math.min(60, Math.max(1, n))) });
+                    }} />
                 ) : null}
               </>
             )}
@@ -296,7 +306,7 @@ export default function MedFormSheet({ form, setForm, onSave, onClose, saving, e
         <p style={{ ...help, marginTop: -space[3], paddingInline: space[7] }}>
           {isPrnForm
             ? "As-needed medications show a count, without an estimate."
-            : `You'll get one reminder when about ${Number(form.refillReminderDays) || 7} days are left.`}
+            : reminderSentence(Number(form.refillReminderDays) || 7)}
         </p>
       ) : null}
 
