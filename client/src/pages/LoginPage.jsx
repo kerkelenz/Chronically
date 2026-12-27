@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import AuthError from "../components/AuthError";
 import { useAuth } from "../hooks/useAuth";
 import BrandWordmark from "../components/BrandWordmark";
+import ResendVerification from "../components/ResendVerification";
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -32,7 +34,7 @@ function LoginPage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden"
+      className="front min-h-screen py-10 flex flex-col items-center justify-center relative overflow-hidden"
       style={{
         background:
           "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
@@ -136,48 +138,37 @@ function LoginPage() {
         >
           <BrandWordmark />
         </h1>
-        <p className="text-xs text-white opacity-70">
+        <p className="front-tagline">
           your daily companion for the chronic life.
         </p>
 
         <form
           onSubmit={handleSubmit}
-          className="w-full flex flex-col gap-3 p-5 rounded-2xl"
-          style={{
-            background: "rgba(255,255,255,0.22)",
-            border: "1px solid rgba(255,255,255,0.4)",
-          }}
+          className="w-full flex flex-col gap-3 mt-2"
         >
-          <p className="text-white font-medium text-sm">Welcome back</p>
+          <p className="front-title">Welcome back</p>
           <input
             type="email"
             placeholder="Email" aria-label="Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg text-sm text-white placeholder-white/60 outline-none glass-input transition-all duration-300"
-            style={{
-              background: "rgba(255,255,255,0.16)",
-              border: "1px solid rgba(255,255,255,0.32)",
-            }}
+            className="front-field w-full rounded-lg text-sm"
           />
           <input
             type="password"
             placeholder="Password" aria-label="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg text-sm text-white placeholder-white/60 outline-none glass-input transition-all duration-300"
-            style={{
-              background: "rgba(255,255,255,0.16)",
-              border: "1px solid rgba(255,255,255,0.32)",
-            }}
+            className="front-field w-full rounded-lg text-sm"
           />
 
-          {error && <p className="text-white/85 text-xs">{error}</p>}
+          <AuthError message={error} />
+          {error && error.toLowerCase().includes("verify") && <ResendVerification email={email} />}
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2 rounded-full bg-white font-medium text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
+            className="w-full py-2 rounded-full bg-white font-bold text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
             style={{ color: "#7C6BAE", opacity: loading ? 0.7 : 1 }}
           >
             {loading ? (
@@ -196,22 +187,24 @@ function LoginPage() {
             )}
           </button>
         </form>
-        <p className="text-white/70 text-xs">
-          Don't have an account?{" "}
-          <Link to="/register" className="text-white underline">
-            Sign up
-          </Link>
-        </p>
-        <p className="text-white/70 text-xs">
-          <Link to="/forgot-password" className="text-white underline">
-            Forgot your password?
-          </Link>
-        </p>
-        <p className="text-white/70 text-xs mt-4">
-          <a href="/privacy" className="hover:underline">Privacy Policy</a>
-          <span className="mx-2">·</span>
-          <a href="/terms" className="hover:underline">Terms of Service</a>
-        </p>
+        <div className="flex flex-col gap-4 mt-3">
+          <p className="front-text text-center">
+            Don't have an account?{" "}
+            <Link to="/register" className="underline">
+              Sign up
+            </Link>
+          </p>
+          <p className="front-text text-center">
+            <Link to="/forgot-password" className="underline">
+              Forgot your password?
+            </Link>
+          </p>
+          <p className="front-text text-center mt-5">
+            <a href="/privacy" className="underline">Privacy Policy</a>
+            <span className="mx-2">·</span>
+            <a href="/terms" className="underline">Terms of Service</a>
+          </p>
+        </div>
       </div>
     </div>
   );

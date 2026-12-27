@@ -6,6 +6,7 @@ const USER_KEY = "auth_user";           // AsyncStorage (no size cap — stores 
 const SECURE_USER_KEY = "auth_user";    // legacy SecureStore key used before this refactor
 const PUSH_TOKEN_KEY = "push_token";
 const PUSH_DECLINED_KEY = "push_declined";  // survives sign-out: a "no" should stick
+const THEME_KEY = "theme_setting";
 
 // ── Token (SecureStore — sensitive) ──────────────────────────────────────────
 
@@ -92,6 +93,25 @@ export async function getPushDeclined() {
 export async function setPushDeclined(declined) {
   try {
     await AsyncStorage.setItem(PUSH_DECLINED_KEY, declined ? "true" : "false");
+  } catch {}
+}
+
+// ── Theme ────────────────────────────────────────────────────────────────────
+// "system", "light" or "dark", on this device only. Survives sign-out: it is
+// how this phone should look, not something about the account.
+
+export async function getThemeSetting() {
+  try {
+    const stored = await AsyncStorage.getItem(THEME_KEY);
+    return stored === "light" || stored === "dark" ? stored : "system";
+  } catch {
+    return "system";
+  }
+}
+
+export async function setThemeSetting(setting) {
+  try {
+    await AsyncStorage.setItem(THEME_KEY, setting);
   } catch {}
 }
 

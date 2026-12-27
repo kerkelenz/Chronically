@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import AuthError from "../components/AuthError";
 
 function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -25,7 +26,7 @@ function ForgotPasswordPage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden"
+      className="front min-h-screen py-10 flex flex-col items-center justify-center relative overflow-hidden"
       style={{
         background: "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
       }}
@@ -44,21 +45,18 @@ function ForgotPasswordPage() {
         <h1 className="text-3xl font-medium text-white" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
           Chronically
         </h1>
-        <p className="text-xs text-white opacity-70">your daily companion for the chronic life.</p>
+        <p className="front-tagline">your daily companion for the chronic life.</p>
 
-        <div
-          className="w-full flex flex-col gap-3 p-5 rounded-2xl"
-          style={{ background: "rgba(255,255,255,0.22)", border: "1px solid rgba(255,255,255,0.4)" }}
-        >
+        <div className="w-full flex flex-col gap-3 mt-2">
           {submitted ? (
             <>
-              <p className="text-white font-medium text-sm">Check your email</p>
-              <p className="text-white/80 text-xs leading-relaxed">
+              <p className="front-title">Check your email</p>
+              <p className="front-text">
                 If that email is registered, we've sent a reset link. It expires in 1 hour.
               </p>
               <button
                 onClick={() => navigate("/login")}
-                className="w-full py-2 rounded-full bg-white font-medium text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
+                className="w-full py-2 rounded-full bg-white font-bold text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
                 style={{ color: "#7C6BAE" }}
               >
                 Back to log in
@@ -66,21 +64,20 @@ function ForgotPasswordPage() {
             </>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-              <p className="text-white font-medium text-sm">Reset your password</p>
-              <p className="text-white/70 text-xs">Enter your email and we'll send you a reset link.</p>
+              <p className="front-title">Reset your password</p>
+              <p className="front-text">Enter your email and we'll send you a reset link.</p>
               <input
                 type="email"
                 placeholder="Email" aria-label="Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm text-white placeholder-white/60 outline-none glass-input transition-all duration-300"
-                style={{ background: "rgba(255,255,255,0.16)", border: "1px solid rgba(255,255,255,0.32)" }}
+                className="front-field w-full rounded-lg text-sm"
               />
-              {error && <p className="text-white/85 text-xs">{error}</p>}
+              <AuthError message={error} />
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2 rounded-full bg-white font-medium text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
+                className="w-full py-2 rounded-full bg-white font-bold text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
                 style={{ color: "#7C6BAE", opacity: loading ? 0.7 : 1 }}
               >
                 {loading ? (
@@ -96,9 +93,9 @@ function ForgotPasswordPage() {
           )}
         </div>
 
-        <p className="text-white/70 text-xs">
+        <p className="front-text text-center">
           Remember your password?{" "}
-          <Link to="/login" className="text-white underline">
+          <Link to="/login" className="underline">
             Log in
           </Link>
         </p>

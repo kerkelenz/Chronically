@@ -1,28 +1,33 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Modal, View, Text, TouchableOpacity, StyleSheet, Animated, Easing,
+  Modal, View, Text, StyleSheet, Animated, Easing,
   AccessibilityInfo, findNodeHandle, useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import ChronicleMark from "./ChronicleMark";
+import { Button } from "./ui";
 import { TIPS, tipsToShow, tipCountLabel } from "../theme/tips";
 import { measureAnchor } from "../lib/tipAnchors";
 import { markTipsSeen } from "../lib/tipsStore";
 import { track } from "../lib/analytics";
+import { useTheme, textStyle } from "../theme/useTheme";
 
 const PAD = 6;
 const GAP = 12;
 const GUTTER = 16;
-const CARD_EST_H = 190; // enough to decide above or below before the card lays out
+const CARD_EST_H = 210; // enough to decide above or below before the card lays out
 const TAB_BAR = 64;
-const SCRIM = "rgba(20,12,40,0.55)";
+// A Modal is still a child of its screen in React, so its touches would bubble
+// up and count as using the screen.
+const HOLD_TOUCHES = { onStartShouldSetResponder: () => true, onTouchStart: (e) => e.stopPropagation() };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Chronicle's tips for one screen: a scrim with a ringed cut-out around the
+ * The first-visit tips for one screen: a scrim with a ringed cut-out around the
  * thing being described, and a small card beside it. It sits in its own
  * Modal, so every tap — the cut-out included — lands on the overlay, never
- * the screen: a tip can't press a button or answer a question. Each tip is
+ * the screen: a tip can't press a button or answer a question. The Modal is up
+ * from the first moment, clear while a tip's place is being measured, so there
+ * is no gap in which the screen underneath still answers. Each tip is
  * marked seen as it shows; "Skip tips" marks the rest of this sequence too.
  * `scroll` is the screen's useTipScroll(), used to bring an anchor into view.
  * `onDone(outcome, unshown)` gets "completed", "skipped", or "empty" when none
@@ -31,6 +36,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
  * Web twin: client/src/components/TipsOverlay.jsx.
  */
 export default function TipsOverlay({ screen, tipsSeen, onDone, scroll, bottomInset = TAB_BAR }) {
+  const { c, radius, space } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
   const [tips, setTips] = useState(null); // null while the anchors are measured
@@ -132,7 +138,14 @@ export default function TipsOverlay({ screen, tipsSeen, onDone, scroll, bottomIn
     return () => loop.stop();
   }, [rect, reduced, index, ring, fade]);
 
-  if (!tip || !rect) return null;
+  // nothing drawn yet, or between two tips: still in front, still taking touches
+  if (!tip || !rect) {
+    return (
+      <Modal transparent visible statusBarTranslucent animationType="none" onRequestClose={() => finish("skipped")}>
+        <View testID="tips-waiting" style={StyleSheet.absoluteFill} {...HOLD_TOUCHES} />
+      </Modal>
+    );
+  }
 
   const hole = { x: rect.x - PAD, y: rect.y - PAD, w: rect.width + 2 * PAD, h: rect.height + 2 * PAD };
   const cardW = Math.min(320, W - 2 * GUTTER);
@@ -146,91 +159,58 @@ export default function TipsOverlay({ screen, tipsSeen, onDone, scroll, bottomIn
   const count = tipCountLabel(index, tips.length);
   const spoken = count ? `${count}. ${tip.text}` : tip.text;
 
+  const scrim = { position: "absolute", backgroundColor: c.scrim };
+
   return (
     <Modal transparent visible statusBarTranslucent animationType="none" onRequestClose={() => finish("skipped")}>
       {/* full screen and touchable everywhere, so nothing reaches the app */}
-      <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true}>
-        <View style={[styles.scrim, { left: 0, top: 0, width: W, height: Math.max(0, hole.y) }]} />
-        <View style={[styles.scrim, { left: 0, top: hole.y + hole.h, width: W, height: Math.max(0, H - hole.y - hole.h) }]} />
-        <View style={[styles.scrim, { left: 0, top: hole.y, width: Math.max(0, hole.x), height: hole.h }]} />
-        <View style={[styles.scrim, { left: hole.x + hole.w, top: hole.y, width: Math.max(0, W - hole.x - hole.w), height: hole.h }]} />
+      <View style={StyleSheet.absoluteFill} {...HOLD_TOUCHES}>
+        <View style={[scrim, { left: 0, top: 0, width: W, height: Math.max(0, hole.y) }]} />
+        <View style={[scrim, { left: 0, top: hole.y + hole.h, width: W, height: Math.max(0, H - hole.y - hole.h) }]} />
+        <View style={[scrim, { left: 0, top: hole.y, width: Math.max(0, hole.x), height: hole.h }]} />
+        <View style={[scrim, { left: hole.x + hole.w, top: hole.y, width: Math.max(0, W - hole.x - hole.w), height: hole.h }]} />
         <Animated.View
           testID="tips-ring"
           pointerEvents="none"
-          style={[styles.ring, { left: hole.x, top: hole.y, width: hole.w, height: hole.h, opacity: ring }]}
+          style={{
+            position: "absolute", left: hole.x, top: hole.y, width: hole.w, height: hole.h, opacity: ring,
+            borderRadius: radius.tile, borderWidth: 2, borderColor: c.accent,
+          }}
         />
 
         <Animated.View
           accessibilityViewIsModal
-          style={[styles.card, cardPos, { width: cardW, opacity: fade }]}
+          style={{
+            position: "absolute", ...cardPos, width: cardW, opacity: fade,
+            backgroundColor: c.card, borderRadius: radius.card, padding: space[7],
+          }}
         >
-          <View style={styles.row}>
-            <ChronicleMark size={28} />
-            <View style={{ flex: 1 }}>
-              <Text ref={textRef} accessible accessibilityLabel={spoken} style={styles.text}>
-                {tip.text}
-              </Text>
-              {!!count && (
-                <Text style={styles.count} importantForAccessibility="no" accessibilityElementsHidden>{count}</Text>
-              )}
-            </View>
-          </View>
-          <View style={styles.actions}>
-            {tips.length > 1 && (
-              <TouchableOpacity
-                onPress={() => finish("skipped")}
-                style={styles.skip}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="Skip tips"
-              >
-                <Text style={styles.skipText}>Skip tips</Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity
+          <Text ref={textRef} accessible accessibilityLabel={spoken} style={[textStyle("body"), { color: c.ink }]}>
+            {tip.text}
+          </Text>
+          {!!count && (
+            <Text
+              importantForAccessibility="no"
+              accessibilityElementsHidden
+              style={[textStyle("caption"), { color: c.ink2, marginTop: space[2] }]}
+            >
+              {count}
+            </Text>
+          )}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: space[1], marginTop: space[5] }}>
+            {tips.length > 1 && <Button kind="text" label="Skip tips" onPress={() => finish("skipped")} />}
+            <Button
+              label={last ? "Got it" : "Next"}
+              accessibilityLabel={last ? "Got it" : "Next tip"}
               onPress={() => {
                 if (last) { finish("completed"); return; }
                 setRect(null);
                 setIndex((i) => i + 1);
               }}
-              style={styles.next}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel={last ? "Got it" : "Next tip"}
-            >
-              <Text style={styles.nextText}>{last ? "Got it" : "Next"}</Text>
-            </TouchableOpacity>
+            />
           </View>
         </Animated.View>
       </View>
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  scrim: { position: "absolute", backgroundColor: SCRIM },
-  ring: { position: "absolute", borderRadius: 16, borderWidth: 2, borderColor: "rgba(255,255,255,0.9)" },
-  card: {
-    position: "absolute",
-    backgroundColor: "rgba(52,38,86,0.98)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-    borderRadius: 20,
-    padding: 16,
-  },
-  row: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
-  text: { fontFamily: "Lato_400Regular", fontSize: 15, lineHeight: 21, color: "white" },
-  count: { fontFamily: "Lato_400Regular", fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 6 },
-  actions: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 4, marginTop: 12 },
-  skip: { minHeight: 44, minWidth: 44, justifyContent: "center", paddingHorizontal: 12 },
-  skipText: { fontFamily: "Lato_400Regular", fontSize: 14, color: "rgba(255,255,255,0.75)" },
-  next: {
-    minHeight: 44,
-    minWidth: 44,
-    justifyContent: "center",
-    paddingHorizontal: 20,
-    borderRadius: 22,
-    backgroundColor: "white",
-  },
-  nextText: { fontFamily: "Lato_700Bold", fontSize: 14, color: "#7C6BAE" },
-});

@@ -7,8 +7,10 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { useTheme } from "../theme/useTheme";
 
-const COLORS = ["#C4A8C0", "#9B8EC4", "#E5CFF7", "#B7A6D9", "rgba(255,255,255,0.85)"];
+// the accent and the cooler metric colours
+const palette = ({ c, m }) => [c.accent, m.sleep, m.anxiety, m.appetite, m.energy];
 
 // pre-generated so every fall looks organic but the component stays simple
 const PIECES = Array.from({ length: 26 }, (_, i) => ({
@@ -17,7 +19,6 @@ const PIECES = Array.from({ length: 26 }, (_, i) => ({
   size: 5 + Math.random() * 6,               // 5–11px
   round: Math.random() < 0.5,                // circles + rounded rects
   petal: Math.random() < 0.25,               // a few petal-shaped ones
-  color: COLORS[i % COLORS.length],
   delay: Math.random() * 700,                // staggered start
   duration: 2400 + Math.random() * 1200,     // 2.4–3.6s — unhurried
   swayDir: Math.random() < 0.5 ? 1 : -1,
@@ -25,7 +26,7 @@ const PIECES = Array.from({ length: 26 }, (_, i) => ({
   spin: (Math.random() < 0.5 ? -1 : 1) * (90 + Math.random() * 120),
 }));
 
-function Piece({ p, fallDistance }) {
+function Piece({ p, color, fallDistance }) {
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -68,7 +69,7 @@ function Piece({ p, fallDistance }) {
         width: p.petal ? p.size * 1.9 : p.size,
         height: p.size,
         borderRadius: p.petal ? p.size : p.round ? p.size / 2 : 2,
-        backgroundColor: p.color,
+        backgroundColor: color,
         opacity,
         transform: [{ translateY }, { translateX }, { rotate }],
       }}
@@ -80,6 +81,7 @@ function Piece({ p, fallDistance }) {
  *  reduce-motion enabled — the affirmation itself is the celebration. */
 export default function LavenderConfetti() {
   const { height } = useWindowDimensions();
+  const colors = palette(useTheme());
   const [reduceMotion, setReduceMotion] = useState(null);
 
   useEffect(() => {
@@ -93,7 +95,7 @@ export default function LavenderConfetti() {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {PIECES.map((p) => (
-        <Piece key={p.key} p={p} fallDistance={height + 60} />
+        <Piece key={p.key} p={p} color={colors[p.key % colors.length]} fallDistance={height + 60} />
       ))}
     </View>
   );

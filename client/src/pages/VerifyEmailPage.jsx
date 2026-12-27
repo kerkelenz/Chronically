@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
+import AuthError from "../components/AuthError";
 import { useAuth } from "../hooks/useAuth";
 
 function VerifyEmailPage() {
@@ -32,7 +33,7 @@ function VerifyEmailPage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden"
+      className="front min-h-screen py-10 flex flex-col items-center justify-center relative overflow-hidden"
       style={{
         background: "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
       }}
@@ -52,31 +53,28 @@ function VerifyEmailPage() {
           Chronically
         </h1>
 
-        <div
-          className="w-full flex flex-col gap-3 p-5 rounded-2xl"
-          style={{ background: "rgba(255,255,255,0.22)", border: "1px solid rgba(255,255,255,0.4)" }}
-        >
+        <div className="w-full flex flex-col gap-3">
           {status === "verifying" && (
             <div className="flex items-center gap-3">
               <div className="w-4 h-4 rounded-full border-2 animate-spin flex-shrink-0" style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }} />
-              <p className="text-white text-sm">Verifying your email...</p>
+              <p className="front-text">Verifying your email...</p>
             </div>
           )}
 
           {status === "success" && (
             <>
-              <p className="text-white font-medium text-sm">Email verified!</p>
-              <p className="text-white/80 text-xs">Taking you to your dashboard...</p>
+              <p className="front-title">Email verified!</p>
+              <p className="front-text">Taking you to your dashboard...</p>
             </>
           )}
 
           {(status === "error" || status === "invalid") && (
             <>
-              <p className="text-white font-medium text-sm">Verification failed</p>
-              <p className="text-white/85 text-xs">{error || "This link is missing or invalid."}</p>
+              <p className="front-title">Verification failed</p>
+              <AuthError message={error || "This link is missing or invalid."} />
               <button
                 onClick={() => navigate("/login")}
-                className="w-full py-2 rounded-full bg-white font-medium text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
+                className="w-full py-2 rounded-full bg-white font-bold text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
                 style={{ color: "#7C6BAE" }}
               >
                 Go to log in

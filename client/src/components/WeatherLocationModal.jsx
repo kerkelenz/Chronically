@@ -1,6 +1,8 @@
 import { useState } from "react";
 import axios from "axios";
-import FormModal, { labelClass } from "./FormModal";
+import { Sheet, Card, ListGroup, ListRow, Button, InputRow } from "../ui";
+import { c, textStyle } from "../theme/applyTheme";
+import { space } from "../theme/tokens";
 
 /**
  * Picks a weather location by name — never from browser geolocation, so there
@@ -25,8 +27,9 @@ export default function WeatherLocationModal({ open, current, token, onClose, on
     onClose();
   };
 
-  const search = async (e) => {
-    e?.preventDefault();
+  const cancel = () => { if (!saving) close(); };
+
+  const search = async () => {
     if (!query.trim() || searching) return;
     setSearching(true);
     setError("");
@@ -73,92 +76,66 @@ export default function WeatherLocationModal({ open, current, token, onClose, on
     }
   };
 
+  const text = { ...textStyle("secondary"), margin: 0 };
+
   return (
-    <FormModal
-      open={open}
-      onClose={close}
-      title="Weather"
-      subtitle="Used to look for patterns between the weather and how you feel. Your city only — never your exact location."
-      footer={
-        <div className="flex items-center justify-between gap-2">
-          {current ? (
-            <button
-              type="button"
-              onClick={remove}
+    <Sheet visible={open} title="Weather" cancelLabel="Done" onCancel={cancel} busy={saving} error={error || undefined}>
+      <p style={{ ...text, color: c("ink2"), paddingInline: space[2] }}>
+        Used to look for patterns between the weather and how you feel. Your city only — never your exact location.
+      </p>
+
+      {current ? <ListGroup><ListRow first label="Current" value={current} /></ListGroup> : null}
+
+      <ListGroup>
+        <InputRow
+          first
+          label="City or postal code"
+          value={query}
+          onChange={(e) => { setQuery(e.target.value); setError(""); }}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); search(); } }}
+          placeholder="Torrance"
+        />
+      </ListGroup>
+      <Button
+        kind="soft"
+        fill
+        label="Search"
+        busy={searching}
+        busyLabel="Searching…"
+        disabled={!query.trim() || saving}
+        onPress={search}
+      />
+
+      {results !== null && results.length === 0 && !searching ? (
+        <Card><p role="status" style={{ ...text, color: c("ink3") }}>No places matched that. Try a nearby larger town.</p></Card>
+      ) : null}
+      {results !== null && results.length > 0 ? (
+        <ListGroup>
+          {results.map((p, i) => (
+            <ListRow
+              key={`${p.latitude},${p.longitude},${i}`}
+              first={i === 0}
+              label={label(p)}
+              accessibilityLabel={`Use ${label(p)}`}
               disabled={saving}
-              className="px-4 py-2.5 rounded-full text-sm transition-colors hover:opacity-80 disabled:opacity-50"
-              style={{ color: "#E6D7EC" }}
-            >
-              Remove location
-            </button>
-          ) : <span />}
-          <button
-            type="button"
-            onClick={close}
-            disabled={saving}
-            className="px-6 py-2.5 rounded-full text-sm font-bold transition-all hover:opacity-90"
-            style={{ background: "white", color: "#7C6BAE", minWidth: 92 }}
-          >
-            Done
-          </button>
-        </div>
-      }
-    >
-      <div className="flex flex-col gap-4 pb-2">
-        {current ? (
-          <div>
-            <p className={labelClass}>Current</p>
-            <p className="text-sm text-white">{current}</p>
-          </div>
-        ) : null}
-
-        <form onSubmit={search}>
-          <label className={labelClass} htmlFor="weather-query">City or postal code</label>
-          <div className="flex items-center gap-2">
-            <input
-              id="weather-query"
-              value={query}
-              onChange={(e) => { setQuery(e.target.value); setError(""); }}
-              placeholder="Torrance"
-              className="flex-1 px-3 py-2 rounded-lg text-sm outline-none"
-              style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", color: "white" }}
+              onPress={() => choose(p)}
             />
-            <button
-              type="submit"
-              disabled={!query.trim() || searching}
-              className="px-5 py-2 rounded-full text-sm font-bold transition-all hover:opacity-90 disabled:opacity-40"
-              style={{ background: "white", color: "#7C6BAE", minWidth: 86 }}
-            >
-              {searching ? "…" : "Search"}
-            </button>
-          </div>
-        </form>
+          ))}
+        </ListGroup>
+      ) : null}
 
-        {error ? <p className="text-sm text-white/85">{error}</p> : null}
-
-        {results !== null && results.length === 0 && !searching ? (
-          <p className="text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>
-            No places matched that. Try a nearby larger town.
-          </p>
-        ) : null}
-
-        {results !== null && results.length > 0 ? (
-          <div className="flex flex-col">
-            {results.map((p, i) => (
-              <button
-                key={`${p.latitude},${p.longitude},${i}`}
-                type="button"
-                onClick={() => choose(p)}
-                disabled={saving}
-                className="w-full py-3 text-left text-sm transition-colors hover:bg-white/10 disabled:opacity-50"
-                style={{ color: "rgba(255,255,255,0.9)", borderBottom: "1px solid rgba(255,255,255,0.12)" }}
-              >
-                {label(p)}
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </div>
-    </FormModal>
+      {current ? (
+        // plum, never red — removing a location is reversible and loses no history
+        <div>
+          <Button
+            kind="destructive"
+            label="Remove location"
+            accessibilityLabel="Remove weather location"
+            disabled={saving}
+            onPress={remove}
+          />
+        </div>
+      ) : null}
+    </Sheet>
   );
 }

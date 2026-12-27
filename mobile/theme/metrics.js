@@ -6,13 +6,3 @@ export const METRIC_LABELS = {
   appetite: { 1: "None",         2: "Poor",    3: "Fair",     4: "Good",   5: "Great" },
   sleep:    { 1: "Barely slept", 2: "Poorly",  3: "Okay",     4: "Well",   5: "Wonderfully" },
 };
-
-// dial order + colors mirror the web dashboard
-export const METRICS = [
-  { key: "painLevel",     label: "Pain",     color: "rgba(255,255,255,0.9)"  },
-  { key: "moodLevel",     label: "Mood",     color: "rgba(222,200,218,0.95)" },
-  { key: "energyLevel",   label: "Energy",   color: "rgba(143,175,155,0.95)" },
-  { key: "anxietyLevel",  label: "Anxiety",  color: "rgba(155,175,196,0.95)" },
-  { key: "appetiteLevel", label: "Appetite", color: "rgba(196,168,130,0.95)" },
-  { key: "sleepLevel",    label: "Sleep",    color: "#9AD0C8" },
-];

@@ -3,6 +3,7 @@
 // prints each email to the console instead — so sign-up, verification and
 // password reset all work locally, links included, and nothing is ever sent.
 const { Resend } = require("resend");
+const { throwOnSendError } = require("../lib/mailer");
 
 function consoleMailer() {
   return {
@@ -21,4 +22,8 @@ function consoleMailer() {
   };
 }
 
-module.exports = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : consoleMailer();
+// The real client reports failure in its return value; the wrapper turns that
+// into a throw. The console mailer never fails, so it is left as it is.
+module.exports = process.env.RESEND_API_KEY
+  ? throwOnSendError(new Resend(process.env.RESEND_API_KEY))
+  : consoleMailer();

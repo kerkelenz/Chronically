@@ -32,3 +32,9 @@ api.interceptors.response.use(
 );
 
 export default api;
+
+// Ask the server for a fresh verification link. Unauthenticated by nature (the
+// person can't log in yet); the interceptor's token is simply absent.
+export function resendVerification(email) {
+  return api.post("/api/auth/resend-verification", { email });
+}

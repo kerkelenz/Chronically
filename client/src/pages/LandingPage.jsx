@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import BrandWordmark from "../components/BrandWordmark";
+import { SUPPORT_ROW_LABEL } from "../utils/supportResources";
 
 function LandingPage() {
   const navigate = useNavigate();
@@ -13,7 +14,7 @@ function LandingPage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden"
+      className="front min-h-screen flex flex-col items-center justify-center relative overflow-hidden"
       style={{
         background:
           "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
@@ -116,12 +117,12 @@ function LandingPage() {
         >
           <BrandWordmark />
         </h1>
-        <p className="text-sm text-white opacity-70 text-center">
+        <p className="front-tagline">
           your daily companion for the chronic life.
         </p>
         <div className="flex flex-col gap-3 w-48 mt-4">
           <button
-            className="w-full py-3 rounded-full bg-white font-medium text-sm hover:bg-opacity-90 hover:scale-105
+            className="w-full py-3 rounded-full bg-white font-bold text-sm hover:bg-opacity-90 hover:scale-105
             transition-all duration-200 shockwave-btn"
             style={{ color: "#7C6BAE" }}
             onClick={() => navigate("/register")}
@@ -129,26 +130,27 @@ function LandingPage() {
             Get Started
           </button>
           <button
-            className="w-full py-3 rounded-full font-medium text-sm text-white hover:bg-white hover:bg-opacity-20
-            hover:scale-105 transition-all duration-200 hover:bg-white/30 ripple-btn"
+            className="w-full py-3 rounded-full font-bold text-[17px] text-white hover:scale-105 transition-all duration-200 ripple-btn"
             style={{
-              background: "rgba(255,255,255,0.18)",
-              border: "1px solid rgba(255,255,255,0.4)",
+              background: "rgba(255,255,255,0.22)",
+              border: "1.5px solid white",
             }}
             onClick={() => navigate("/login")}
           >
-            Log In
+            Log in
           </button>
         </div>
       </div>
-      <div className="absolute bottom-4 left-0 right-0 text-center text-xs text-white/70 z-10">
-        <a href="/privacy" className="hover:underline">Privacy Policy</a>
-        <span className="mx-2">·</span>
-        <a href="/terms" className="hover:underline">Terms of Service</a>
-        <span className="mx-2">·</span>
-        <a href="/delete-account" className="hover:underline">Delete Account</a>
-        <span className="mx-2">·</span>
-        <a href="https://buymeacoffee.com/chronicallyapp" target="_blank" rel="noopener noreferrer" className="hover:underline">Support</a>
+      <div className="absolute bottom-4 left-0 right-0 flex justify-center px-4 z-10">
+        <div className="front-text flex flex-wrap justify-center">
+          {/* in pairs, so a phone breaks the line between them */}
+          <span className="whitespace-nowrap">
+            <a href="/privacy" className="underline">Privacy Policy</a><span className="mx-2">·</span><a href="/terms" className="underline">Terms of Service</a><span className="mx-2">·</span>
+          </span>
+          <span className="whitespace-nowrap">
+            <a href="/delete-account" className="underline">Delete Account</a><span className="mx-2">·</span><a href="/support" className="underline">{SUPPORT_ROW_LABEL}</a>
+          </span>
+        </div>
       </div>
     </div>
   );

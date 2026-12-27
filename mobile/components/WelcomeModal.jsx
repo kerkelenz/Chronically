@@ -1,32 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import { refreshTips } from "../lib/tipsStore";
 import {
-  Modal, View, Text, TouchableOpacity, ScrollView, StyleSheet, AccessibilityInfo, findNodeHandle,
+  Modal, View, Text, ScrollView, AccessibilityInfo, findNodeHandle,
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import ChronicleMark from "./ChronicleMark";
+import { Button, ListGroup, ListRow, OptionList } from "./ui";
 import { TRACKING_OPTIONS } from "./TrackingFocusSheet";
 import { useAuth } from "../context/AuthContext";
 import api from "../lib/api";
 import { track } from "../lib/analytics";
 import { WELCOME_STEPS, WELCOME_FEATURES, WELCOME_PRIVACY, welcomeStepLabel } from "../theme/tips";
+import { useTheme, textStyle } from "../theme/useTheme";
 
 const ICONS = {
-  checkin: <Ionicons name="checkmark-circle-outline" size={22} color="white" />,
-  spoons: <MaterialCommunityIcons name="silverware-spoon" size={22} color="white" />,
-  medications: <Ionicons name="medical" size={22} color="white" />,
-  appointments: <Ionicons name="calendar" size={22} color="white" />,
-  trends: <Ionicons name="trending-up" size={22} color="white" />,
+  checkin: [Ionicons, "checkmark-circle-outline"],
+  spoons: [MaterialCommunityIcons, "silverware-spoon"],
+  medications: [Ionicons, "medical"],
+  appointments: [Ionicons, "calendar"],
+  trends: [Ionicons, "trending-up"],
 };
 
 /**
- * Chronicle's welcome: three short steps, skippable at any point. The first
+ * The welcome: three short steps, skippable at any point. The first
  * close enrols a new account in tips (PUT /welcome); `replay` (from Profile)
  * just shows the steps again and changes nothing else. Web twin:
  * client/src/components/WelcomeModal.jsx — the copy is shared via theme/tips.js.
  */
 export default function WelcomeModal({ onClose, onTrackingChange, replay = false }) {
   const { user, updateUser } = useAuth();
+  const { c, radius, size, space } = useTheme();
   const [step, setStep] = useState(0);
   // Preselected, and left alone if they skip — nobody is made to answer this
   // to get into the app.
@@ -73,148 +75,77 @@ export default function WelcomeModal({ onClose, onTrackingChange, replay = false
 
   // Android back steps back, and skips from the first step
   const onBack = () => (step > 0 ? setStep((s) => s - 1) : dismiss(true));
-  const hint = TRACKING_OPTIONS.find((o) => o.value === mode)?.hint;
+
+  const icon = (key) => {
+    const [Icon, name] = ICONS[key];
+    return <Icon name={name} size={22} color={c.accent} />;
+  };
 
   return (
     <Modal transparent animationType="fade" visible statusBarTranslucent onRequestClose={onBack}>
-      <View style={styles.overlay}>
-        <View style={styles.card} accessibilityViewIsModal>
-          <View style={styles.topRow}>
-            <View style={styles.dots} accessible accessibilityLabel={welcomeStepLabel(step)}>
-              {WELCOME_STEPS.map((s, i) => (
-                <View key={s.id} style={[styles.dot, i === step && styles.dotActive]} />
-              ))}
-            </View>
-            {!last ? (
-              <TouchableOpacity
-                onPress={() => dismiss(true)}
-                style={styles.skip}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-              >
-                <Text style={styles.skipText}>{replay ? "Close" : "Skip"}</Text>
-              </TouchableOpacity>
-            ) : (
-              <View style={styles.skip} />
-            )}
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: space[7], backgroundColor: c.scrim }}>
+        <View
+          accessibilityViewIsModal
+          style={{
+            width: "100%", maxWidth: 420, maxHeight: "88%", overflow: "hidden", backgroundColor: c.bg, borderRadius: radius.sheet,
+            paddingTop: space[3], paddingBottom: space[7],
+          }}
+        >
+          {/* where you are and a way out, on every step but the last */}
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: size.touch, paddingLeft: space[7] }}>
+            <Text style={[textStyle("caption"), { color: c.ink2 }]}>{welcomeStepLabel(step)}</Text>
+            {!last ? <Button kind="text" label={replay ? "Close" : "Skip"} onPress={() => dismiss(true)} /> : null}
           </View>
 
-          <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 4 }} showsVerticalScrollIndicator={false}>
-            {current.id !== "focus" && (
-              <View style={styles.chronicleWrap}>
-                <ChronicleMark size={current.id === "hello" ? 56 : 48} />
-              </View>
-            )}
-            <View>
-              <Text ref={titleRef} style={styles.title} accessibilityRole="header">{current.title}</Text>
-              <Text style={styles.subtitle}>{current.body}</Text>
+          <ScrollView
+            key={current.id}
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            contentContainerStyle={{ gap: space.gap, paddingHorizontal: space[7], paddingVertical: space[3] }}
+          >
+            <View style={{ gap: space[3] }}>
+              <Text ref={titleRef} accessibilityRole="header" style={[textStyle("title"), { color: c.ink, textAlign: "center" }]}>
+                {current.title}
+              </Text>
+              <Text style={[textStyle("body"), { color: c.ink3, textAlign: "center" }]}>{current.body}</Text>
             </View>
 
-            {current.id === "hello" && WELCOME_FEATURES.map((f) => (
-              <View key={f.key} style={styles.row}>
-                <View style={styles.iconWrap} importantForAccessibility="no-hide-descendants">{ICONS[f.key]}</View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowName}>{f.name}</Text>
-                  <Text style={styles.rowDesc}>{f.desc}</Text>
-                </View>
-              </View>
-            ))}
+            {current.id === "hello" ? (
+              <ListGroup>
+                {WELCOME_FEATURES.map((f, i) => (
+                  <ListRow key={f.key} first={i === 0} leading={icon(f.key)} label={f.name} sublabel={f.desc} />
+                ))}
+              </ListGroup>
+            ) : null}
 
-            {current.id === "focus" && (
-              <View>
-                <View style={styles.trackingRow} accessibilityRole="radiogroup">
-                  {TRACKING_OPTIONS.map((o) => {
-                    const active = mode === o.value;
-                    return (
-                      <TouchableOpacity
-                        key={o.value}
-                        style={[styles.trackingOpt, active && styles.trackingOptActive]}
-                        onPress={() => chooseMode(o.value)}
-                        activeOpacity={0.8}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected: active }}
-                        accessibilityLabel={o.label}
-                      >
-                        <Text style={[styles.trackingOptText, active && styles.trackingOptTextActive]}>
-                          {o.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-                <Text style={styles.trackingSub} accessibilityLiveRegion="polite">{hint}</Text>
-              </View>
-            )}
+            {current.id === "focus" ? (
+              <OptionList
+                label={current.title}
+                options={TRACKING_OPTIONS.map((o) => ({ value: o.value, label: o.label, sublabel: o.hint }))}
+                value={mode}
+                onChange={chooseMode}
+              />
+            ) : null}
 
-            {current.id === "pace" && (
-              <View style={{ gap: 10 }}>
-                <Text style={styles.paceNote}>{current.note}</Text>
-                <Text style={styles.note}>{WELCOME_PRIVACY}</Text>
-              </View>
-            )}
+            {current.id === "pace" ? (
+              <>
+                <Text style={[textStyle("secondary"), { color: c.ink2, textAlign: "center" }]}>{current.note}</Text>
+                <Text style={[textStyle("footnote"), { color: c.ink2, textAlign: "center" }]}>{WELCOME_PRIVACY}</Text>
+              </>
+            ) : null}
           </ScrollView>
 
-          <View style={styles.footer}>
-            {step > 0 && (
-              <TouchableOpacity
-                onPress={() => setStep((s) => s - 1)}
-                style={styles.back}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-              >
-                <Text style={styles.skipText}>Back</Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity
-              style={styles.btn}
-              onPress={() => (last ? dismiss(false) : setStep((s) => s + 1))}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-            >
-              <Text style={styles.btnText}>{last ? (replay ? "Done" : "Get started") : "Next"}</Text>
-            </TouchableOpacity>
+          <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: space[7], paddingTop: space[5] }}>
+            {step > 0 ? <Button kind="text" label="Back" onPress={() => setStep((s) => s - 1)} /> : null}
+            <View style={{ flex: 1 }}>
+              <Button
+                fill
+                label={last ? (replay ? "Done" : "Get started") : "Next"}
+                onPress={() => (last ? dismiss(false) : setStep((s) => s + 1))}
+              />
+            </View>
           </View>
         </View>
       </View>
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: "rgba(20,12,40,0.55)", justifyContent: "center", alignItems: "center", padding: 16 },
-  card: {
-    width: "100%", maxWidth: 420, maxHeight: "88%",
-    backgroundColor: "rgba(52,38,86,0.98)",
-    borderRadius: 24, borderWidth: 1, borderColor: "rgba(255,255,255,0.18)",
-    paddingHorizontal: 24, paddingTop: 12, paddingBottom: 20,
-  },
-  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 },
-  dots: { flexDirection: "row", gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.3)" },
-  dotActive: { width: 20, backgroundColor: "white" },
-  skip: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "flex-end" },
-  skipText: { fontFamily: "Lato_400Regular", fontSize: 14, color: "rgba(255,255,255,0.75)" },
-  chronicleWrap: { alignItems: "center", marginTop: 4 },
-  title: { fontFamily: "PlayfairDisplay_500Medium", fontSize: 24, lineHeight: 30, color: "white", textAlign: "center" },
-  subtitle: { fontFamily: "Lato_400Regular", fontSize: 14, color: "rgba(255,255,255,0.8)", textAlign: "center", marginTop: 8, lineHeight: 21 },
-  row: { flexDirection: "row", alignItems: "center", gap: 14 },
-  iconWrap: { width: 30, alignItems: "center" },
-  rowName: { fontFamily: "Lato_700Bold", fontSize: 15, color: "white" },
-  rowDesc: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.72)", marginTop: 1 },
-  paceNote: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.7)", textAlign: "center", lineHeight: 19 },
-  note: { fontFamily: "Lato_400Regular", fontSize: 12, color: "rgba(255,255,255,0.55)", textAlign: "center" },
-  trackingRow: { flexDirection: "row", gap: 8 },
-  trackingOpt: {
-    flex: 1, minHeight: 52, borderRadius: 16, alignItems: "center", justifyContent: "center", paddingHorizontal: 6,
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderWidth: 1, borderColor: "rgba(255,255,255,0.25)",
-  },
-  trackingOptActive: { backgroundColor: "white", borderColor: "white" },
-  trackingOptText: { fontFamily: "Lato_700Bold", fontSize: 14, color: "white" },
-  trackingOptTextActive: { color: "#7C6BAE" },
-  trackingSub: { fontFamily: "Lato_400Regular", fontSize: 13, color: "rgba(255,255,255,0.7)", textAlign: "center", marginTop: 12, lineHeight: 19, minHeight: 19 },
-  footer: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16 },
-  back: { minHeight: 44, minWidth: 44, justifyContent: "center", paddingHorizontal: 8 },
-  btn: { flex: 1, minHeight: 48, backgroundColor: "white", borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  btnText: { fontFamily: "Lato_700Bold", fontSize: 15, color: "#7C6BAE" },
-});

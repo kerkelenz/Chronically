@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
@@ -14,12 +13,17 @@ import { useRouter } from "expo-router";
 import ScreenBackground from "../../components/ScreenBackground";
 import FloatingPetals from "../../components/FloatingPetals";
 import BrandWordmark from "../../components/BrandWordmark";
+import AuthError from "../../components/AuthError";
+import AuthField from "../../components/AuthField";
 import { useAuth } from "../../context/AuthContext";
+import ResendVerification from "../../components/ResendVerification";
+import { frontText } from "../../theme/surfaces";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [needsVerify, setNeedsVerify] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { signIn } = useAuth();
   const router = useRouter();
@@ -30,6 +34,7 @@ export default function LoginScreen() {
       return;
     }
     setError("");
+    setNeedsVerify(false);
     setIsSubmitting(true);
     try {
       await signIn(email.trim().toLowerCase(), password);
@@ -37,7 +42,8 @@ export default function LoginScreen() {
     } catch (err) {
       let msg = err.message;
       if (msg.toLowerCase().includes("verify")) {
-        msg = "Please verify your email, then sign in.";
+        msg = "Please verify your email, then log in.";
+        setNeedsVerify(true);
       }
       setError(msg);
     } finally {
@@ -64,37 +70,31 @@ export default function LoginScreen() {
             </Text>
           </View>
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Welcome back</Text>
-            <TextInput
-              style={styles.input}
+          <View>
+            <Text style={styles.title}>Welcome back</Text>
+            <AuthField
               value={email}
               onChangeText={setEmail}
-              placeholder="Email" accessibilityLabel="Email"
-              placeholderTextColor="rgba(255,255,255,0.45)"
+              placeholder="Email"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="next"
               blurOnSubmit={false}
             />
-            <TextInput
-              style={[styles.input, styles.inputSpaced]}
+            <AuthField
+              style={styles.fieldSpaced}
               value={password}
               onChangeText={setPassword}
-              placeholder="Password" accessibilityLabel="Password"
-              placeholderTextColor="rgba(255,255,255,0.45)"
+              placeholder="Password"
               secureTextEntry
               autoCapitalize="none"
               returnKeyType="done"
               onSubmitEditing={handleLogin}
             />
 
-            {!!error && (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{error}</Text>
-              </View>
-            )}
+            <AuthError message={error} />
+            {needsVerify && <ResendVerification email={email} />}
 
             <TouchableOpacity
               style={[styles.button, isSubmitting && styles.buttonDisabled]}
@@ -105,7 +105,7 @@ export default function LoginScreen() {
               {isSubmitting ? (
                 <ActivityIndicator color="#7C6BAE" />
               ) : (
-                <Text style={styles.buttonText}>Sign In</Text>
+                <Text style={styles.buttonText}>Log in</Text>
               )}
             </TouchableOpacity>
           </View>
@@ -141,59 +141,13 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: "center",
-    marginBottom: 32,
+    marginBottom: 24,
   },
-  tagline: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
-    textAlign: "center",
-    marginTop: 6,
-  },
-  cardTitle: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 15,
-    color: "white",
-    marginBottom: 14,
-  },
-  card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
-    borderRadius: 20,
-    padding: 24,
-  },
-  input: {
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    fontFamily: "Lato_400Regular",
-    color: "white",
-  },
-  inputSpaced: {
-    marginTop: 12,
-  },
-  errorBox: {
-    backgroundColor: "rgba(176,112,136,0.25)",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginTop: 14,
-    borderWidth: 1,
-    borderColor: "rgba(176,112,136,0.4)",
-  },
-  errorText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "rgba(255,255,255,0.9)",
-    textAlign: "center",
-  },
+  tagline: { ...frontText.tagline, marginTop: 6 },
+  title: { ...frontText.title, marginBottom: 14 },
+  fieldSpaced: { marginTop: 12 },
   button: {
-    backgroundColor: "rgba(255,255,255,0.9)",
+    backgroundColor: "white",
     borderRadius: 12,
     paddingVertical: 16,
     alignItems: "center",
@@ -212,12 +166,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     marginTop: 24,
-    paddingHorizontal: 4,
   },
-  link: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "rgba(255,255,255,0.8)",
-    textDecorationLine: "underline",
-  },
+  link: frontText.link,
 });

@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Navigate, Routes, Route, Outlet } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -6,6 +7,7 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AppShell from "./ui/AppShell";
 import DashboardPage from "./pages/DashboardPage";
 import ProfilePage from "./pages/ProfilePage";
 import TrendsPage from "./pages/TrendsPage";
@@ -16,8 +18,13 @@ import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import TermsPage from "./pages/TermsPage";
 import DeleteAccountPage from "./pages/DeleteAccountPage";
 import AdminAnnouncementsPage from "./pages/AdminAnnouncementsPage";
-import ChroniclePage from "./pages/ChroniclePage";
+import WhatsNewPage from "./pages/WhatsNewPage";
 import SupportPage from "./pages/SupportPage";
+import NotFoundPage from "./pages/NotFoundPage";
+
+// The redesign component gallery, for development only. import.meta.env.DEV is
+// false in a production build, so the import below is dropped from the bundle.
+const DevUiPage = import.meta.env.DEV ? lazy(() => import("./pages/DevUiPage")) : null;
 
 function App() {
   return (
@@ -34,70 +41,46 @@ function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        {/* every signed-in page, inside the one app shell (sidebar or tab bar) */}
         <Route
-          path="/dashboard"
           element={
             <ProtectedRoute>
-              <DashboardPage />
+              <AppShell>
+                <Outlet />
+              </AppShell>
             </ProtectedRoute>
           }
-        />
-        <Route
-          path="/profile"
-          element={
-            <ProtectedRoute>
-              <ProfilePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/trends"
-          element={
-            <ProtectedRoute>
-              <TrendsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/medications"
-          element={
-            <ProtectedRoute>
-              <MedicationsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/appointments"
-          element={
-            <ProtectedRoute>
-              <AppointmentsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/spoons"
-          element={
-            <ProtectedRoute>
-              <SpoonCenterPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/chronicle"
-          element={
-            <ProtectedRoute>
-              <ChroniclePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/announcements"
-          element={
-            <ProtectedRoute requireAdmin>
-              <AdminAnnouncementsPage />
-            </ProtectedRoute>
-          }
-        />
+        >
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/trends" element={<TrendsPage />} />
+          <Route path="/medications" element={<MedicationsPage />} />
+          <Route path="/appointments" element={<AppointmentsPage />} />
+          <Route path="/spoons" element={<SpoonCenterPage />} />
+          <Route path="/whats-new" element={<WhatsNewPage />} />
+          {/* its old address */}
+          <Route path="/chronicle" element={<Navigate to="/whats-new" replace />} />
+          <Route
+            path="/admin/announcements"
+            element={
+              <ProtectedRoute requireAdmin>
+                <AdminAnnouncementsPage />
+              </ProtectedRoute>
+            }
+          />
+        </Route>
+        {DevUiPage && (
+          <Route
+            path="/dev/ui"
+            element={
+              <Suspense fallback={null}>
+                <DevUiPage />
+              </Suspense>
+            }
+          />
+        )}
+        {/* last, so it only catches what nothing above matched */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   );

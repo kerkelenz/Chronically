@@ -1,6 +1,5 @@
 // react-native-svg drawn as plain host elements that keep their props, for
-// tests that read chart geometry back. Lives in its own module because a
-// jest.mock factory may not reach the createElement call NativeWind rewrites.
+// tests that read chart geometry back.
 const { createElement } = require("react");
 
 const host = (name) => {

@@ -42,9 +42,9 @@ that has run anywhere but your machine — write a new one.
 
 ## Workflow
 
-- **Never commit or push.** Implement, verify, then report: files changed (path
+- **Commit locally when asked; never push.** Implement, verify, then report: files changed (path
   - one-line purpose), verification results, and anything that didn't land.
-    The developer tests on web + Android + iOS and commits himself.
+    The developer tests on web + Android + iOS and pushes himself.
 - Verification means observable outcomes, not "it builds". Say plainly when
   something is untested or couldn't be checked.
 - Changes land on **both platforms** unless the task is explicitly one-platform.
@@ -61,8 +61,13 @@ that has run anywhere but your machine — write a new one.
   - `mobile/theme/doctorHelpers.js` ↔ `client/src/utils/doctorHelpers.js`
   - `mobile/theme/flareHelpers.js` ↔ `client/src/utils/flareHelpers.js`
   - `mobile/theme/reportOptions.js` ↔ `client/src/utils/reportOptions.js`
+  - `mobile/theme/reportChart.js` ↔ `client/src/utils/reportChart.js`
   - `mobile/theme/trendHelpers.js` ↔ `client/src/utils/trendHelpers.js`
   - `mobile/theme/tips.js` ↔ `client/src/utils/tips.js`
+  - `mobile/theme/checkinCopy.js` ↔ `client/src/utils/checkinCopy.js`
+  - `mobile/theme/tokens.js` ↔ `client/src/theme/tokens.js`
+  - `mobile/theme/todayHelpers.js` ↔ `client/src/utils/todayHelpers.js`
+  - `mobile/theme/doseDisplay.js` ↔ `client/src/utils/doseDisplay.js`
 - **Missed medication doses are computed at read time, never written as rows.**
   A `MedicationLog` row only ever means "taken" or "skipped".
 - **All six metrics use a 5 = best scale**, pain and anxiety included. Never
@@ -92,16 +97,39 @@ that has run anywhere but your machine — write a new one.
 
 ## UI kits — use them, don't bypass them
 
-- Mobile: `FormSheet` / `SheetHeader` / `SheetFooter`, `ConfirmDialog`, `BottomSheet`
-- Web: `FormModal` / `ModalFooter` / `ConfirmDialog`
+Same names and props on both platforms; the exceptions are listed in
+`docs/DESIGN.md`.
+
+- Mobile, `mobile/components/ui/`: `Screen`, `LargeTitle`, `BackButton`, `Card`,
+  `ListGroup`, `ListRow`, `FormRows` (`InputRow`, `SwitchRow`, `ActionRow`,
+  `PickerRow`), `SectionHeading`, `Button`, `PillButton`, `SegmentedControl`,
+  `OptionList`, `MetricTile`, `ProgressBar`, `Chip`, `Sheet`, `ConfirmDialog`
+- Web, `client/src/ui/`: the same, without `PickerRow` (`InputRow` takes a
+  `type`), plus `AppShell`, the sidebar and tab bar around every signed-in page
 
 Fix spacing, behaviour or layout **in the kit**, never as a per-screen override.
 If one screen needs an exception, that's a signal the kit is wrong.
 
-## Brand
+## Design
+
+The app follows `docs/DESIGN.md`.
+
+- Colours, type, spacing and radii come only from the paired `theme/tokens.js`.
+  Screens are built from `client/src/ui/` and `mobile/components/ui/`.
+- A hex colour, `rgba(` or font family in an in-app screen or component is a
+  bug. `.github/scripts/check-in-app-style.mjs` fails on one, in CI too.
+- Dark mode is live: check a visual change in both schemes. A colour that is
+  hard to read is fixed in the token; `.github/scripts/check-contrast.mjs`
+  fails on one, in CI too. Auth, public pages and the report never go dark.
+- **Never red** in-app either: destructive actions use the `destructive` token.
+- The auth screens, the public web pages and the printed report keep the
+  original brand, and are the only places the Brand section applies.
+
+## Brand (auth screens, public web pages and the report only)
 
 - Lavender gradient `#7C6BAE` → `#9B8EC4` → `#C4A8C0`
-- Frosted cards `rgba(52,38,86,0.98)` with `rgba(255,255,255,0.18)` borders
+- No panels: on the signed-out screens, content sits directly on the gradient.
+- Text on the gradient is white by the owner's decision; it does not meet 4.5:1 everywhere, so keep it large, 600 or heavier, and never smaller than 15.
 - Playfair Display for headings, Lato for body
 - Primary action: white pill, `#7C6BAE` bold text
 - **Never red.** Destructive actions use plum `#5A3A60` on a white pill
@@ -116,11 +144,8 @@ emoji sparingly; hearts only on the hardest days (💜 on worst-tier toasts only
 Honesty over polish: no fake data, no placeholder numbers, no overclaimed
 insights, no causal language about correlations.
 
-**Chronicle** is the mascot — a lavender bud companion, rendered via the inline
-`ChronicleMark` component on both platforms. He appears in the welcome overview,
-the insights empty state, milestone celebrations, announcement cards, first-visit
-tips and the From Chronicle history, and deliberately nowhere else. He speaks as a companion
-who notices things, never as a product announcing features.
+There is no mascot. The app speaks plainly, with no narrator: never 'I', 'me' or
+'my' from the app.
 
 ## Constraints
 

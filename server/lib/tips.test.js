@@ -72,7 +72,7 @@ describe("tips.js pair", () => {
   const load = (file) => {
     const src = fs.readFileSync(file, "utf8").replace(/^export /gm, "");
     // eslint-disable-next-line no-new-func
-    return new Function(`${src}; return { TIP_SCREENS, TIPS, TIP_WORD_MAX, tipsToShow, withTipsMarked, tipCountLabel, tipsRowLabel, WELCOME_STEPS, WELCOME_FEATURES, welcomeStepLabel };`)();
+    return new Function(`${src}; return { TIP_SCREENS, TIPS, TIP_WORD_MAX, tipsToShow, withTipsMarked, tipCountLabel, tipsRowLabel, WELCOME_STEPS, WELCOME_FEATURES, WELCOME_PRIVACY, welcomeStepLabel };`)();
   };
   const C = load(WEB);
 
@@ -109,6 +109,20 @@ describe("tips.js pair", () => {
     ].join(" ");
     // "a pattern, not a cause" is the one sanctioned use of the word
     expect(copy.replace(/not a cause/gi, "")).not.toMatch(/\b(causes?|caused|because of|leads? to|streak|don't forget|you should|must)\b/i);
+  });
+
+  test("the app has no narrator: no mascot and no first person in any tip or welcome text", () => {
+    const copy = [
+      ...Object.values(C.TIPS).flat().map((t) => t.text),
+      ...C.WELCOME_STEPS.flatMap((s) => [s.title, s.body, s.note || ""]),
+      ...C.WELCOME_FEATURES.flatMap((f) => [f.name, f.desc]),
+      C.WELCOME_PRIVACY,
+    ];
+    for (const text of copy) {
+      expect(text).not.toMatch(/\bChronicle\b/i);
+      expect(text).not.toMatch(/\bI\b/); // I'll, I'd, I've and I'm too: the apostrophe ends the word
+      expect(text).not.toMatch(/\b(me|my)\b/i);
+    }
   });
 
   test("tipsToShow: nothing unless enrolled and the screen is open; then unseen present anchors, in order", () => {

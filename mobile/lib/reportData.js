@@ -3,6 +3,8 @@ import {
 } from "../theme/medications";
 import { formatWeatherLine } from "../theme/weatherFormat";
 import { localToday } from "../theme/flareHelpers";
+import { METRIC_LABELS } from "../theme/metrics";
+import { buildReportChart } from "../theme/reportChart";
 import {
   resolveReportOptions, rangeTitles, eachDay, chartLabelStep, flaresInRange, flareSummaryLine,
   flareReportLine, medChangesInRange, helpedRows, helpedReportLine, truncationNote,
@@ -10,22 +12,11 @@ import {
 
 // ── Constants (mirror generateReport.js verbatim) ─────────────────────────────
 
-export const PURPLE        = [124, 107, 174];
-export const DARK          = [45,  37,  64];
-export const GRAY          = [107, 95,  122];
-export const LAVENDER_FILL = [240, 235, 248];
-
 export const METRIC_KEYS  = ["painLevel", "moodLevel", "energyLevel", "anxietyLevel", "appetiteLevel", "sleepLevel"];
 export const METRIC_NAMES = { painLevel: "Pain", moodLevel: "Mood", energyLevel: "Energy", anxietyLevel: "Anxiety", appetiteLevel: "Appetite", sleepLevel: "Sleep" };
 
-export const CHART_METRICS = [
-  { key: "pain",     color: "#7C6BAE", label: "Pain"     },
-  { key: "mood",     color: "#C4A8C0", label: "Mood"     },
-  { key: "energy",   color: "#8FAF9B", label: "Energy"   },
-  { key: "anxiety",  color: "#9BAFC4", label: "Anxiety"  },
-  { key: "appetite", color: "#C4A882", label: "Appetite" },
-  { key: "sleep",    color: "#9AD0C8", label: "Sleep"    },
-];
+// what an average prints when the metric was never answered in the period
+const NO_AVG = "—";
 
 export const DOW_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -69,81 +60,30 @@ export const buildDailyAverages = (periodCheckIns, range) => {
   return result;
 };
 
-// ── SVG trend chart (adaptation of drawTrendChart — same geometry, inline SVG) ─
+// ── SVG trend chart ───────────────────────────────────────────────────────────
 
-export function buildTrendChartSvg(dailyData) {
-  const plotLeft = 70, plotRight = 1180, plotTop = 20, plotBottom = 310;
-  const plotW = plotRight - plotLeft;
-  const plotH = plotBottom - plotTop;
-
-  const n   = dailyData.length;
-  const toX = (i) => plotLeft + (i / Math.max(1, n - 1)) * plotW;
-  const toY = (v) => plotBottom - ((v - 1) / 4) * plotH;
-  const p   = (n) => n.toFixed(2);
-
-  // A metric nobody answered in this period gets no line and no legend entry.
-  // Sleep has always been optional and pain now is too, and a legend swatch
-  // with nothing drawn beside it reads as a flatline rather than an absence.
-  const activeMetrics = CHART_METRICS.filter(
-    (m) => dailyData.some((d) => d[m.key] != null),
-  );
-
-  const parts = [];
-
-  parts.push('<rect width="1200" height="360" fill="white"/>');
-
-  // Gridlines at 1, 3, 5
-  for (const v of [1, 3, 5]) {
-    const yp = p(toY(v));
-    parts.push(`<line x1="${plotLeft}" y1="${yp}" x2="${plotRight}" y2="${yp}" stroke="#EEEAF5" stroke-width="1"/>`);
-  }
-
-  // Y axis labels
-  for (const [text, v] of [["Bad", 1], ["Mid", 3], ["Good", 5]]) {
-    parts.push(`<text x="${plotLeft - 8}" y="${p(toY(v))}" text-anchor="end" dominant-baseline="middle" fill="#6B5F7A" font-size="16" font-family="sans-serif">${text}</text>`);
-  }
-
-  // X axis labels: about seven of them, whatever the range (every 5th of 31 days)
-  for (let i = 0; i < n; i += chartLabelStep(n)) {
-    const entry = dailyData[i];
-    if (entry) {
-      parts.push(`<text x="${p(toX(i))}" y="${plotBottom + 24}" text-anchor="middle" dominant-baseline="hanging" fill="#6B5F7A" font-size="14" font-family="sans-serif">${entry.label}</text>`);
-    }
-  }
-
-  // Lines + dots per metric — break line at gaps, never interpolate across nulls
-  for (const { key, color } of activeMetrics) {
-    let d = "";
-    let prev = false;
-    for (let i = 0; i < n; i++) {
-      const val = dailyData[i]?.[key];
-      if (val == null) { prev = false; continue; }
-      const x = p(toX(i)), y = p(toY(val));
-      d += prev ? `L${x} ${y} ` : `M${x} ${y} `;
-      prev = true;
-    }
-    if (d) {
-      parts.push(`<path d="${d.trim()}" stroke="${color}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`);
-    }
-    for (let i = 0; i < n; i++) {
-      const val = dailyData[i]?.[key];
-      if (val == null) continue;
-      parts.push(`<circle cx="${p(toX(i))}" cy="${p(toY(val))}" r="3" fill="${color}"/>`);
-    }
-  }
-
-  // Centered legend row below plot
-  const legendItemW  = 160;
-  const legendStartX = (1200 - activeMetrics.length * legendItemW) / 2;
-  const legendY      = plotBottom + 28;
-  for (let i = 0; i < activeMetrics.length; i++) {
-    const { color, label } = activeMetrics[i];
-    const x = legendStartX + i * legendItemW;
-    parts.push(`<line x1="${p(x)}" y1="${legendY}" x2="${p(x + 24)}" y2="${legendY}" stroke="${color}" stroke-width="3"/>`);
-    parts.push(`<text x="${p(x + 30)}" y="${legendY}" dominant-baseline="middle" fill="#2D2540" font-size="16" font-family="sans-serif">${label}</text>`);
-  }
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" style="width:100%;display:block">${parts.join("")}</svg>`;
+/**
+ * Draws what buildReportChart (theme/reportChart.js) decided, and decides
+ * nothing itself; the web report draws the same data on a canvas. `flares` is
+ * undefined when they weren't fetched.
+ */
+export function buildTrendChartSvg(dailyData, flares) {
+  const { width, height, panels, rules, texts, line } = buildReportChart(dailyData, {
+    labels: METRIC_LABELS, labelStep: chartLabelStep(dailyData.length), flares,
+  });
+  const parts = [
+    ...rules.map((r) =>
+      `<line x1="${r.x1}" y1="${r.y1}" x2="${r.x2}" y2="${r.y2}" stroke="${r.color}" stroke-width="${r.width}"/>`),
+    ...panels.flatMap((p) => [
+      ...p.segments.map((points) =>
+        `<polyline points="${points.map((pt) => `${pt.x},${pt.y}`).join(" ")}" stroke="${line.color}" stroke-width="${line.width}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`),
+      ...[...p.segments.flat(), ...p.loneDots].map((pt) =>
+        `<circle cx="${pt.x}" cy="${pt.y}" r="${line.dot}" fill="${line.color}"/>`),
+    ]),
+    ...texts.map((t) =>
+      `<text x="${t.x}" y="${t.y}" text-anchor="${t.anchor}" fill="${t.color}" font-size="${t.size}"${t.bold ? ' font-weight="700"' : ""}>${t.text}</text>`),
+  ];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" font-family="Helvetica, Arial, sans-serif" style="width:100%;display:block">${parts.join("")}</svg>`;
 }
 
 // ── Main computation (mirrors generateReport body — pure JS, no PDF calls) ────
@@ -188,7 +128,8 @@ export function computeReportData(checkIns, medications = [], medicationLogs = [
   // Metric averages — exclude null/0
   const avg = (arr, key) => {
     const vals = arr.filter((c) => c[key] != null && c[key] !== 0);
-    if (vals.length === 0) return "-";
+    // nothing answered: an em dash, never 0.0 or NaN
+    if (vals.length === 0) return NO_AVG;
     return (vals.reduce((s, c) => s + c[key], 0) / vals.length).toFixed(1);
   };
   const avgPain     = avg(periodCheckIns, "painLevel");
@@ -201,8 +142,8 @@ export function computeReportData(checkIns, medications = [], medicationLogs = [
   // Sleep is asked once a day and skippable; pain is not asked at all of
   // someone tracking their mind. A metric nobody answered is left out of the
   // report entirely rather than printed as a dash for a clinician to interpret.
-  const hasPain  = avgPain !== "-";
-  const hasSleep = avgSleep !== "-";
+  const hasPain  = avgPain !== NO_AVG;
+  const hasSleep = avgSleep !== NO_AVG;
 
   // Symptom frequency — counted over what the patient actually logged, not a
   // fixed list of names. The fixed list predated the catalog and silently
@@ -411,6 +352,8 @@ export function computeReportData(checkIns, medications = [], medicationLogs = [
     periodStart, periodEnd, periodStartShort, periodEndShort, generatedDate,
     // Check-in data
     periodCheckIns, totalDaysTracked, dailyData,
+    // for the chart's bands: undefined when flares weren't fetched
+    chartFlares: options.flares === undefined ? undefined : flareList,
     // Metric averages
     avgPain, avgMood, avgEnergy, avgAnxiety, avgAppetite, avgSleep,
     // Symptoms

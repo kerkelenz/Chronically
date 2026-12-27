@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import ChronicleMark from "./ChronicleMark";
+import { Button } from "../ui";
+import { c, textStyle } from "../theme/applyTheme";
+import { radius, space } from "../theme/tokens";
 import { TIPS, tipsToShow, tipCountLabel } from "../utils/tips";
 import { markTipsSeen } from "../lib/tipsStore";
 import { track } from "../lib/analytics";
@@ -8,7 +10,7 @@ import { track } from "../lib/analytics";
 const PAD = 6;
 const GAP = 12;
 const GUTTER = 16;
-const CARD_EST_H = 190; // enough to decide above or below before the card exists
+const CARD_EST_H = 210; // enough to decide above or below before the card exists
 
 function prefersReducedMotion() {
   try {
@@ -34,7 +36,7 @@ const KEYFRAMES = `
 `;
 
 /**
- * Chronicle's tips for one screen: a scrim with a ringed cut-out around the
+ * The first-visit tips for one screen: a scrim with a ringed cut-out around the
  * thing being described, and a small card beside it. The whole screen,
  * cut-out included, swallows taps — a tip can never press a button or answer
  * a question. Each tip is marked seen as it shows; "Skip tips" marks the rest
@@ -168,30 +170,31 @@ export default function TipsOverlay({ screen, tipsSeen, onDone }) {
   const countId = `tip-count-${screen}`;
 
   return createPortal(
-    <div className="fixed inset-0 z-[90]" style={{ fontFamily: "Lato, sans-serif" }}>
+    // no background of its own: the scrim is drawn around the cut-out
+    <div className="ui" style={{ position: "fixed", inset: 0, zIndex: 90, background: "none" }}>
       <style>{KEYFRAMES}</style>
       {/* swallows every click, the cut-out included */}
       <div
-        className="absolute inset-0"
-        style={{ background: hole ? "transparent" : "rgba(20,12,40,0.55)" }}
+        style={{ position: "absolute", inset: 0, background: hole ? "transparent" : c("scrim") }}
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.preventDefault()}
         aria-hidden="true"
       />
       {hole && (
+        // the ring breathes; the scrim around it stays still
         <div
           aria-hidden="true"
-          data-testid="tips-ring"
-          className={reduced ? undefined : "tips-ring-pulse"}
           style={{
-            position: "absolute",
-            ...hole,
-            borderRadius: 16,
-            border: "2px solid rgba(255,255,255,0.9)",
-            boxShadow: "0 0 0 9999px rgba(20,12,40,0.55)",
-            pointerEvents: "none",
+            position: "absolute", ...hole, borderRadius: radius.tile, pointerEvents: "none",
+            boxShadow: `0 0 0 9999px ${c("scrim")}`,
           }}
-        />
+        >
+          <div
+            data-testid="tips-ring"
+            className={reduced ? undefined : "tips-ring-pulse"}
+            style={{ position: "absolute", inset: 0, borderRadius: radius.tile, border: `2px solid ${c("accent")}` }}
+          />
+        </div>
       )}
       <div
         ref={cardRef}
@@ -201,52 +204,21 @@ export default function TipsOverlay({ screen, tipsSeen, onDone }) {
         aria-describedby={count ? countId : undefined}
         className={reduced ? undefined : "tips-card-fade"}
         style={{
-          position: "absolute",
-          ...cardPos,
-          width: cardW,
-          background: "rgba(52,38,86,0.98)",
-          border: "1px solid rgba(255,255,255,0.18)",
-          borderRadius: 20,
-          padding: 16,
+          position: "absolute", ...cardPos, width: cardW, boxSizing: "border-box",
+          background: c("card"), borderRadius: radius.card, padding: space[7],
         }}
       >
-        <div className="flex gap-3 items-start">
-          <ChronicleMark size={28} className="text-white shrink-0" />
-          <div className="min-w-0">
-            <p
-              id={textId}
-              ref={textRef}
-              tabIndex={-1}
-              className="text-white outline-none"
-              style={{ fontSize: 15, lineHeight: 1.45 }}
-            >
-              {tip.text}
-            </p>
-            {count && (
-              <p id={countId} className="mt-1.5" style={{ fontSize: 12, color: "rgba(255,255,255,0.6)" }}>
-                {count}
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center justify-end gap-1 mt-3">
-          {tips.length > 1 && <button
-            type="button"
-            onClick={() => finish("skipped")}
-            className="px-3 text-sm"
-            style={{ color: "rgba(255,255,255,0.75)", minHeight: 44, minWidth: 44 }}
-          >
-            Skip tips
-          </button>}
-          <button
-            type="button"
-            onClick={() => (last ? finish("completed") : setIndex((i) => i + 1))}
-            aria-label={last ? "Got it" : "Next tip"}
-            className="px-5 rounded-full text-sm font-bold"
-            style={{ background: "white", color: "#7C6BAE", minHeight: 44, minWidth: 44 }}
-          >
-            {last ? "Got it" : "Next"}
-          </button>
+        <p id={textId} ref={textRef} tabIndex={-1} style={{ ...textStyle("body"), color: c("ink"), margin: 0, outline: "none" }}>
+          {tip.text}
+        </p>
+        {count && <p id={countId} style={{ ...textStyle("caption"), color: c("ink2"), margin: `${space[2]}px 0 0` }}>{count}</p>}
+        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: space[1], marginTop: space[5] }}>
+          {tips.length > 1 && <Button kind="text" label="Skip tips" onPress={() => finish("skipped")} />}
+          <Button
+            label={last ? "Got it" : "Next"}
+            accessibilityLabel={last ? "Got it" : "Next tip"}
+            onPress={() => (last ? finish("completed") : setIndex((i) => i + 1))}
+          />
         </div>
       </div>
     </div>,

@@ -1,5 +1,5 @@
 // Symptom catalog — names are what gets stored on check-ins; icon is a
-// healthicons export name resolved per-platform in SymptomIcon.
+// healthicons export name, kept as data: no screen draws it now.
 // COMMON_SYMPTOMS is the default quick-pick grid; the full catalog is searchable.
 //
 // `kind` decides which quick-pick grid an entry appears in — physical, mental,
@@ -117,15 +117,3 @@ export const SYMPTOM_CATALOG = [
   { name: "Trouble concentrating", icon: "Confused",           kind: "mental" },
   { name: "Crying spells",         icon: "Sad",                kind: "mental" },
 ];
-
-// Legacy stored names that aren't catalog entries — resolve to an icon.
-export const LEGACY_SYMPTOM_ICONS = {
-  "Sleep disturbance": "Sleepy",
-};
-
-export const FALLBACK_SYMPTOM_ICON = "Symptom"; // custom/unknown entries
-
-const iconIndex = Object.fromEntries(SYMPTOM_CATALOG.map((s) => [s.name, s.icon]));
-export function symptomIconName(name) {
-  return iconIndex[name] || LEGACY_SYMPTOM_ICONS[name] || FALLBACK_SYMPTOM_ICON;
-}

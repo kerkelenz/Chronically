@@ -4,6 +4,7 @@ import ScreenBackground from "../../components/ScreenBackground";
 import FloatingPetals from "../../components/FloatingPetals";
 import BrandWordmark from "../../components/BrandWordmark";
 import { openLink } from "../../lib/openLink";
+import { frontText } from "../../theme/surfaces";
 
 /**
  * First screen for an unauthenticated launch — the mobile twin of the web
@@ -39,7 +40,7 @@ export default function LandingScreen() {
             onPress={() => router.push("/(auth)/login")}
             activeOpacity={0.85}
           >
-            <Text style={styles.logInText}>Log In</Text>
+            <Text style={styles.logInText}>Log in</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -47,12 +48,14 @@ export default function LandingScreen() {
       <View style={styles.footer}>
         <TouchableOpacity
           onPress={() => openLink("https://mychronically.app/privacy")}
+          hitSlop={{ top: 14, bottom: 14 }}
         >
           <Text style={styles.footerLink}>Privacy Policy</Text>
         </TouchableOpacity>
         <Text style={styles.footerDot}>·</Text>
         <TouchableOpacity
           onPress={() => openLink("https://mychronically.app/terms")}
+          hitSlop={{ top: 14, bottom: 14 }}
         >
           <Text style={styles.footerLink}>Terms of Service</Text>
         </TouchableOpacity>
@@ -69,16 +72,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   hero: {
+    alignSelf: "stretch",
     alignItems: "center",
     marginBottom: 36,
   },
-  tagline: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
-    textAlign: "center",
-    marginTop: 10,
-  },
+  tagline: { ...frontText.tagline, marginTop: 10 },
   buttons: {
     width: 192,
     gap: 12,
@@ -95,16 +93,16 @@ const styles = StyleSheet.create({
     color: "#7C6BAE",
   },
   logIn: {
-    backgroundColor: "rgba(255,255,255,0.18)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.4)",
+    backgroundColor: "rgba(255,255,255,0.22)",
+    borderWidth: 1.5,
+    borderColor: "white",
     borderRadius: 999,
     paddingVertical: 14,
     alignItems: "center",
   },
   logInText: {
     fontFamily: "Lato_700Bold",
-    fontSize: 14,
+    fontSize: 17,
     color: "white",
   },
   footer: {
@@ -112,15 +110,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingBottom: 16,
+    marginBottom: 24,
   },
-  footerLink: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
-  },
-  footerDot: {
-    fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
-  },
+  footerLink: frontText.link,
+  footerDot: frontText.body,
 });

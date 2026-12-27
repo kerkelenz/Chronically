@@ -12,7 +12,7 @@ function open(onExport = vi.fn()) {
   render(<ReportOptionsModal open onClose={vi.fn()} onExport={onExport} />);
   return onExport;
 }
-const exportBtn = () => screen.getByRole("button", { name: "Export" });
+const exportBtn = () => screen.getByRole("button", { name: "Create report" });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -21,11 +21,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("Customize report", () => {
+describe("Doctor report options", () => {
   it("opens on the default: last 30 days, every section", () => {
     open();
     expect(screen.getByRole("radio", { name: "Last 30 days" }).checked).toBe(true);
-    const boxes = screen.getAllByRole("checkbox");
+    const boxes = screen.getAllByRole("switch");
     expect(boxes).toHaveLength(17);
     expect(boxes.every((b) => b.checked)).toBe(true);
     expect(screen.getByText("Sep 9 – Oct 9, 2026 · 31 days")).toBeTruthy();
@@ -40,8 +40,8 @@ describe("Customize report", () => {
   it("a preset and two sections off reach export, and are remembered", async () => {
     const onExport = open();
     await userEvent.click(screen.getByRole("radio", { name: "Last 90 days" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Trend chart" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Skip reasons" }));
+    await userEvent.click(screen.getByRole("switch", { name: "Trend chart" }));
+    await userEvent.click(screen.getByRole("switch", { name: "Skip reasons" }));
     expect(screen.getByText("Jul 11 – Oct 9, 2026 · 91 days")).toBeTruthy();
     await userEvent.click(exportBtn());
     const sections = SECTION_KEYS.filter((k) => k !== "trend" && k !== "skipReasons");
@@ -53,8 +53,8 @@ describe("Customize report", () => {
     localStorage.setItem(KEY, JSON.stringify({ preset: "last90", sections: ["dailyLog", "bogus"] }));
     open();
     expect(screen.getByRole("radio", { name: "Last 90 days" }).checked).toBe(true);
-    expect(screen.getByRole("checkbox", { name: "Daily health log" }).checked).toBe(true);
-    expect(screen.getByRole("checkbox", { name: "Trend chart" }).checked).toBe(false);
+    expect(screen.getByRole("switch", { name: "Daily health log" }).checked).toBe(true);
+    expect(screen.getByRole("switch", { name: "Trend chart" }).checked).toBe(false);
   });
 
   it("since a date: needs the date, exports through today, and isn't remembered", async () => {
@@ -63,6 +63,8 @@ describe("Customize report", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Since a date…" }));
     expect(exportBtn().disabled).toBe(true);
     expect(screen.getByText("Choose a start date.")).toBeTruthy();
+    await userEvent.click(exportBtn());
+    expect(onExport).not.toHaveBeenCalled();
     const from = screen.getByLabelText("From");
     expect(from.min).toBe("2025-10-09");
     expect(from.max).toBe("2026-10-09");
@@ -86,7 +88,7 @@ describe("Customize report", () => {
 
   it("no section chosen: export is disabled and says why", async () => {
     const onExport = open();
-    for (const box of screen.getAllByRole("checkbox")) {
+    for (const box of screen.getAllByRole("switch")) {
       if (box.checked && box.getAttribute("aria-disabled") !== "true") await userEvent.click(box);
     }
     // weather and notes go quiet once the daily log is off, still ticked
@@ -97,10 +99,10 @@ describe("Customize report", () => {
 
   it("weather and notes are disabled without the daily health log", async () => {
     open();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Daily health log" }));
-    const weather = screen.getByRole("checkbox", { name: "Weather in daily log" });
+    await userEvent.click(screen.getByRole("switch", { name: "Daily health log" }));
+    const weather = screen.getByRole("switch", { name: "Weather in daily log" });
     expect(weather.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByRole("checkbox", { name: "Your notes" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("switch", { name: "Your notes" }).getAttribute("aria-disabled")).toBe("true");
     await userEvent.click(weather);
     expect(weather.checked).toBe(true); // unchanged
   });
@@ -108,7 +110,7 @@ describe("Customize report", () => {
   it("reset to default", async () => {
     const onExport = open();
     await userEvent.click(screen.getByRole("radio", { name: "Last 90 days" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Averages" }));
+    await userEvent.click(screen.getByRole("switch", { name: "Averages" }));
     await userEvent.click(screen.getByRole("button", { name: "Reset to default" }));
     expect(screen.getByRole("radio", { name: "Last 30 days" }).checked).toBe(true);
     await userEvent.click(exportBtn());

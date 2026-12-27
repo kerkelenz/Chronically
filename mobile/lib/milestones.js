@@ -3,7 +3,7 @@ export const MILESTONES = [3, 7, 14, 30, 60, 90, 100, 180, 365];
 export const MILESTONE_COPY = {
   3: "Three days of checking in — a lovely start.",
   7: "Seven days logged. You're really showing up for yourself.",
-  14: "Fourteen days of check-ins. Wonderful consistency.",
+  14: "Fourteen days of check-ins. Two weeks of notes to look back on.",
   30: "Thirty days tracked — a real picture is taking shape.",
   60: "Sixty days of looking after yourself. Look how far you've come.",
   90: "Ninety days logged. That's remarkable care.",
@@ -15,10 +15,8 @@ export const MILESTONE_COPY = {
 export const totalCheckInDays = (checkIns) =>
   new Set(checkIns.map((c) => c.date)).size;
 
-export const achievedMilestones = (total) =>
-  MILESTONES.filter((m) => total >= m);
-
 // --- Achievement badge metadata ---
+// A tier's colours are the `badge` tokens (theme/tokens.js).
 export const MILESTONE_META = {
   3:   { name: "First Steps",  tier: 1, glyph: "sprout" },
   7:   { name: "One Week",     tier: 1, glyph: "leaf" },
@@ -29,13 +27,6 @@ export const MILESTONE_META = {
   100: { name: "Hundred Days", tier: 3, glyph: "trophy" },
   180: { name: "Half Year",    tier: 3, glyph: "gem" },
   365: { name: "One Year",     tier: 3, glyph: "crown" },
-};
-
-// tier palettes: dark (ring) / mid (glow) / light (accents) / glyph (icon color)
-export const TIER_COLORS = {
-  1: { dark: "#5E8A72", mid: "#8FAF9B", light: "#D6E7DD", glyph: "#2E4A3A" },
-  2: { dark: "#9A6FA6", mid: "#C4A8C0", light: "#EAD9E8", glyph: "#5A3A60" },
-  3: { dark: "#C99A33", mid: "#E6C156", light: "#F6E9B8", glyph: "#6E5212" },
 };
 
 const round = (v) => Math.round(v * 100) / 100;

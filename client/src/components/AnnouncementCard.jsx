@@ -1,11 +1,14 @@
 import { useState } from "react";
-import ChronicleMark from "./ChronicleMark";
+import { Card } from "../ui";
+import { c, textStyle } from "../theme/applyTheme";
+import { size, space } from "../theme/tokens";
 
 const EXIT_MS = 260;
 
 /**
- * A product update in Chronicle's voice, shown above the check-in prompt on the
- * dashboard. One at a time, dismissible, never returns once dismissed.
+ * A product update on Today, above the check-in prompt. One at a time,
+ * dismissible, never returns once dismissed. The mobile twin is
+ * mobile/components/AnnouncementCard.jsx.
  *
  * Also used by the admin page as a live preview, which is why dismissal is
  * optional: with no `onDismiss` the × is hidden and the card is inert.
@@ -16,64 +19,54 @@ export default function AnnouncementCard({ announcement, onDismiss, preview = fa
   if (!announcement) return null;
 
   const dismiss = () => {
+    if (leaving) return;
     setLeaving(true);
     // let the fade + collapse play before the parent drops us from the tree
     setTimeout(() => onDismiss?.(announcement.id), EXIT_MS);
   };
 
+  const line = (name, color) => ({ ...textStyle(name), color: c(color), margin: 0, overflowWrap: "anywhere" });
+
   return (
+    // the row track collapses from the card's own height, so a long update is
+    // never cut short; the margin takes back the page's gap below the card
     <div
       style={{
-        transition: `opacity ${EXIT_MS}ms ease, max-height ${EXIT_MS}ms ease, margin ${EXIT_MS}ms ease`,
+        display: "grid",
+        gridTemplateRows: leaving ? "0fr" : "1fr",
+        gridTemplateColumns: "minmax(0, 1fr)",
+        marginBottom: leaving ? -space.gap : 0,
         opacity: leaving ? 0 : 1,
-        maxHeight: leaving ? 0 : 500,
-        overflow: "hidden",
+        transition: `opacity ${EXIT_MS}ms ease, grid-template-rows ${EXIT_MS}ms ease, margin ${EXIT_MS}ms ease`,
       }}
     >
-      <div
-        className="p-4 rounded-2xl flex gap-3 items-start"
-        style={{
-          background: "rgba(255,255,255,0.15)",
-          border: "1px solid rgba(255,255,255,0.3)",
-        }}
-      >
-        <ChronicleMark size={44} className="text-white shrink-0" />
+      <div style={{ overflow: "hidden", minHeight: 0 }}>
+        <Card style={{ display: "flex", alignItems: "flex-start", gap: space[3] }}>
+          <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: space[1] }}>
+            <p style={line("overline", "accent")}>What&apos;s new</p>
+            <p style={line("cardTitle", "ink")}>{announcement.title}</p>
+            {/* plain text from the author — pre-line keeps their line breaks
+                without ever interpreting the body as markup */}
+            <p style={{ ...line("secondary", "ink3"), whiteSpace: "pre-line" }}>{announcement.body}</p>
+          </div>
 
-        <div className="min-w-0 flex-1">
-          <p
-            className="text-xs uppercase tracking-[0.08em]"
-            style={{ color: "rgba(255,255,255,0.6)" }}
-          >
-            Chronicle
-          </p>
-          <p className="font-bold mt-0.5" style={{ color: "white", fontSize: 15 }}>
-            {announcement.title}
-          </p>
-          {/* plain text from the author — pre-line keeps their line breaks
-              without ever interpreting the body as markup */}
-          <p
-            className="mt-1"
-            style={{
-              color: "rgba(255,255,255,0.8)",
-              fontSize: 14,
-              whiteSpace: "pre-line",
-              overflowWrap: "anywhere",
-            }}
-          >
-            {announcement.body}
-          </p>
-        </div>
-
-        {!preview && onDismiss && (
-          <button
-            onClick={dismiss}
-            aria-label="Dismiss this update"
-            className="text-base leading-none hover:opacity-70 transition-opacity flex-shrink-0"
-            style={{ color: "white", padding: "2px 2px 2px 6px" }}
-          >
-            ×
-          </button>
-        )}
+          {!preview && onDismiss && (
+            <button
+              type="button"
+              onClick={dismiss}
+              aria-label="Dismiss"
+              style={{
+                width: size.touch, height: size.touch, margin: `-${space[5]}px -${space[5]}px 0 0`, flexShrink: 0,
+                display: "inline-flex", alignItems: "center", justifyContent: "center",
+                border: "none", background: "none", color: c("ink2"), cursor: "pointer",
+              }}
+            >
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <path d="M1 1l12 12M13 1L1 13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </button>
+          )}
+        </Card>
       </div>
     </div>
   );

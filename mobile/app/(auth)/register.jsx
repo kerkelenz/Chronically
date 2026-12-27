@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
@@ -14,8 +13,12 @@ import { useRouter } from "expo-router";
 import ScreenBackground from "../../components/ScreenBackground";
 import FloatingPetals from "../../components/FloatingPetals";
 import BrandWordmark from "../../components/BrandWordmark";
+import AuthError from "../../components/AuthError";
+import AuthField from "../../components/AuthField";
 import { useAuth } from "../../context/AuthContext";
+import ResendVerification from "../../components/ResendVerification";
 import { openLink } from "../../lib/openLink";
+import { frontText } from "../../theme/surfaces";
 
 export default function RegisterScreen() {
   const [username, setUsername] = useState("");
@@ -25,6 +28,7 @@ export default function RegisterScreen() {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [registeredEmail, setRegisteredEmail] = useState("");
   const { signUp } = useAuth();
   const router = useRouter();
 
@@ -37,16 +41,18 @@ export default function RegisterScreen() {
       setError("Passwords do not match.");
       return;
     }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
       return;
     }
     setError("");
     setIsSubmitting(true);
     try {
-      const msg = await signUp(username.trim(), email.trim().toLowerCase(), password);
+      const address = email.trim().toLowerCase();
+      const data = await signUp(username.trim(), address, password);
+      setRegisteredEmail(address);
       setSuccessMessage(
-        msg || "Account created — check your email to verify, then sign in."
+        data?.message || "Account created — check your email to verify, then log in."
       );
     } catch (err) {
       setError(err.message);
@@ -66,15 +72,16 @@ export default function RegisterScreen() {
               your daily companion for the chronic life.
             </Text>
           </View>
-          <View style={styles.card}>
+          <View>
             <Text style={styles.successTitle}>Almost there!</Text>
             <Text style={styles.successBody}>{successMessage}</Text>
+            <ResendVerification email={registeredEmail} />
             <TouchableOpacity
               style={styles.button}
               onPress={() => router.replace("/(auth)/login")}
               activeOpacity={0.85}
             >
-              <Text style={styles.buttonText}>Go to Sign In</Text>
+              <Text style={styles.buttonText}>Go to log in</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -101,59 +108,50 @@ export default function RegisterScreen() {
             </Text>
           </View>
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Welcome to Chronically</Text>
-            <TextInput
-              style={styles.input}
+          <View>
+            <Text style={styles.title}>Welcome to Chronically</Text>
+            <AuthField
               value={username}
               onChangeText={setUsername}
-              placeholder="Username" accessibilityLabel="Username"
-              placeholderTextColor="rgba(255,255,255,0.45)"
+              placeholder="Username"
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="next"
               blurOnSubmit={false}
             />
-            <TextInput
-              style={[styles.input, styles.inputSpaced]}
+            <AuthField
+              style={styles.fieldSpaced}
               value={email}
               onChangeText={setEmail}
-              placeholder="Email" accessibilityLabel="Email"
-              placeholderTextColor="rgba(255,255,255,0.45)"
+              placeholder="Email"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="next"
               blurOnSubmit={false}
             />
-            <TextInput
-              style={[styles.input, styles.inputSpaced]}
+            <AuthField
+              style={styles.fieldSpaced}
               value={password}
               onChangeText={setPassword}
-              placeholder="Password" accessibilityLabel="Password"
-              placeholderTextColor="rgba(255,255,255,0.45)"
+              placeholder="Password"
               secureTextEntry
               autoCapitalize="none"
               returnKeyType="next"
               blurOnSubmit={false}
             />
-            <TextInput
-              style={[styles.input, styles.inputSpaced]}
+            <AuthField
+              style={styles.fieldSpaced}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
-              placeholder="Confirm password" accessibilityLabel="Confirm password"
-              placeholderTextColor="rgba(255,255,255,0.45)"
+              placeholder="Confirm password"
               secureTextEntry
               autoCapitalize="none"
               returnKeyType="done"
               onSubmitEditing={handleRegister}
             />
 
-            {!!error && (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{error}</Text>
-              </View>
-            )}
+            <AuthError message={error} />
 
             <TouchableOpacity
               style={[styles.button, isSubmitting && styles.buttonDisabled]}
@@ -192,7 +190,7 @@ export default function RegisterScreen() {
               accessibilityRole="link"
               hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
             >
-              <Text style={styles.link}>Already have an account? Sign in</Text>
+              <Text style={styles.link}>Already have an account? Log in</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -215,59 +213,13 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: "center",
-    marginBottom: 32,
+    marginBottom: 24,
   },
-  tagline: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
-    textAlign: "center",
-    marginTop: 6,
-  },
-  cardTitle: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 15,
-    color: "white",
-    marginBottom: 14,
-  },
-  card: {
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
-    borderRadius: 20,
-    padding: 24,
-  },
-  input: {
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    fontFamily: "Lato_400Regular",
-    color: "white",
-  },
-  inputSpaced: {
-    marginTop: 12,
-  },
-  errorBox: {
-    backgroundColor: "rgba(176,112,136,0.25)",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginTop: 14,
-    borderWidth: 1,
-    borderColor: "rgba(176,112,136,0.4)",
-  },
-  errorText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "rgba(255,255,255,0.9)",
-    textAlign: "center",
-  },
+  tagline: { ...frontText.tagline, marginTop: 6 },
+  title: { ...frontText.title, marginBottom: 14 },
+  fieldSpaced: { marginTop: 12 },
   button: {
-    backgroundColor: "rgba(255,255,255,0.9)",
+    backgroundColor: "white",
     borderRadius: 12,
     paddingVertical: 16,
     alignItems: "center",
@@ -282,42 +234,13 @@ const styles = StyleSheet.create({
     color: "#7C6BAE",
     letterSpacing: 0.5,
   },
-  successTitle: {
-    fontFamily: "PlayfairDisplay_500Medium",
-    fontSize: 28,
-    color: "white",
-    textAlign: "center",
-    marginBottom: 16,
-  },
-  successBody: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 15,
-    color: "rgba(255,255,255,0.85)",
-    textAlign: "center",
-    lineHeight: 22,
-    marginBottom: 28,
-  },
+  successTitle: { ...frontText.successTitle, marginBottom: 16 },
+  successBody: { ...frontText.body, textAlign: "center", marginBottom: 8 },
   footer: {
     alignItems: "center",
     marginTop: 24,
   },
-  link: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "rgba(255,255,255,0.8)",
-    textDecorationLine: "underline",
-  },
-  agreementText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
-    textAlign: "center",
-    marginTop: 16,
-    lineHeight: 17,
-  },
-  agreementLink: {
-    fontFamily: "Lato_700Bold",
-    color: "white",
-    textDecorationLine: "underline",
-  },
+  link: frontText.link,
+  agreementText: { ...frontText.body, textAlign: "center", marginTop: 16 },
+  agreementLink: { textDecorationLine: "underline" },
 });

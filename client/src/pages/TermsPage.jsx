@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import PublicDocument from "../components/PublicDocument";
 
 const LAST_UPDATED = "June 23, 2026";
 
@@ -77,39 +78,31 @@ const SECTIONS = [
 
 export default function TermsPage() {
   return (
-    <div
-      className="min-h-screen py-12 px-4"
-      style={{
-        background:
-          "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
-      }}
-    >
-      <div className="max-w-3xl mx-auto bg-white rounded-2xl shadow-xl p-8 sm:p-12">
-        <Link to="/" className="text-sm text-[#7C6BAE] hover:underline">
-          &larr; Back to home
-        </Link>
-        <h1
-          className="mt-4 text-3xl text-gray-900"
-          style={{ fontFamily: "'Playfair Display', serif" }}
-        >
-          Terms of Service
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">Last updated: {LAST_UPDATED}</p>
+    <PublicDocument>
+      <Link to="/" className="text-sm underline">
+        &larr; Back to home
+      </Link>
+      <h1
+        className="mt-4 text-3xl"
+        style={{ fontFamily: "'Playfair Display', serif" }}
+      >
+        Terms of Service
+      </h1>
+      <p className="mt-1 text-sm">Last updated: {LAST_UPDATED}</p>
 
-        <div
-          className="mt-8 space-y-8 text-gray-700 leading-relaxed"
-          style={{ fontFamily: "'Lato', sans-serif" }}
-        >
-          {SECTIONS.map((s) => (
-            <section key={s.heading}>
-              <h2 className="text-xl text-gray-900 mb-3">{s.heading}</h2>
-              {s.paragraphs?.map((p, i) => (
-                <p key={i} className="mb-3">{p}</p>
-              ))}
-            </section>
-          ))}
-        </div>
+      <div
+        className="mt-8 space-y-8 leading-relaxed"
+        style={{ fontFamily: "'Lato', sans-serif" }}
+      >
+        {SECTIONS.map((s) => (
+          <section key={s.heading}>
+            <h2 className="text-xl mb-3">{s.heading}</h2>
+            {s.paragraphs?.map((p, i) => (
+              <p key={i} className="mb-3">{p}</p>
+            ))}
+          </section>
+        ))}
       </div>
-    </div>
+    </PublicDocument>
   );
 }

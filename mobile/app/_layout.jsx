@@ -1,5 +1,4 @@
-import "../global.css";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
@@ -15,6 +14,8 @@ import * as Sentry from "@sentry/react-native";
 import * as Notifications from "expo-notifications";
 import { AuthProvider, useAuth } from "../context/AuthContext";
 import ErrorBoundary from "../components/ErrorBoundary";
+import { SystemChrome, ThemeProvider } from "../theme/scheme";
+import { useTheme } from "../theme/useTheme";
 
 // Errors-only and env-gated — a silent no-op when EXPO_PUBLIC_SENTRY_DSN is
 // absent, so local dev needs nothing. tracesSampleRate 0 = errors only.
@@ -101,6 +102,27 @@ function NotificationRouter() {
   return null;
 }
 
+/** The screens. In-app ones sit on `bg`, so nothing lighter shows between two of them. */
+function Screens() {
+  const { user } = useAuth();
+  const { c } = useTheme();
+  const segments = useSegments();
+  const inApp = { headerShown: false, contentStyle: { backgroundColor: c.bg } };
+  return (
+    <>
+      {/* a session ends the auth screens' hold on the system colours a moment
+          before the app's first screen appears */}
+      <SystemChrome onAuth={segments[0] === "(auth)" && !user} />
+      <Stack screenOptions={({ route }) => (route.name === "(auth)" ? { headerShown: false } : inApp)}>
+        <Stack.Screen
+          name="checkin"
+          options={{ presentation: "fullScreenModal", gestureEnabled: false }}
+        />
+      </Stack>
+    </>
+  );
+}
+
 export const unstable_settings = {
   initialRouteName: "(tabs)",
 };
@@ -116,28 +138,27 @@ export default function RootLayout() {
     Lato_700Bold,
   });
 
+  const [themeReady, setThemeReady] = useState(false);
+
   useEffect(() => {
-    if (fontsLoaded || fontError) {
+    if ((fontsLoaded || fontError) && themeReady) {
       SplashScreen.hideAsync();
     }
-  }, [fontsLoaded, fontError]);
+  }, [fontsLoaded, fontError, themeReady]);
 
   if (!fontsLoaded && !fontError) return null;
 
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <ErrorBoundary>
-          <AuthGate />
-          <NotificationRouter />
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen
-              name="checkin"
-              options={{ presentation: "fullScreenModal", gestureEnabled: false }}
-            />
-          </Stack>
-        </ErrorBoundary>
-      </AuthProvider>
+      <ThemeProvider onReady={() => setThemeReady(true)}>
+        <AuthProvider>
+          <ErrorBoundary>
+            <AuthGate />
+            <NotificationRouter />
+            <Screens />
+          </ErrorBoundary>
+        </AuthProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

@@ -2,8 +2,8 @@ const { DataTypes } = require("sequelize");
 const { sequelize } = require("../config/db");
 const User = require("./User");
 
-// A product update written in Chronicle's voice and shown as a dismissible card
-// on the dashboard. In-app only — never pushed. Apple 4.5.4 treats promotional
+// A product update in the app's own plain voice, shown as a dismissible card on
+// Today and kept in What's new. In-app only — never pushed. Apple 4.5.4 treats promotional
 // push as marketing needing its own opt-in, and this channel sidesteps that
 // question entirely by never leaving the app.
 const Announcement = sequelize.define("Announcement", {

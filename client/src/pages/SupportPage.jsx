@@ -1,4 +1,7 @@
 import { useNavigate } from "react-router-dom";
+import { Screen, BackButton, Card, ListGroup, ListRow } from "../ui";
+import { c, textStyle } from "../theme/applyTheme";
+import { space } from "../theme/tokens";
 import {
   SUPPORT_TITLE,
   SUPPORT_INTRO,
@@ -28,65 +31,32 @@ function SupportPage() {
   };
 
   return (
-    <div className="min-h-screen relative overflow-hidden" style={{ background: "#5C4E8A" }}>
-      <div
-        className="absolute rounded-full opacity-20"
-        style={{ width: 320, height: 320, background: "#DEC8DA", filter: "blur(80px)", top: -70, right: -90, pointerEvents: "none" }}
-      />
+    <Screen wash maxWidth={640}>
+      <BackButton onPress={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))} />
 
-      <div className="relative z-10 px-6 py-6 pb-20" style={{ maxWidth: 680, margin: "0 auto" }}>
-        <button
-          onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))}
-          aria-label="Go back"
-          className="mb-4 transition-opacity hover:opacity-70"
-          style={{ color: "white", fontSize: 24, lineHeight: 1, padding: "4px 8px 4px 0" }}
-        >
-          ‹
-        </button>
+      <h1 style={{ ...textStyle("title"), color: c("ink"), margin: 0 }}>{SUPPORT_TITLE}</h1>
+      <Card>
+        <p style={{ ...textStyle("secondary"), color: c("ink3"), margin: 0 }}>{SUPPORT_INTRO}</p>
+      </Card>
 
-        <h1
-          className="text-white"
-          style={{ fontFamily: "Playfair Display, Georgia, serif", fontSize: 30, fontWeight: 500 }}
-        >
-          {SUPPORT_TITLE}
-        </h1>
+      <ListGroup>
+        {SUPPORT_RESOURCES.map((r, i) => (
+          <ListRow
+            key={r.id}
+            first={i === 0}
+            label={r.name}
+            sublabel={r.sub}
+            value={r.kind === "url" ? undefined : r.value}
+            chevron
+            accessibilityLabel={r.a11y}
+            href={hrefFor(r)}
+            newTab={r.kind === "url"}
+          />
+        ))}
+      </ListGroup>
 
-        <p
-          className="mt-3"
-          style={{ color: "rgba(255,255,255,0.85)", fontSize: 15, lineHeight: 1.55 }}
-        >
-          {SUPPORT_INTRO}
-        </p>
-
-        <div className="flex flex-col gap-3 mt-6">
-          {SUPPORT_RESOURCES.map((r) => (
-            <a
-              key={r.id}
-              href={hrefFor(r)}
-              {...(r.kind === "url" ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              aria-label={r.a11y}
-              className="block rounded-2xl transition-colors hover:bg-white/20"
-              style={{
-                background: "rgba(255,255,255,0.15)",
-                border: "1px solid rgba(255,255,255,0.3)",
-                // generous target; nothing here should need precision
-                padding: "18px 16px",
-                textDecoration: "none",
-              }}
-            >
-              <p style={{ color: "white", fontSize: 16, fontWeight: 700 }}>{r.name}</p>
-              <p style={{ color: "rgba(255,255,255,0.8)", fontSize: 14, lineHeight: 1.45, marginTop: 4 }}>
-                {r.sub}
-              </p>
-            </a>
-          ))}
-        </div>
-
-        <p className="mt-7" style={{ color: "rgba(255,255,255,0.7)", fontSize: 14, lineHeight: 1.5 }}>
-          {SUPPORT_CLOSING}
-        </p>
-      </div>
-    </div>
+      <p style={{ ...textStyle("footnote"), color: c("onBg2"), margin: 0, paddingInline: space[2] }}>{SUPPORT_CLOSING}</p>
+    </Screen>
   );
 }
 

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import AuthError from "../components/AuthError";
+import ResendVerification from "../components/ResendVerification";
 
 function RegisterPage() {
   const navigate = useNavigate();
@@ -11,15 +13,24 @@ function RegisterPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [emailFailedMessage, setEmailFailedMessage] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
+    // same rule as the server (8 to 72), checked before we ask it
+    if (password.length < 8 || password.length > 72) {
+      setError("Password must be between 8 and 72 characters.");
+      return;
+    }
     setLoading(true);
     try {
-      await axios.post(
+      const res = await axios.post(
         `${import.meta.env.VITE_API_URL}/api/auth/register`,
-        { username, email, password },
+        { username: username.trim(), email: email.trim().toLowerCase(), password },
       );
+      // the account exists either way; say so plainly if the email didn't go
+      if (res.data?.emailFailed) setEmailFailedMessage(res.data.message);
       setSubmitted(true);
     } catch (error) {
       setError(
@@ -33,7 +44,7 @@ function RegisterPage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden"
+      className="front min-h-screen py-10 flex flex-col items-center justify-center relative overflow-hidden"
       style={{
         background:
           "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
@@ -137,26 +148,23 @@ function RegisterPage() {
         >
           Chronically
         </h1>
-        <p className="text-xs text-white opacity-70">
+        <p className="front-tagline">
           your daily companion for the chronic life.
         </p>
 
-        <div
-          className="w-full flex flex-col gap-3 p-5 rounded-2xl"
-          style={{
-            background: "rgba(255,255,255,0.22)",
-            border: "1px solid rgba(255,255,255,0.4)",
-          }}
-        >
+        <div className="w-full flex flex-col gap-3 mt-2">
           {submitted ? (
             <>
-              <p className="text-white font-medium text-sm">Check your email</p>
-              <p className="text-white/80 text-xs leading-relaxed">
-                We sent a verification link to <span className="text-white">{email}</span>. Click it to activate your account.
+              <p className="front-title">Check your email</p>
+              <p className="front-text">
+                {emailFailedMessage || (
+                  <>We sent a verification link to <span className="font-bold">{email.trim().toLowerCase()}</span>. Click it to activate your account.</>
+                )}
               </p>
+              <ResendVerification email={email} />
               <button
                 onClick={() => navigate("/login")}
-                className="w-full py-2 rounded-full bg-white font-medium text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
+                className="w-full py-2 rounded-full bg-white font-bold text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
                 style={{ color: "#7C6BAE" }}
               >
                 Go to log in
@@ -164,45 +172,33 @@ function RegisterPage() {
             </>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-              <p className="text-white font-medium text-sm">Create account</p>
+              <p className="front-title">Create account</p>
               <input
                 type="text"
                 placeholder="Username" aria-label="Username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm text-white placeholder-white/60 outline-none glass-input transition-all duration-300"
-                style={{
-                  background: "rgba(255,255,255,0.16)",
-                  border: "1px solid rgba(255,255,255,0.32)",
-                }}
+                className="front-field w-full rounded-lg text-sm"
               />
               <input
                 type="email"
                 placeholder="Email" aria-label="Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm text-white placeholder-white/60 outline-none glass-input transition-all duration-300"
-                style={{
-                  background: "rgba(255,255,255,0.16)",
-                  border: "1px solid rgba(255,255,255,0.32)",
-                }}
+                className="front-field w-full rounded-lg text-sm"
               />
               <input
                 type="password"
                 placeholder="Password" aria-label="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm text-white placeholder-white/60 outline-none glass-input transition-all duration-300"
-                style={{
-                  background: "rgba(255,255,255,0.16)",
-                  border: "1px solid rgba(255,255,255,0.32)",
-                }}
+                className="front-field w-full rounded-lg text-sm"
               />
-              {error && <p className="text-white/85 text-xs">{error}</p>}
+              <AuthError message={error} />
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2 rounded-full bg-white font-medium text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
+                className="w-full py-2 rounded-full bg-white font-bold text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
                 style={{ color: "#7C6BAE", opacity: loading ? 0.7 : 1 }}
               >
                 {loading ? (
@@ -224,17 +220,19 @@ function RegisterPage() {
           )}
         </div>
 
-        <p className="text-white/70 text-xs">
-          Already have an account?{" "}
-          <Link to="/login" className="text-white underline">
-            Log in
-          </Link>
-        </p>
-        <p className="text-white/70 text-xs mt-4">
-          <a href="/privacy" className="hover:underline">Privacy Policy</a>
-          <span className="mx-2">·</span>
-          <a href="/terms" className="hover:underline">Terms of Service</a>
-        </p>
+        <div className="flex flex-col gap-4 mt-3">
+          <p className="front-text text-center">
+            Already have an account?{" "}
+            <Link to="/login" className="underline">
+              Log in
+            </Link>
+          </p>
+          <p className="front-text text-center mt-5">
+            <a href="/privacy" className="underline">Privacy Policy</a>
+            <span className="mx-2">·</span>
+            <a href="/terms" className="underline">Terms of Service</a>
+          </p>
+        </div>
       </div>
     </div>
   );

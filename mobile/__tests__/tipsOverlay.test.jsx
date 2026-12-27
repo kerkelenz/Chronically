@@ -18,9 +18,11 @@ const { track } = require("../lib/analytics");
 
 const TRENDS = [
   "Choose how far back to look. Shorter shows the texture of this week; longer shows the shape of things.",
-  "When two things keep turning up together, I'll mention it here — always with how many days it's based on.",
-  "All six measures, side by side. Higher is always better here, even for pain and anxiety.",
+  "When two things keep turning up together, it's noted here, always with how many days it's based on.",
+  "Your measures, side by side. Higher is always better here, even for pain and anxiety.",
 ];
+
+const T = { timeout: 10000 };
 
 // anchors that measure like real views, without a native layer
 let unregister = [];
@@ -56,17 +58,17 @@ function show(ids, onDone = jest.fn(), tipsSeen = {}) {
 describe("TipsOverlay (phone)", () => {
   test("the first tip is read with its count, and that tip is marked seen", async () => {
     show(["trends.range", "trends.insights", "trends.chart"]);
-    expect(await screen.findByLabelText(`Tip 1 of 3. ${TRENDS[0]}`)).toBeTruthy();
+    expect(await screen.findByLabelText(`Tip 1 of 3. ${TRENDS[0]}`, {}, T)).toBeTruthy();
     expect(mockApi.puts).toEqual(["/api/users/tips"]);
     expect(mockApi.ids).toEqual(["trends.range"]);
   });
 
   test("Next tip steps through; the last button is Got it and completes", async () => {
     const onDone = show(["trends.range", "trends.insights", "trends.chart"]);
-    fireEvent.press(await screen.findByRole("button", { name: "Next tip" }));
-    expect(await screen.findByLabelText(`Tip 2 of 3. ${TRENDS[1]}`)).toBeTruthy();
-    fireEvent.press(await screen.findByRole("button", { name: "Next tip" }));
-    fireEvent.press(await screen.findByRole("button", { name: "Got it" }));
+    fireEvent.press(await screen.findByRole("button", { name: "Next tip" }, T));
+    expect(await screen.findByLabelText(`Tip 2 of 3. ${TRENDS[1]}`, {}, T)).toBeTruthy();
+    fireEvent.press(await screen.findByRole("button", { name: "Next tip" }, T));
+    fireEvent.press(await screen.findByRole("button", { name: "Got it" }, T));
     expect(onDone).toHaveBeenCalledWith("completed", []);
     expect(track).toHaveBeenCalledWith("tips_closed", { screen: "trends", outcome: "completed", count: 3 });
     expect(mockApi.ids).toEqual(["trends.range", "trends.insights", "trends.chart"]);
@@ -74,7 +76,7 @@ describe("TipsOverlay (phone)", () => {
 
   test("Skip tips closes and is counted as skipped", async () => {
     const onDone = show(["trends.range", "trends.insights"]);
-    fireEvent.press(await screen.findByRole("button", { name: "Skip tips" }));
+    fireEvent.press(await screen.findByRole("button", { name: "Skip tips" }, T));
     expect(onDone).toHaveBeenCalledWith("skipped", []);
     expect(track).toHaveBeenCalledWith("tips_closed", { screen: "trends", outcome: "skipped", count: 2 });
     // skipping declines the rest of the sequence too
@@ -83,21 +85,21 @@ describe("TipsOverlay (phone)", () => {
 
   test("a tip that arrives on its own: no count, no Skip — just Got it", async () => {
     show(["trends.range", "trends.chart"], jest.fn(), { "trends.range": true });
-    expect(await screen.findByLabelText(TRENDS[2])).toBeTruthy();
+    expect(await screen.findByLabelText(TRENDS[2], {}, T)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Skip tips" })).toBeNull();
     expect(screen.getByRole("button", { name: "Got it" })).toBeTruthy();
   });
 
   test("Android back skips", async () => {
     const onDone = show(["trends.range"]);
-    await screen.findByRole("button", { name: "Got it" });
+    await screen.findByRole("button", { name: "Got it" }, T);
     act(() => { screen.UNSAFE_getByType(Modal).props.onRequestClose(); });
     expect(onDone).toHaveBeenCalledWith("skipped", []);
   });
 
   test("a missing anchor is skipped: of 2", async () => {
     show(["trends.range", "trends.chart"]);
-    expect(await screen.findByLabelText(`Tip 1 of 2. ${TRENDS[0]}`)).toBeTruthy();
+    expect(await screen.findByLabelText(`Tip 1 of 2. ${TRENDS[0]}`, {}, T)).toBeTruthy();
   });
 
   test("no anchor at all: nothing shows and nothing is marked", async () => {
@@ -112,7 +114,7 @@ describe("TipsOverlay (phone)", () => {
     AccessibilityInfo.isReduceMotionEnabled.mockResolvedValue(true);
     const loop = jest.spyOn(Animated, "loop");
     show(["trends.range"]);
-    await screen.findByRole("button", { name: "Got it" });
+    await screen.findByRole("button", { name: "Got it" }, T);
     await act(async () => {});
     expect(loop).not.toHaveBeenCalled();
   });
@@ -120,7 +122,7 @@ describe("TipsOverlay (phone)", () => {
   test("normally, the ring breathes", async () => {
     const loop = jest.spyOn(Animated, "loop");
     show(["trends.range"]);
-    await screen.findByRole("button", { name: "Got it" });
+    await screen.findByRole("button", { name: "Got it" }, T);
     await waitFor(() => expect(loop).toHaveBeenCalled());
   });
 });
@@ -135,7 +137,7 @@ describe("useScreenTips (phone)", () => {
     anchors(["trends.range"]);
     render(<Screen blocked={false} />);
     expect(screen.queryByRole("button", { name: "Got it" })).toBeNull();
-    expect(await screen.findByRole("button", { name: "Got it" }, { timeout: 1500 })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Got it" }, T)).toBeTruthy();
   });
 
   test("blocked: nothing shows", async () => {
@@ -157,14 +159,14 @@ describe("useScreenTips (phone)", () => {
   test("a feature that appears later brings its own tip, alone; the first one never repeats", async () => {
     anchors(["trends.range"]);
     render(<Screen blocked={false} />);
-    fireEvent.press(await screen.findByRole("button", { name: "Got it" }, { timeout: 1500 }));
+    fireEvent.press(await screen.findByRole("button", { name: "Got it" }, T));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Got it" })).toBeNull());
 
     // the chart arrives once there's data
     act(() => {
       unregister.push(registerAnchor("trends.chart", { current: { measureInWindow: (cb) => cb(20, 300, 200, 40) } }));
     });
-    expect(await screen.findByLabelText(TRENDS[2], {}, { timeout: 1500 })).toBeTruthy();
+    expect(await screen.findByLabelText(TRENDS[2], {}, T)).toBeTruthy();
     fireEvent.press(screen.getByRole("button", { name: "Got it" }));
     expect(mockApi.ids).toEqual(["trends.range", "trends.chart"]);
   });

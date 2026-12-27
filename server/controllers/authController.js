@@ -1,7 +1,7 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
-const { Op } = require("sequelize");
+const { Op, fn, col, where } = require("sequelize");
 const User = require("../models/User");
 
 const resend = require("../config/mailer");
@@ -52,7 +52,10 @@ const register = async (req, res) => {
     const verifyUrl = `${process.env.FRONTEND_URL}/verify-email?token=${verificationToken}`;
 
     // if the email provider is down we don't want to 500 - the account already
-    // exists, and the user can request a fresh link via /resend-verification
+    // exists, and the user can request a fresh link via /resend-verification.
+    // The mailer throws on a failed send, so this catch is a real signal:
+    // we say so rather than claiming the email is on its way.
+    let emailFailed = false;
     try {
       await resend.emails.send({
         from: "Chronically <noreply@mychronically.app>",
@@ -68,7 +71,16 @@ const register = async (req, res) => {
       `,
       });
     } catch (emailError) {
+      emailFailed = true;
       console.error("Verification email failed to send:", emailError);
+    }
+
+    if (emailFailed) {
+      return res.status(201).json({
+        message:
+          "Account created. We couldn't send the verification email just now — use 'Send the email again' on the log in screen.",
+        emailFailed: true,
+      });
     }
 
     res.status(201).json({
@@ -94,7 +106,12 @@ const resendVerification = async (req, res) => {
       message: "If that email needs verification, a new link has been sent.",
     };
 
-    const user = await User.findOne({ where: { email } });
+    // match without regard to case: the clients send this lower-cased, but an
+    // account created on an older web build may be stored as typed, and a
+    // silent no-match here would look exactly like success
+    const user = await User.findOne({
+      where: where(fn("lower", col("email")), String(email).trim().toLowerCase()),
+    });
     if (!user || (user.isVerified && !user.pendingEmail)) {
       return res.status(200).json(genericResponse);
     }
@@ -104,9 +121,12 @@ const resendVerification = async (req, res) => {
 
     const verifyUrl = `${process.env.FRONTEND_URL}/verify-email?token=${verificationToken}`;
 
-    await resend.emails.send({
+    // only reached once the account check above has passed, so a failure here
+    // says nothing about whether an arbitrary address has an account
+    try {
+      await resend.emails.send({
       from: "Chronically <noreply@mychronically.app>",
-      to: email,
+      to: user.email,
       subject: "Verify your Chronically account",
       html: `
         <div style="font-family: sans-serif; max-width: 400px; margin: 0 auto; padding: 32px;">
@@ -116,7 +136,13 @@ const resendVerification = async (req, res) => {
           <p style="color: #6B5F7A; font-size: 12px; margin-top: 24px;">If you didn't request this, you can safely ignore this email.</p>
         </div>
       `,
-    });
+      });
+    } catch (emailError) {
+      console.error("Resend verification email failed to send:", emailError);
+      return res.status(502).json({
+        error: "We couldn't send the email just now. Please try again in a minute.",
+      });
+    }
 
     res.status(200).json(genericResponse);
   } catch (error) {
@@ -245,7 +271,8 @@ const forgotPassword = async (req, res) => {
 
     const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${token}`;
 
-    await resend.emails.send({
+    try {
+      await resend.emails.send({
       from: "Chronically <noreply@mychronically.app>",
       to: email,
       subject: "Reset your Chronically password",
@@ -257,7 +284,13 @@ const forgotPassword = async (req, res) => {
           <p style="color: #6B5F7A; font-size: 12px; margin-top: 24px;">If you didn't request this, you can safely ignore this email.</p>
         </div>
       `,
-    });
+      });
+    } catch (emailError) {
+      console.error("Reset email failed to send:", emailError);
+      return res.status(502).json({
+        error: "We couldn't send the email just now. Please try again in a minute.",
+      });
+    }
 
     res.status(200).json({
       message: "If that email is registered, a reset link has been sent.",
