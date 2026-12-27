@@ -405,10 +405,11 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
   // symptoms stay as they are, and there is no toast.
   const skipToReview = () => setStep(7);
 
-  // Skip on the pain step behaves like sleep's: an answer, minus a value.
-  // Nothing else is cleared.
-  const skipPainStep = () => {
+  // "No pain" is an answer, and the best one there is: it gets the toast a best
+  // answer gets. It is stored as null, because the scale stops at "Very Light".
+  const chooseNoPain = () => {
     setPainLevel(null);
+    showToast(getIndividualToast("best", "pain"));
     if (returnToReview) { setReturnToReview(false); setStep(7); return; }
     setStep(2);
   };
@@ -429,7 +430,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
     if (returnToReview) { setReturnToReview(false); setStep(7); return; }
     setStep(nextStep(ORDER.indexOf(key) + 1));
   };
-  const SKIPS = { sleep: skipSleepStep, pain: skipPainStep, energy: () => skipMetricStep("energy"), anxiety: () => skipMetricStep("anxiety"), appetite: () => skipMetricStep("appetite") };
+  const SKIPS = { sleep: skipSleepStep, pain: chooseNoPain, energy: () => skipMetricStep("energy"), anxiety: () => skipMetricStep("anxiety"), appetite: () => skipMetricStep("appetite") };
 
   // Review-row edit: open that one question, keep every other answer, and come
   // back to the review once it's answered or skipped.
@@ -469,7 +470,9 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
 
   const finishSymptoms = () => {
     if (returnToReview) { setReturnToReview(false); setStep(7); return; }
-    const combo = getComboToast(painLevel, moodLevel, energyLevel, anxietyLevel, appetiteLevel, sleepLevel);
+    // "No pain" counts as a best answer here too, when pain was asked
+    const painReading = askPain && painLevel === null ? 5 : painLevel;
+    const combo = getComboToast(painReading, moodLevel, energyLevel, anxietyLevel, appetiteLevel, sleepLevel);
     if (combo) showToast(combo);
     setStep(7);
   };

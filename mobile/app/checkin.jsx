@@ -489,10 +489,11 @@ export default function CheckInScreen() {
     setStep(nextStep(ORDER.indexOf(key) + 1));
   }
 
-  // Skip on the pain step behaves like sleep's: an answer, minus a value.
-  // Nothing else is cleared.
-  function skipPainStep() {
+  // "No pain" is an answer, and the best one there is: it gets the toast a best
+  // answer gets. It is stored as null, because the scale stops at "Very Light".
+  function chooseNoPain() {
     setPainLevel(null);
+    showToast(getIndividualToast("best", "pain"));
     if (returnToReview) {
       setReturnToReview(false);
       setStep(7);
@@ -528,7 +529,7 @@ export default function CheckInScreen() {
 
   const SKIPS = {
     sleep: skipSleepStep,
-    pain: skipPainStep,
+    pain: chooseNoPain,
     energy: () => skipMetricStep("energy"),
     anxiety: () => skipMetricStep("anxiety"),
     appetite: () => skipMetricStep("appetite"),
@@ -585,8 +586,10 @@ export default function CheckInScreen() {
       setStep(7);
       return;
     }
+    // "No pain" counts as a best answer here too, when pain was asked
+    const painReading = askPain && painLevel === null ? 5 : painLevel;
     const combo = getComboToast(
-      painLevel,
+      painReading,
       moodLevel,
       energyLevel,
       anxietyLevel,
