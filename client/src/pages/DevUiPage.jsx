@@ -9,7 +9,7 @@ import { radius, size, space } from "../theme/tokens";
 // Development only: App.jsx routes /dev/ui only when import.meta.env.DEV, so
 // this page is never part of a production build. Sample text is fake on purpose.
 const SAMPLE_TILES = [
-  { metric: "pain", value: 3, week: [2, 3, 3, null, 4, 3, 3] },
+  { metric: "pain", value: 1, week: [2, 3, 3, null, 4, 2, 1] },
   { metric: "mood", value: 4, week: [3, 3, 4, 4, null, 3, 4] },
   { metric: "energy", value: 2, week: [2, 2, 3, 2, 1, 2, 2] },
   { metric: "anxiety", value: 5, week: [4, 4, 5, 3, 4, 5, 5] },

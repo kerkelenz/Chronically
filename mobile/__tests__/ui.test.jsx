@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Modal, TextInput } from "react-native";
+import { Modal, StyleSheet, TextInput } from "react-native";
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import { Button, SegmentedControl, OptionList, MetricTile, Sheet, ConfirmDialog, ListRow, Screen, SectionHeading, LargeTitle } from "../components/ui";
-import { colors } from "../theme/tokens";
+import { colors, metricColors } from "../theme/tokens";
 
 // a host element sits inside something pressable when an ancestor has onPress
 const insidePressable = (node) => {
@@ -82,6 +82,27 @@ describe("MetricTile", () => {
   test("names today's value in words, on the 5 = best scale", async () => {
     render(<MetricTile metric="pain" value={1} week={[1, 2, 3, 4, 5, 2, 1]} />);
     expect(await screen.findByLabelText("Pain today: Very Severe", {}, { timeout: 10000 })).toBeTruthy();
+  });
+
+  const barStyles = () => screen.getByTestId("metric-bars").children.map((b) => StyleSheet.flatten(b.props.style));
+
+  test("draws seven bars of fixed width, only today's in the metric colour", async () => {
+    render(<MetricTile metric="mood" value={4} week={[1, null, 3, 5, 2, 4, 4]} />);
+    await screen.findByTestId("metric-bars", {}, { timeout: 10000 });
+    const bars = barStyles();
+    expect(bars.map((b) => b.width)).toEqual(Array(7).fill(5));
+    expect(bars.map((b) => b.height)).toEqual([8, 3, 16, 24, 12, 20, 20]);
+    expect(bars.map((b) => b.backgroundColor)).toEqual([...Array(6).fill(colors.light.track), metricColors.light.mood]);
+    expect(bars.every((b) => b.flex === undefined)).toBe(true); // never stretched
+  });
+
+  test("no value: — and no bar in the metric colour", async () => {
+    render(<MetricTile metric="mood" value={null} week={[1, 2, 3, 4, 5, 2, null]} />);
+    expect(await screen.findByText("—", {}, { timeout: 10000 })).toBeTruthy();
+    const bars = barStyles();
+    expect(bars).toHaveLength(7);
+    expect(bars.every((b) => b.backgroundColor === colors.light.track)).toBe(true);
+    expect(bars[6].height).toBe(3);
   });
 });
 

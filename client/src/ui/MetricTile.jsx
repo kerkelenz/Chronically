@@ -8,10 +8,12 @@ const NAMES = { pain: "Pain", mood: "Mood", energy: "Energy", anxiety: "Anxiety"
 const wordFor = (metric, value) => (typeof value === "number" ? METRIC_LABELS[metric]?.[value] ?? null : value ?? null);
 
 /**
- * One metric: dot and name, today's word, and the last seven days as bars.
- * An absent value is "—", never 0, and has no highlighted bar. Only today's
- * bar takes the metric colour. The tile is one image to assistive tech, with
- * a sentence about today.
+ * One metric: dot and name, then today's word with the last seven days as thin
+ * bars beside it. The bars never stretch: 5 wide, 3 apart, 53 in all, at any
+ * tile width. A word too long to share the row (large text, narrow tile) wraps
+ * above them; nothing truncates. An absent value is "—", never 0, and has no
+ * highlighted bar. Only today's bar takes the metric colour. The tile is one
+ * image to assistive tech, with a sentence about today.
  */
 export default function MetricTile({ metric, value, week = [] }) {
   const name = NAMES[metric] ?? metric;
@@ -27,22 +29,25 @@ export default function MetricTile({ metric, value, week = [] }) {
         <span style={{ width: 8, height: 8, borderRadius: 4, background: m(metric) }} />
         <span style={{ ...textStyle("caption"), fontWeight: 600, color: m(metric) }}>{name}</span>
       </span>
-      <span style={{ ...textStyle("metricValue"), color: word ? c("ink") : c("ink2") }}>{word ?? "—"}</span>
-      <span aria-hidden="true" style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 24 }}>
-        {days.map((d, i) => {
-          const today = i === 6;
-          return (
+      <span style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", columnGap: space[3], rowGap: space[2] }}>
+        <span style={{ ...textStyle("metricValue"), color: word ? c("ink") : c("ink2"), maxWidth: "100%" }}>{word ?? "—"}</span>
+        <span
+          aria-hidden="true"
+          data-testid="metric-bars"
+          style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 24, flexShrink: 0, marginLeft: "auto" }}
+        >
+          {days.map((d, i) => (
             <span
               key={i}
               style={{
-                flex: 1,
-                height: d == null ? 3 : 4 + (d / 5) * 20,
-                borderRadius: 2,
-                background: today && d != null ? m(metric) : c("track"),
+                width: 5,
+                height: d == null ? 3 : 4 + d * 4,
+                borderRadius: 2.5,
+                background: i === 6 && d != null && word ? m(metric) : c("track"),
               }}
             />
-          );
-        })}
+          ))}
+        </span>
       </span>
     </div>
   );

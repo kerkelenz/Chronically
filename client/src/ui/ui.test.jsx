@@ -95,6 +95,24 @@ describe("MetricTile", () => {
     render(<MetricTile metric="pain" value={1} week={[1, 2, 3, 4, 5, 2, 1]} />);
     expect(screen.getByRole("img", { name: "Pain today: Very Severe" })).toBeTruthy();
   });
+
+  it("draws seven bars of fixed width, only today's in the metric colour", () => {
+    render(<MetricTile metric="mood" value={4} week={[1, null, 3, 5, 2, 4, 4]} />);
+    const bars = [...screen.getByTestId("metric-bars").children];
+    expect(bars.map((b) => b.style.width)).toEqual(Array(7).fill("5px"));
+    expect(bars.map((b) => b.style.height)).toEqual(["8px", "3px", "16px", "24px", "12px", "20px", "20px"]);
+    expect(bars.map((b) => b.style.background)).toEqual([...Array(6).fill("var(--c-track)"), "var(--m-mood)"]);
+    expect(bars.every((b) => b.style.flex === "")).toBe(true); // never stretched
+  });
+
+  it("no value: — and no bar in the metric colour", () => {
+    render(<MetricTile metric="mood" value={null} week={[1, 2, 3, 4, 5, 2, null]} />);
+    expect(screen.getByText("—")).toBeTruthy();
+    const bars = [...screen.getByTestId("metric-bars").children];
+    expect(bars).toHaveLength(7);
+    expect(bars.every((b) => b.style.background === "var(--c-track)")).toBe(true);
+    expect(bars[6].style.height).toBe("3px");
+  });
 });
 
 function SheetHarness({ onCancel = () => {}, onSave = () => {} }) {

@@ -141,7 +141,7 @@ Each exists once per platform, in `client/src/ui/` and `mobile/components/ui/`.
 - **PillButton.** 44 tall, radius 22, for row actions: Take, Log a dose, Open, Call.
 - **SegmentedControl.** Trough in `segment`, selected thumb in `card` with 700 text. Exposes pressed state to assistive tech.
 - **OptionList.** The check-in answer list: rows with a five-bar level glyph, a label, and a 24px radio. Selected: `accent` fill with a white tick, label 700. Unselected ring: 2px `control`. Rows expose radio role and checked state.
-- **MetricTile.** Coloured dot and label, value word in `metricValue`, a seven-bar sparkline where only today's bar takes the metric colour. An absent value shows "—" and no highlighted bar.
+- **MetricTile.** Coloured dot and label, value word in `metricValue`, and beside it at the right, bottom-aligned, a seven-bar sparkline where only today's bar takes the metric colour. Bars are 5 wide with a 3 gap (53 in all, never stretched), radius 2.5, `4 + value × 4` tall in a 24 area; a day with no value is 3 tall in `track`. If the word and the bars do not fit side by side, the word wraps above. An absent value shows "—" and no highlighted bar.
 - **ProgressBar and Pips.** `track` behind, `accent` in front. Always paired with the same information as text.
 - **Chip.** 32 tall, `accentSoft` fill, `accentSoftInk` text.
 - **Sheet.** Slides up over `scrim`. Background `bg`, top radius 24, grabber in `control`. Header row: Cancel (text) left, title centre, Save (text, 700) right. Body is ListGroups. Web shows the same content as a centred dialog 480 wide.

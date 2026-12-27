@@ -11,7 +11,7 @@ import { useTheme, textStyle } from "../theme/useTheme";
 // link to it (at the bottom of Profile) renders only in __DEV__. Sample text
 // is fake on purpose.
 const SAMPLE_TILES = [
-  { metric: "pain", value: 3, week: [2, 3, 3, null, 4, 3, 3] },
+  { metric: "pain", value: 1, week: [2, 3, 3, null, 4, 2, 1] },
   { metric: "mood", value: 4, week: [3, 3, 4, 4, null, 3, 4] },
   { metric: "energy", value: 2, week: [2, 2, 3, 2, 1, 2, 2] },
   { metric: "anxiety", value: 5, week: [4, 4, 5, 3, 4, 5, 5] },
