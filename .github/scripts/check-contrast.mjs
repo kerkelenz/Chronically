@@ -112,9 +112,9 @@ const web = (selector) => {
 // the gradient are not counted; near the top right they cost up to about 0.3.
 const SLACK = 0.05;
 const PLACES = [
-  ["phone landing tagline", phone("tagline"), 0.500, 0.491, 3.09],
+  ["phone landing tagline", phone("tagline"), 0.477, 0.485, 3.09],
   ["phone landing legal line", phone("link"), 0.976, 0.945, 2.20],
-  ["phone tagline", phone("tagline"), 0.477, 0.488, 3.12],
+  ["phone tagline", phone("tagline"), 0.455, 0.482, 3.12],
   ["phone form title", phone("title"), 0.457, 0.464, 3.17],
   ["phone helper text", phone("body"), 0.677, 0.594, 2.71],
   ["phone confirmation title", phone("successTitle"), 0.573, 0.542, 2.92],
@@ -122,15 +122,15 @@ const PLACES = [
   ["phone resend line", phone("body"), 0.792, 0.634, 2.50],
   ["phone links", phone("link"), 0.960, 0.821, 2.22],
   ["phone legal line", phone("body"), 0.890, 0.796, 2.33],
-  ["web landing tagline", web(".front-tagline"), 0.52, 0.52, 3.04],
+  ["web landing tagline", web(".front-tagline"), 0.53, 0.51, 3.04],
   ["web landing legal line", web(), 0.96, 0.83, 2.22],
-  ["web tagline", web(".front-tagline"), 0.51, 0.50, 3.06],
-  ["web form title", web(".front-title"), 0.56, 0.52, 2.95],
-  ["web helper text", web(), 0.63, 0.54, 2.81],
-  ["web error", web(), 0.74, 0.57, 2.59],
-  ["web resend line", web(), 0.65, 0.55, 2.77],
-  ["web links", web(), 0.86, 0.62, 2.38],
-  ["web legal line", web(), 0.92, 0.63, 2.29],
+  ["web tagline", web(".front-tagline"), 0.52, 0.51, 3.06],
+  ["web form title", web(".front-title"), 0.54, 0.51, 2.95],
+  ["web helper text", web(), 0.60, 0.53, 2.81],
+  ["web error", web(), 0.72, 0.56, 2.59],
+  ["web resend line", web(), 0.60, 0.53, 2.77],
+  ["web links", web(), 0.83, 0.61, 2.38],
+  ["web legal line", web(), 0.92, 0.64, 2.29],
 ];
 console.log("\nsigned-out screens: white on the gradient (brand exception)");
 console.log(`${"text".padEnd(30)}${"size".padStart(6)}${"small".padStart(8)}${"large".padStart(8)}${"floor".padStart(8)}`);

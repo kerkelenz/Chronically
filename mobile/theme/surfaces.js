@@ -15,7 +15,9 @@ const onGradient = {
 };
 
 export const frontText = {
-  tagline: { ...onGradient, fontFamily: "Lato_700Bold", fontSize: 18, lineHeight: 24, textAlign: "center" },
+  // reaches 12 into each side of the screen's padding: the line is 272.3 wide,
+  // and a 320-wide phone has 272 between the paddings
+  tagline: { ...onGradient, fontFamily: "Lato_700Bold", fontSize: 15, lineHeight: 21, textAlign: "center", alignSelf: "stretch", marginHorizontal: -12 },
   title: { ...onGradient, fontFamily: "Lato_700Bold", fontSize: 20 },
   successTitle: { ...onGradient, fontFamily: "PlayfairDisplay_600SemiBold", fontSize: 28, textAlign: "center" },
   body: { ...onGradient, fontFamily: "Lato_700Bold", fontSize: 15, lineHeight: 21 },

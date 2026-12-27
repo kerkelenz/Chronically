@@ -72,6 +72,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   hero: {
+    alignSelf: "stretch",
     alignItems: "center",
     marginBottom: 36,
   },

@@ -187,7 +187,7 @@ function LoginPage() {
             )}
           </button>
         </form>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-4 mt-3">
           <p className="front-text text-center">
             Don't have an account?{" "}
             <Link to="/register" className="underline">
@@ -199,7 +199,7 @@ function LoginPage() {
               Forgot your password?
             </Link>
           </p>
-          <p className="front-text text-center">
+          <p className="front-text text-center mt-5">
             <a href="/privacy" className="underline">Privacy Policy</a>
             <span className="mx-2">·</span>
             <a href="/terms" className="underline">Terms of Service</a>

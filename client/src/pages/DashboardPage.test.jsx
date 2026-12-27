@@ -465,3 +465,18 @@ describe("the announcement card", () => {
     expect(axios.post).toHaveBeenCalledWith(expect.stringMatching(/\/api\/announcements\/7\/dismiss$/), {}, expect.anything());
   });
 });
+
+describe("the logo beside Today", () => {
+  const original = window.matchMedia;
+  afterEach(() => { window.matchMedia = original; });
+
+  it.each([[767, 1], [768, 0]])("at %ipx wide it shows %i times: the sidebar has the wordmark", async (width, times) => {
+    window.matchMedia = (query) => ({
+      matches: width >= Number(/min-width:\s*(\d+)px/.exec(query)?.[1] ?? Infinity), media: query,
+      addEventListener: () => {}, removeEventListener: () => {},
+    });
+    await open();
+    expect(screen.getByRole("heading", { name: "Today" })).toBeTruthy();
+    expect(screen.queryAllByRole("img", { name: "Chronically" })).toHaveLength(times);
+  });
+});

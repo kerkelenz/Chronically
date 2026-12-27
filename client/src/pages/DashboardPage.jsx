@@ -16,6 +16,7 @@ import {
   Screen, LargeTitle, Card, ListGroup, ListRow, SectionHeading, Button, PillButton, MetricTile, ProgressBar,
 } from "../ui";
 import LogoMark from "../ui/LogoMark";
+import { useHasSidebar } from "../ui/useMediaQuery";
 import UserAvatar from "../ui/UserAvatar";
 import { c, textStyle } from "../theme/applyTheme";
 import { radius, size, space } from "../theme/tokens";
@@ -356,6 +357,8 @@ function DashboardPage() {
       showCheckIn || editingCheckIn !== null || flareView !== null || customizeOpen,
   });
 
+  const hasSidebar = useHasSidebar();
+
   const openCheckIn = (prefill) => { setCheckInPrefill(prefill); setShowCheckIn(true); };
 
   return (
@@ -363,7 +366,8 @@ function DashboardPage() {
       <LargeTitle
         overline={new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
         title="Today"
-        leading={<LogoMark width={42} height={44} color="ink" label="Chronically" />}
+        // the sidebar already shows the full wordmark
+        leading={hasSidebar ? null : <LogoMark width={42} height={44} color="ink" label="Chronically" />}
         trailing={
           <button
             type="button"

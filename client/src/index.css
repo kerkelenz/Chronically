@@ -17,8 +17,9 @@
   text-shadow: 0 1px 3px rgba(40, 28, 72, 0.35);
 }
 
+/* at 15 it stays on one line, down to a 320px window */
 .front-tagline {
-  font-size: 18px;
+  font-size: 15px;
   text-align: center;
   text-wrap: balance;
 }

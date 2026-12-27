@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import AppShell from "./AppShell";
+import { setThemeSetting } from "../theme/scheme";
 
 const auth = vi.hoisted(() => ({ user: { id: 1, username: "Megan", isAdmin: false } }));
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ user: auth.user }) }));
@@ -29,6 +30,15 @@ const renderAt = (path) =>
   );
 
 describe("AppShell", () => {
+  it.each([["light", "accent"], ["dark", "ink"]])("in %s, the C of the sidebar wordmark is the %s token", (scheme, token) => {
+    atWidth(1024);
+    setThemeSetting(scheme);
+    renderAt("/trends");
+    const mark = screen.getByRole("img", { name: "Chronically" }).firstElementChild;
+    expect(mark.getAttribute("style")).toContain(`var(--c-${token})`);
+    setThemeSetting("light");
+  });
+
   it("at 1024px: a sidebar with the wordmark, five links, the current one marked, and the profile", () => {
     atWidth(1024);
     renderAt("/trends");

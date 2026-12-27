@@ -220,14 +220,14 @@ function RegisterPage() {
           )}
         </div>
 
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-4 mt-3">
           <p className="front-text text-center">
             Already have an account?{" "}
             <Link to="/login" className="underline">
               Log in
             </Link>
           </p>
-          <p className="front-text text-center">
+          <p className="front-text text-center mt-5">
             <a href="/privacy" className="underline">Privacy Policy</a>
             <span className="mx-2">·</span>
             <a href="/terms" className="underline">Terms of Service</a>

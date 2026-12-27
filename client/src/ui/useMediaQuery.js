@@ -13,3 +13,6 @@ export function useMediaQuery(query) {
     () => false,
   );
 }
+
+/** Whether the window is wide enough for the sidebar; below it, the tab bar. */
+export const useHasSidebar = () => useMediaQuery("(min-width: 768px)");

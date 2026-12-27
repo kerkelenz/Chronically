@@ -151,7 +151,7 @@ Each exists once per platform, in `client/src/ui/` and `mobile/components/ui/`.
 Mobile styles are plain React Native style objects. NativeWind is not used and must not be reintroduced: it drops function styles on `Pressable`, so on a device buttons lose their fill and height. `check-in-app-style.mjs` fails if it comes back.
 
 - **Screen.** `bg` background, safe areas, 16 padding, 14 gap. Scrolls. On mobile the scrolling area starts below the top safe area, so nothing passes behind the clock.
-- **LargeTitle.** Optional overline above, optional trailing control (avatar or a round add button). On Today, the logo mark (42 by 44) sits to the left of the date and title, in the title's `ink`. The logo appears on no other in-app screen.
+- **LargeTitle.** Optional overline above, optional trailing control (avatar or a round add button). On Today, the logo mark (42 by 44) sits to the left of the date and title, in the title's `ink`. On the web it shows only below 768 wide, since the sidebar already has the wordmark. The logo appears on no other in-app screen.
 - **Card.** `card` background, radius 20, padding 16. No border, no shadow.
 - **ListGroup and ListRow.** A card with zero vertical padding holding rows divided by hairlines. A row has a label, an optional value in `ink2`, and an optional chevron in `control`. The whole row is the tap target.
 - **Form rows.** What a form's ListGroup is made of, in `FormRows.jsx`: `InputRow` (a labelled field), `SwitchRow` (label, optional second line, a switch: `accent` on, `control` off) and `ActionRow` (a row that does something, in `accent`).
@@ -232,16 +232,16 @@ No panels: on the signed-out screens, content sits directly on the gradient, wit
 
 | Text | Phone size | 320×568 | 440×956 | Web size | 320×568 | 2560×1440 |
 |---|---|---|---|---|---|---|
-| Landing tagline | 18 | 3.08 | 3.11 | 18 | 3.05 | 3.05 |
-| Landing legal line | 15 | 2.19 | 2.24 | 15 | 2.22 | 2.43 |
-| Tagline | 18 | 3.15 | 3.11 | 18 | 3.08 | 3.08 |
-| Form title | 20 | 3.19 | 3.16 | 20 | 2.94 | 3.05 |
-| Helper text | 15 | 2.72 | 2.87 | 15 | 2.80 | 3.01 |
+| Landing tagline | 15 | 3.15 | 3.12 | 15 | 3.01 | 3.07 |
+| Landing legal line | 15 | 2.19 | 2.24 | 15 | 2.23 | 2.43 |
+| Tagline | 15 | 3.19 | 3.12 | 15 | 3.04 | 3.07 |
+| Form title | 20 | 3.19 | 3.16 | 20 | 3.00 | 3.06 |
+| Helper text | 15 | 2.72 | 2.87 | 15 | 2.86 | 3.03 |
 | Confirmation title | 28 | 2.93 | 3.00 | – | – | – |
-| Error | 15 | 2.38 | 2.76 | 15 | 2.60 | 2.93 |
-| Resend line | 15 | 2.50 | 2.79 | 15 | 2.76 | 2.97 |
-| Links | 15 | 2.22 | 2.44 | 15 | 2.38 | 2.83 |
-| Legal line | 15 | 2.33 | 2.50 | 15 | 2.29 | 2.80 |
+| Error | 15 | 2.38 | 2.76 | 15 | 2.63 | 2.94 |
+| Resend line | 15 | 2.50 | 2.79 | 15 | 2.87 | 3.03 |
+| Links | 15 | 2.22 | 2.44 | 15 | 2.44 | 2.85 |
+| Legal line | 15 | 2.33 | 2.50 | 15 | 2.28 | 2.79 |
 
 `.github/scripts/check-contrast.mjs` fails if any of these gets worse. It knows where text sits only from the places written in it, so measure again when text moves.
 

@@ -8,7 +8,7 @@ import { colors, size, space } from "../theme/tokens";
 import { useScheme } from "../theme/scheme";
 import BrandWordmark from "../components/BrandWordmark";
 import UserAvatar from "./UserAvatar";
-import { useMediaQuery } from "./useMediaQuery";
+import { useHasSidebar } from "./useMediaQuery";
 
 // The five destinations. Paths are the app's existing routes; "Visits" is only
 // the label — sentences everywhere else keep "appointment". Profile is not a
@@ -27,6 +27,7 @@ const BAR_HEIGHT = 64; // plus the home-indicator inset
 const isActive = (pathname, path) => pathname === path || pathname.startsWith(`${path}/`);
 
 function Sidebar({ pathname, user }) {
+  const scheme = useScheme();
   const linkStyle = (active) => ({
     display: "flex",
     alignItems: "center",
@@ -59,7 +60,8 @@ function Sidebar({ pathname, user }) {
       }}
     >
       <Link to="/dashboard" style={{ textDecoration: "none", padding: `0 ${space[3]}px`, marginBottom: space[9] }}>
-        <BrandWordmark markColor="accent" style={{ fontSize: 26, fontWeight: 500, color: c("ink") }} />
+        {/* lavender on white; in the dark the C matches the letters after it */}
+        <BrandWordmark markColor={scheme === "dark" ? "ink" : "accent"} style={{ fontSize: 26, fontWeight: 500, color: c("ink") }} />
       </Link>
       <nav aria-label="Main" style={{ display: "flex", flexDirection: "column", gap: space[1] }}>
         {DESTINATIONS.map(({ label, path, Icon }) => {
@@ -161,7 +163,7 @@ function useThemeColor() {
 export default function AppShell({ children }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const wide = useMediaQuery("(min-width: 768px)");
+  const wide = useHasSidebar();
   useThemeColor();
   return (
     <>
