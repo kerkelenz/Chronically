@@ -1,12 +1,9 @@
 import { useState } from "react";
-import {
-  View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet,
-} from "react-native";
-import BottomSheet from "./BottomSheet";
-import { SheetHeader, formStyles } from "./FormSheet";
+import { Text } from "react-native";
+import { Sheet, Card, ListGroup, ListRow, Button, InputRow } from "./ui";
 import api from "../lib/api";
+import { useTheme, textStyle } from "../theme/useTheme";
 
-import { TEXT_SECONDARY } from "../theme/surfaces";
 /**
  * Picks a weather location by name — never from device GPS, so there is no OS
  * permission prompt and nothing to declare on the privacy label.
@@ -15,6 +12,7 @@ import { TEXT_SECONDARY } from "../theme/surfaces";
  * "Springfield" is five different places and the user has to say which.
  */
 export default function WeatherLocationSheet({ visible, current, onClose, onSaved }) {
+  const { c, space } = useTheme();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null); // null = not searched yet
   const [searching, setSearching] = useState(false);
@@ -26,6 +24,7 @@ export default function WeatherLocationSheet({ visible, current, onClose, onSave
   };
 
   const close = () => { reset(); onClose(); };
+  const cancel = () => { if (!saving) close(); };
 
   const label = (p) => [p.name, p.admin1, p.country].filter(Boolean).join(", ");
 
@@ -73,119 +72,67 @@ export default function WeatherLocationSheet({ visible, current, onClose, onSave
   };
 
   return (
-    <BottomSheet visible={visible} onClose={close}>
-      <SheetHeader
-        title="Weather"
-        subtitle="Used to look for patterns between the weather and how you feel. Your city only — never your exact location."
-      />
+    <Sheet visible={visible} title="Weather" cancelLabel="Done" onCancel={cancel} busy={saving} error={error || undefined}>
+      <Text style={[textStyle("secondary"), { color: c.ink2, paddingHorizontal: space[2] }]}>
+        Used to look for patterns between the weather and how you feel. Your city only — never your exact location.
+      </Text>
 
-      {current ? (
-        <View style={styles.currentWrap}>
-          <Text style={formStyles.label}>Current</Text>
-          <Text style={styles.current}>{current}</Text>
-        </View>
-      ) : null}
+      {current ? <ListGroup><ListRow first label="Current" value={current} /></ListGroup> : null}
 
-      <Text style={formStyles.label}>City or postal code</Text>
-      <View style={styles.searchRow}>
-        <TextInput
-          style={[formStyles.input, styles.searchInput]}
+      <ListGroup>
+        <InputRow
+          first
+          label="City or postal code"
           value={query}
           onChangeText={(v) => { setQuery(v); setError(""); }}
           placeholder="Torrance"
-          placeholderTextColor="rgba(255,255,255,0.6)"
           autoCapitalize="words"
           returnKeyType="search"
           onSubmitEditing={search}
-          accessibilityLabel="City or postal code"
         />
-        <TouchableOpacity
-          style={[styles.searchBtn, (!query.trim() || searching) && styles.searchBtnDisabled]}
-          onPress={search}
-          disabled={!query.trim() || searching}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel="Search"
-        >
-          {searching
-            ? <ActivityIndicator size="small" color="#7C6BAE" />
-            : <Text style={styles.searchBtnText}>Search</Text>}
-        </TouchableOpacity>
-      </View>
-
-      {error ? <Text style={formStyles.error}>{error}</Text> : null}
+      </ListGroup>
+      <Button
+        kind="soft"
+        fill
+        label="Search"
+        busy={searching}
+        busyLabel="Searching…"
+        disabled={!query.trim() || saving}
+        onPress={search}
+      />
 
       {results !== null && results.length === 0 && !searching ? (
-        <Text style={styles.noResults}>
-          No places matched that. Try a nearby larger town.
-        </Text>
+        <Card>
+          <Text accessibilityLiveRegion="polite" style={[textStyle("secondary"), { color: c.ink3 }]}>
+            No places matched that. Try a nearby larger town.
+          </Text>
+        </Card>
       ) : null}
-
       {results !== null && results.length > 0 ? (
-        <View style={styles.resultList}>
+        <ListGroup>
           {results.map((p, i) => (
-            <TouchableOpacity
+            <ListRow
               key={`${p.latitude},${p.longitude},${i}`}
-              style={styles.resultRow}
-              onPress={() => choose(p)}
-              disabled={saving}
-              activeOpacity={0.7}
-              accessibilityRole="button"
+              first={i === 0}
+              label={label(p)}
               accessibilityLabel={`Use ${label(p)}`}
-            >
-              <Text style={styles.resultText}>{label(p)}</Text>
-            </TouchableOpacity>
+              disabled={saving}
+              onPress={() => choose(p)}
+            />
           ))}
-        </View>
+        </ListGroup>
       ) : null}
 
-      <View style={styles.actions}>
-        {current ? (
-          <TouchableOpacity
-            onPress={remove}
-            disabled={saving}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Remove weather location"
-          >
-            <Text style={styles.removeText}>Remove location</Text>
-          </TouchableOpacity>
-        ) : <View />}
-        <TouchableOpacity onPress={close} disabled={saving} activeOpacity={0.7}>
-          <Text style={styles.doneText}>Done</Text>
-        </TouchableOpacity>
-      </View>
-    </BottomSheet>
+      {current ? (
+        // plum, never red — removing a location is reversible and loses no history
+        <Button
+          kind="destructive"
+          label="Remove location"
+          accessibilityLabel="Remove weather location"
+          disabled={saving}
+          onPress={remove}
+        />
+      ) : null}
+    </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  currentWrap: { marginBottom: 4 },
-  current: { fontFamily: "Lato_400Regular", fontSize: 15, color: "white" },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  searchInput: { flex: 1, marginTop: 0 },
-  searchBtn: {
-    paddingHorizontal: 18, paddingVertical: 12, borderRadius: 999,
-    backgroundColor: "white", minWidth: 92, alignItems: "center", justifyContent: "center",
-  },
-  searchBtnDisabled: { opacity: 0.4 },
-  searchBtnText: { fontFamily: "Lato_700Bold", fontSize: 14, color: "#7C6BAE" },
-  noResults: {
-    fontFamily: "Lato_400Regular", fontSize: 13,
-    color: TEXT_SECONDARY, marginTop: 14,
-  },
-  resultList: { marginTop: 14 },
-  resultRow: {
-    paddingVertical: 13,
-    borderBottomWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
-  },
-  resultText: { fontFamily: "Lato_400Regular", fontSize: 15, color: "rgba(255,255,255,0.9)" },
-  actions: {
-    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    marginTop: 22,
-  },
-  // plum, never red — removing a location is reversible and loses no history
-  removeText: { fontFamily: "Lato_400Regular", fontSize: 14, color: "#E6D7EC" },
-  doneText: { fontFamily: "Lato_700Bold", fontSize: 15, color: "white" },
-});

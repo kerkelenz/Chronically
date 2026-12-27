@@ -1,42 +1,16 @@
-import { View, Text, Image, StyleSheet } from "react-native";
+import { View, Text, Image } from "react-native";
+import { useTheme } from "../theme/useTheme";
 
+/** The user's photo, or their initials on accentSoft. The web twin is client/src/ui/UserAvatar.jsx. */
 export default function Avatar({ user, size = 40 }) {
-  const radius = size / 2;
-
-  if (user?.avatar) {
-    return (
-      <Image
-        source={{ uri: user.avatar }}
-        style={{ width: size, height: size, borderRadius: radius }}
-      />
-    );
-  }
-
-  const initials = user?.username?.slice(0, 2).toUpperCase() || "?";
-  const fontSize = Math.round(size * 0.33);
-
+  const { c } = useTheme();
+  const box = { width: size, height: size, borderRadius: size / 2 };
+  if (user?.avatar) return <Image source={{ uri: user.avatar }} style={box} />;
   return (
-    <View
-      style={[
-        styles.initialsCircle,
-        { width: size, height: size, borderRadius: radius },
-      ]}
-    >
-      <Text style={[styles.initialsText, { fontSize }]}>{initials}</Text>
+    <View style={[box, { backgroundColor: c.accentSoft, alignItems: "center", justifyContent: "center" }]}>
+      <Text style={{ color: c.accentSoftInk, fontWeight: "700", fontSize: Math.round(size * 0.36) }}>
+        {user?.username?.slice(0, 2).toUpperCase() || "?"}
+      </Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  initialsCircle: {
-    backgroundColor: "rgba(255,255,255,0.25)",
-    borderWidth: 2,
-    borderColor: "rgba(255,255,255,0.5)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  initialsText: {
-    fontFamily: "Lato_700Bold",
-    color: "white",
-  },
-});

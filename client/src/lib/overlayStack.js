@@ -1,4 +1,4 @@
-// How many kit dialogs are open right now. FormModal and ConfirmDialog count
+// How many kit dialogs are open right now. Sheet and ConfirmDialog count
 // themselves in while mounted; first-visit tips never start while anything is
 // open, so a tip can't land on top of a form. One rule in the kit instead of a
 // flag on every screen.

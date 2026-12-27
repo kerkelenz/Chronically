@@ -220,3 +220,47 @@ describe("trendHelpers pair", () => {
     expect(H.axisTicks(H.rangeWindow(TODAY, 7)).map((t) => t.idx)).toEqual([0, 2, 3, 5, 6]);
   });
 });
+
+describe("topSymptoms", () => {
+  const ci = (date, symptoms) => ({ date, symptoms });
+  const W = { startDate: "2026-10-03", endDate: "2026-10-09" };
+
+  test("counts distinct days, so the same symptom twice in one day is one day", () => {
+    const rows = [ci("2026-10-05", ["Fatigue"]), ci("2026-10-05", ["Fatigue", "Nausea"]), ci("2026-10-06", ["Fatigue"])];
+    expect(T.topSymptoms(rows, W)).toEqual([{ name: "Fatigue", days: 2 }, { name: "Nausea", days: 1 }]);
+  });
+
+  test("the window's edges are inside; a day either side is not", () => {
+    const rows = [ci("2026-10-02", ["Early"]), ci("2026-10-03", ["Edge"]), ci("2026-10-09", ["Edge"]), ci("2026-10-10", ["Late"])];
+    expect(T.topSymptoms(rows, W)).toEqual([{ name: "Edge", days: 2 }]);
+  });
+
+  test("names compare case-insensitively and keep the first casing seen", () => {
+    const rows = [ci("2026-10-04", ["Brain fog"]), ci("2026-10-05", ["brain FOG"]), ci("2026-10-06", [" Brain Fog "])];
+    expect(T.topSymptoms(rows, W)).toEqual([{ name: "Brain fog", days: 3 }]);
+  });
+
+  test("sorted by days, then by name, and cut to the limit", () => {
+    const rows = [
+      ci("2026-10-03", ["B", "A", "C", "D", "E", "F"]),
+      ci("2026-10-04", ["F", "E"]),
+    ];
+    expect(T.topSymptoms(rows, W)).toEqual([
+      { name: "E", days: 2 }, { name: "F", days: 2 }, { name: "A", days: 1 }, { name: "B", days: 1 }, { name: "C", days: 1 },
+    ]);
+    expect(T.topSymptoms(rows, W, 2)).toEqual([{ name: "E", days: 2 }, { name: "F", days: 2 }]);
+  });
+
+  test("ignores junk: non-strings, empty names, missing or non-array symptoms", () => {
+    const rows = [
+      ci("2026-10-05", [null, 3, { name: "x" }, "", "   ", "Headache"]),
+      ci("2026-10-06", null),
+      ci("2026-10-07", "Headache"),
+      { date: "2026-10-08" },
+      null,
+    ];
+    expect(T.topSymptoms(rows, W)).toEqual([{ name: "Headache", days: 1 }]);
+    expect(T.topSymptoms([], W)).toEqual([]);
+    expect(T.topSymptoms(undefined, W)).toEqual([]);
+  });
+});

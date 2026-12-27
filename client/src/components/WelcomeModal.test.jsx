@@ -30,14 +30,14 @@ describe("WelcomeModal", () => {
     const onClose = vi.fn();
     render(<WelcomeModal onClose={onClose} />);
     expect(screen.getByRole("dialog", { name: "Welcome to Chronically" })).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Step 1 of 3" })).toBeTruthy();
+    expect(screen.getByText("Step 1 of 3")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByRole("dialog", { name: "What would you like to keep track of?" })).toBeTruthy();
     // a new account starts on Both, preselected
-    expect(screen.getByRole("radio", { name: "Both" }).getAttribute("aria-checked")).toBe("true");
-    await userEvent.click(screen.getByRole("radio", { name: "My mind" }));
+    expect(screen.getByRole("radio", { name: /^Both\./ }).checked).toBe(true);
+    await userEvent.click(screen.getByRole("radio", { name: /^My mind\./ }));
     expect(axios.put).toHaveBeenCalledWith(expect.stringMatching(/tracking-mode$/), { trackingMode: "mental" }, expect.anything());
     // the hint is honest about what the choice changes
     expect(screen.getByText(/pain question is skipped/)).toBeTruthy();
@@ -81,8 +81,8 @@ describe("WelcomeModal", () => {
     const onTrackingChange = vi.fn();
     render(<WelcomeModal replay onClose={onClose} onTrackingChange={onTrackingChange} />);
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByRole("radio", { name: "My mind" }).getAttribute("aria-checked")).toBe("true");
-    await userEvent.click(screen.getByRole("radio", { name: "My body" }));
+    expect(screen.getByRole("radio", { name: /^My mind\./ }).checked).toBe(true);
+    await userEvent.click(screen.getByRole("radio", { name: /^My body\./ }));
     expect(onTrackingChange).toHaveBeenCalledWith("physical");
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     await userEvent.click(screen.getByRole("button", { name: "Done" }));

@@ -29,12 +29,12 @@ describe("WelcomeModal (phone)", () => {
     const onClose = jest.fn();
     render(<WelcomeModal onClose={onClose} />);
     expect(screen.getByText("Welcome to Chronically")).toBeTruthy();
-    expect(screen.getByLabelText("Step 1 of 3")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 3")).toBeTruthy();
 
     fireEvent.press(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText("What would you like to keep track of?")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Both" }).props.accessibilityState.selected).toBe(true);
-    await act(async () => { fireEvent.press(screen.getByRole("radio", { name: "My mind" })); });
+    expect(screen.getByRole("radio", { name: /^Both\./ }).props.accessibilityState.checked).toBe(true);
+    await act(async () => { fireEvent.press(screen.getByRole("radio", { name: /^My mind\./ })); });
     expect(mockApi.puts).toContainEqual(["/api/users/tracking-mode", { trackingMode: "mental" }]);
     expect(screen.getByText(/pain question is skipped/)).toBeTruthy();
 
@@ -65,7 +65,7 @@ describe("WelcomeModal (phone)", () => {
     const onClose = jest.fn();
     render(<WelcomeModal replay onClose={onClose} />);
     fireEvent.press(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByRole("radio", { name: "My mind" }).props.accessibilityState.selected).toBe(true);
+    expect(screen.getByRole("radio", { name: /^My mind\./ }).props.accessibilityState.checked).toBe(true);
     fireEvent.press(screen.getByRole("button", { name: "Next" }));
     await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Done" })); });
     expect(urls()).not.toContain("/api/users/welcome");

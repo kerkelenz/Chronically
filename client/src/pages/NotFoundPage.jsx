@@ -1,9 +1,12 @@
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
+import { Card, Button } from "../ui";
+import { c, textStyle } from "../theme/applyTheme";
+import { space } from "../theme/tokens";
 
 /**
  * Any address the app doesn't have. A calm page and one way back, rather than
- * a blank screen. No Chronicle — this isn't one of his places.
+ * a blank screen.
  */
 function NotFoundPage() {
   const navigate = useNavigate();
@@ -11,28 +14,22 @@ function NotFoundPage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center px-6 text-center"
-      style={{ background: "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)" }}
+      className="ui"
+      style={{
+        minHeight: "100dvh", boxSizing: "border-box", padding: space.screen, background: c("bg"),
+        display: "flex", alignItems: "center", justifyContent: "center",
+      }}
     >
-      <div className="flex flex-col items-center px-8 py-10 rounded-3xl surface-panel max-w-sm w-full">
-      <h1
-        className="text-3xl font-medium text-white mb-3"
-        style={{ fontFamily: "Playfair Display, Georgia, serif" }}
-      >
-        This page isn't here
-      </h1>
-      <p className="text-sm text-white/80 mb-8" style={{ fontFamily: "Lato, sans-serif" }}>
-        The link may be old, or the address mistyped.
-      </p>
-      <button
-        type="button"
-        onClick={() => navigate(user ? "/dashboard" : "/")}
-        className="px-8 py-3 rounded-full bg-white font-bold text-sm hover:scale-105 transition-all duration-200"
-        style={{ color: "#7C6BAE", minHeight: 44 }}
-      >
-        {user ? "Go to your dashboard" : "Go to the home page"}
-      </button>
-      </div>
+      <Card style={{ width: "100%", maxWidth: 384, boxSizing: "border-box", padding: space[9], textAlign: "center" }}>
+        <h1 style={{ ...textStyle("heading"), color: c("ink"), margin: 0 }}>This page isn&apos;t here</h1>
+        <p style={{ ...textStyle("secondary"), color: c("ink2"), margin: `${space[5]}px 0 ${space[7]}px` }}>
+          The link may be old, or the address mistyped.
+        </p>
+        <Button
+          label={user ? "Go to your dashboard" : "Go to the home page"}
+          onPress={() => navigate(user ? "/dashboard" : "/")}
+        />
+      </Card>
     </div>
   );
 }

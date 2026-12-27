@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
@@ -14,9 +13,11 @@ import { useRouter } from "expo-router";
 import ScreenBackground from "../../components/ScreenBackground";
 import FloatingPetals from "../../components/FloatingPetals";
 import BrandWordmark from "../../components/BrandWordmark";
+import AuthError from "../../components/AuthError";
+import AuthField from "../../components/AuthField";
 import api from "../../lib/api";
+import { frontText } from "../../theme/surfaces";
 
-import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
@@ -55,7 +56,7 @@ export default function ForgotPasswordScreen() {
               your daily companion for the chronic life.
             </Text>
           </View>
-          <View style={styles.card}>
+          <View>
             <Text style={styles.successTitle}>Check your inbox</Text>
             <Text style={styles.successBody}>
               If that email exists, a reset link is on its way.
@@ -92,17 +93,15 @@ export default function ForgotPasswordScreen() {
             </Text>
           </View>
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Forgot password?</Text>
-            <Text style={styles.cardSubtitle}>
+          <View>
+            <Text style={styles.title}>Forgot password?</Text>
+            <Text style={styles.subtitle}>
               Enter your email and we'll send you a reset link.
             </Text>
-            <TextInput
-              style={styles.input}
+            <AuthField
               value={email}
               onChangeText={setEmail}
-              placeholder="Email" accessibilityLabel="Email"
-              placeholderTextColor="rgba(255,255,255,0.6)"
+              placeholder="Email"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -110,11 +109,7 @@ export default function ForgotPasswordScreen() {
               onSubmitEditing={handleSubmit}
             />
 
-            {!!error && (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{error}</Text>
-              </View>
-            )}
+            <AuthError message={error} />
 
             <TouchableOpacity
               style={[styles.button, isSubmitting && styles.buttonDisabled]}
@@ -159,70 +154,13 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: "center",
-    marginBottom: 32,
+    marginBottom: 24,
   },
-  tagline: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-    marginTop: 6,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    alignSelf: "center",
-    overflow: "hidden",
-  },
-  cardTitle: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 15,
-    color: "white",
-    marginBottom: 6,
-  },
-  cardSubtitle: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: TEXT_SECONDARY,
-    marginBottom: 14,
-  },
-  card: {
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 20,
-    padding: 24,
-  },
-  input: {
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    fontFamily: "Lato_400Regular",
-    color: "white",
-  },
-  errorBox: {
-    backgroundColor: "rgba(176,112,136,0.25)",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginTop: 14,
-    borderWidth: 1,
-    borderColor: "rgba(176,112,136,0.4)",
-  },
-  errorText: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "rgba(255,255,255,0.9)",
-    textAlign: "center",
-  },
+  tagline: { ...frontText.tagline, marginTop: 6 },
+  title: { ...frontText.title, marginBottom: 6 },
+  subtitle: { ...frontText.body, marginBottom: 14 },
   button: {
-    backgroundColor: "rgba(255,255,255,0.9)",
+    backgroundColor: "white",
     borderRadius: 12,
     paddingVertical: 16,
     alignItems: "center",
@@ -237,29 +175,11 @@ const styles = StyleSheet.create({
     color: "#7C6BAE",
     letterSpacing: 0.5,
   },
-  successTitle: {
-    fontFamily: "PlayfairDisplay_500Medium",
-    fontSize: 28,
-    color: "white",
-    textAlign: "center",
-    marginBottom: 16,
-  },
-  successBody: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 15,
-    color: "rgba(255,255,255,0.85)",
-    textAlign: "center",
-    lineHeight: 22,
-    marginBottom: 28,
-  },
+  successTitle: { ...frontText.successTitle, marginBottom: 16 },
+  successBody: { ...frontText.body, textAlign: "center", marginBottom: 8 },
   footer: {
     alignItems: "center",
     marginTop: 24,
   },
-  link: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "rgba(255,255,255,0.8)",
-    textDecorationLine: "underline",
-  },
+  link: frontText.link,
 });

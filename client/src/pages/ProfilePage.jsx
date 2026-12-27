@@ -3,20 +3,43 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import Cropper from "react-easy-crop";
 import { useAuth } from "../hooks/useAuth";
-import { track } from "../lib/analytics";
-import Navigation from "../components/Navigation";
-import PageHeader from "../components/PageHeader";
-import Avatar from "../components/Avatar";
+import {
+  Screen, LargeTitle, Card, ListGroup, ListRow, SectionHeading, Button, InputRow, SwitchRow, Sheet, ConfirmDialog,
+} from "../ui";
+import UserAvatar from "../ui/UserAvatar";
+import { c, textStyle } from "../theme/applyTheme";
+import { space } from "../theme/tokens";
 import MilestoneBadges from "../components/MilestoneBadges";
-import WeatherLocationModal from "../components/WeatherLocationModal";
-import { PLUM, PLUM_TINT, SOFT_ERROR } from "../components/FormModal";
-import { SUPPORT_ROW_LABEL } from "../utils/supportResources";
 import TrackingFocusModal from "../components/TrackingFocusModal";
-import { trackingLabel } from "../utils/trackingFocus";
-import TipsOverlay from "../components/TipsOverlay";
+import ThemeSheet from "../components/ThemeSheet";
+import { themeLabel, useThemeSetting } from "../theme/scheme";
+import WeatherLocationModal from "../components/WeatherLocationModal";
+import FeedbackSheet from "../components/FeedbackSheet";
 import WelcomeModal from "../components/WelcomeModal";
+import TipsOverlay from "../components/TipsOverlay";
 import { useScreenTips, useTipsState, resetTips } from "../lib/tipsStore";
+import { SUPPORT_ROW_LABEL } from "../utils/supportResources";
+import { trackingLabel } from "../utils/trackingFocus";
 import { tipsRowLabel } from "../utils/tips";
+
+const DEFAULT_PREFS = {
+  enabled: true, medReminders: true, checkinNudge: true, refillReminders: true, prnFollowups: true,
+  appointmentReminders: true, appointmentFollowups: true,
+};
+
+// one switch each, in this order; the same rows as mobile/app/(tabs)/profile.jsx
+const PREF_ROWS = [
+  { key: "medReminders", label: "Medication reminders", hint: "At each dose time, and when a patch is due to come off." },
+  { key: "checkinNudge", label: "Check-in nudge", hint: "One gentle reminder in the evening, only if you haven't logged." },
+  { key: "refillReminders", label: "Refill reminders", hint: "When your count says a medication is running low." },
+  { key: "prnFollowups", label: "As-needed follow-up", hint: "About an hour after an as-needed dose, a quick “did it help?”" },
+  { key: "appointmentReminders", label: "Appointment reminders", hint: "The evening before a visit, with anything you noted to ask." },
+  { key: "appointmentFollowups", label: "After-visit check-in", hint: "A couple of hours after a visit, a quick “how did it go?”" },
+];
+
+const text = (name, color, extra) => ({ ...textStyle(name), color: c(color), margin: 0, ...extra });
+const stack = (gap) => ({ display: "flex", flexDirection: "column", gap });
+const underGroup = { fontWeight: 600, paddingInline: space[7] }; // a note under a group
 
 function getCroppedImg(imageSrc, croppedAreaPixels) {
   return new Promise((resolve, reject) => {
@@ -44,62 +67,21 @@ function getCroppedImg(imageSrc, croppedAreaPixels) {
   });
 }
 
-// A switch styled to match the app rather than the browser default, which
-// ignores the surrounding palette entirely.
-function ToggleRow({ label, hint, checked, disabled, onChange, nested, last }) {
-  return (
-    <div
-      className="flex items-center gap-3 py-3"
-      style={{
-        paddingLeft: nested ? 14 : 0,
-        borderBottom: last ? "none" : "1px solid rgba(255,255,255,0.12)",
-      }}
-    >
-      <div className="flex-1">
-        <p className="text-sm" style={{ color: "rgba(255,255,255,0.9)" }}>{label}</p>
-        <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>{hint}</p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        disabled={disabled}
-        onClick={() => onChange(!checked)}
-        className="relative rounded-full transition-colors flex-shrink-0 disabled:opacity-50"
-        style={{
-          width: 44, height: 26,
-          background: checked ? "#B9A9E0" : "rgba(255,255,255,0.25)",
-        }}
-      >
-        <span
-          className="absolute rounded-full transition-transform"
-          style={{
-            width: 20, height: 20, top: 3, left: 3, background: "white",
-            transform: checked ? "translateX(18px)" : "translateX(0)",
-          }}
-        />
-      </button>
-    </div>
-  );
-}
-
 function ProfilePage() {
   const navigate = useNavigate();
   const { user, token, logout, updateUser } = useAuth();
   const fileInputRef = useRef(null);
+  const formRef = useRef(null);
 
   const [username, setUsername] = useState(user?.username || "");
   const [email, setEmail] = useState(user?.email || "");
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   // ── Notification preferences ────────────────────────────────────────────
-  const DEFAULT_PREFS = {
-    enabled: true, medReminders: true, checkinNudge: true, refillReminders: true, prnFollowups: true,
-    appointmentReminders: true, appointmentFollowups: true,
-  };
   const [prefs, setPrefs] = useState({ ...DEFAULT_PREFS, ...(user?.notificationPrefs || {}) });
   const [prefsBusy, setPrefsBusy] = useState(false);
+  const [prefsError, setPrefsError] = useState("");
 
   // Server-side state — roll the switch back if the save fails rather than
   // showing a setting that isn't really in effect.
@@ -107,6 +89,7 @@ function ProfilePage() {
     const previous = prefs;
     setPrefs({ ...prefs, ...patch });
     setPrefsBusy(true);
+    setPrefsError("");
     try {
       const res = await axios.put(
         `${import.meta.env.VITE_API_URL}/api/users/notification-prefs`,
@@ -120,6 +103,7 @@ function ProfilePage() {
       }
     } catch {
       setPrefs(previous);
+      setPrefsError("Couldn't save that. Please try again.");
     } finally {
       setPrefsBusy(false);
     }
@@ -127,6 +111,8 @@ function ProfilePage() {
 
   // ── Tracking focus ──────────────────────────────────────────────────────
   const [showTracking, setShowTracking] = useState(false);
+  const [showTheme, setShowTheme] = useState(false);
+  const theme = useThemeSetting();
   const [trackingMode, setTrackingMode] = useState(user?.trackingMode || "both");
 
   const onTrackingSaved = (mode) => {
@@ -147,13 +133,7 @@ function ProfilePage() {
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
-  // Crop modal state
-  const [showReportModal, setShowReportModal] = useState(false);
-  const [reportCategory, setReportCategory] = useState("Bug");
-  const [reportMessage, setReportMessage] = useState("");
-  const [reportSending, setReportSending] = useState(false);
-  const [reportError, setReportError] = useState("");
-  const [reportSent, setReportSent] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
 
   // Crop modal state
   const [showCropModal, setShowCropModal] = useState(false);
@@ -163,11 +143,13 @@ function ProfilePage() {
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
   const [savingAvatar, setSavingAvatar] = useState(false);
   const [cropError, setCropError] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const [photoError, setPhotoError] = useState("");
 
   // ── First-visit tips ─────────────────────────────────────────────────────
   const [showWelcome, setShowWelcome] = useState(false);
   const tips = useScreenTips("profile", {
-    blocked: showTracking || showWeather || showDeleteModal || showReportModal || showCropModal || showWelcome,
+    blocked: showTracking || showWeather || showDeleteModal || showFeedback || showCropModal || showWelcome,
   });
   const tipsState = useTipsState();
   const [tipsNote, setTipsNote] = useState(null); // { ok, text }
@@ -204,6 +186,8 @@ function ProfilePage() {
 
   const handleUpdate = async (e) => {
     e.preventDefault();
+    if (!hasChanges || saving) return;
+    setSaving(true);
     try {
       const response = await axios.put(
         `${import.meta.env.VITE_API_URL}/api/users/profile`,
@@ -219,12 +203,15 @@ function ProfilePage() {
     } catch (error) {
       setError(error.response?.data?.error || "Something went wrong");
       setSuccess("");
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleFileSelect = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    setPhotoError("");
     e.target.value = "";
     if (!file.type.startsWith("image/")) {
       setCropError("Please select an image file.");
@@ -274,6 +261,8 @@ function ProfilePage() {
   };
 
   const handleRemoveAvatar = async () => {
+    setRemoving(true);
+    setPhotoError("");
     try {
       await axios.delete(
         `${import.meta.env.VITE_API_URL}/api/users/avatar`,
@@ -282,561 +271,238 @@ function ProfilePage() {
       updateUser({ ...user, avatar: null });
     } catch (err) {
       console.error("Remove photo failed:", err);
-      setError("Failed to remove photo. Please try again.");
-    }
-  };
-
-  const handleSendReport = async () => {
-    if (!reportMessage.trim()) { setReportError("Please describe the problem."); return; }
-    setReportSending(true);
-    setReportError("");
-    try {
-      await axios.post(
-        `${import.meta.env.VITE_API_URL}/api/feedback`,
-        { message: reportMessage, category: reportCategory, platform: "web" },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-      track("feedback_sent", { category: reportCategory });
-      setReportSent(true);
-      setReportMessage("");
-    } catch (err) {
-      console.error("Feedback send failed:", err);
-      setReportError("Couldn't send just now — please try again.");
+      setPhotoError("Failed to remove photo. Please try again.");
     } finally {
-      setReportSending(false);
+      setRemoving(false);
     }
   };
 
   const closeCropModal = () => {
+    if (savingAvatar) return;
     setShowCropModal(false);
     setImageSrc(null);
     setCropError("");
   };
 
+  const pickPhoto = () => fileInputRef.current.click();
+  const submit = () => formRef.current.requestSubmit();
+  const onEnter = (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } };
+
   return (
-    <div
-      className="min-h-screen"
-      style={{
-        background: "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
-        position: "relative",
-        overflow: "hidden",
-      }}
-    >
-      {/* Background blobs */}
-      <div className="absolute rounded-full opacity-20" style={{ width: "300px", height: "300px", background: "#5C4E8A", filter: "blur(80px)", top: "-50px", left: "-100px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "250px", height: "250px", background: "#DEC8DA", filter: "blur(70px)", top: "200px", right: "-80px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "200px", height: "200px", background: "#C4A8C0", filter: "blur(60px)", bottom: "100px", right: "-30px", pointerEvents: "none" }} />
+    <Screen wash maxWidth={640}>
+      <LargeTitle title="Profile" />
 
-      {/* Header */}
-      <div className="relative z-20">
-        {/* no brand mark here, by choice: the menu is the way back */}
-        <PageHeader leading={null} />
-        <div className="px-6 pb-6 flex flex-col items-center gap-2" style={{ maxWidth: "480px", margin: "0 auto" }}>
+      {/* ── Who ──────────────────────────────────────────────────────────── */}
+      <Card>
+        <div style={{ display: "flex", alignItems: "center", gap: space[6] }}>
           <button
-            onClick={() => fileInputRef.current.click()}
-            className="rounded-full transition-opacity hover:opacity-80"
+            type="button"
+            onClick={pickPhoto}
             aria-label="Change profile photo"
+            style={{ border: "none", background: "none", padding: 0, borderRadius: 36, cursor: "pointer", flexShrink: 0, display: "inline-flex" }}
           >
-            <Avatar user={user} size={64} />
+            <UserAvatar user={user} size={72} />
           </button>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => fileInputRef.current.click()}
-              className="px-4 py-1.5 rounded-full text-xs font-medium transition-opacity hover:opacity-80"
-              style={{ background: "rgba(255,255,255,0.25)", border: "1px solid rgba(255,255,255,0.4)", color: "white" }}
-            >
-              {user?.avatar ? "Change photo" : "Add photo"}
-            </button>
-            {user?.avatar && (
-              <button
-                onClick={handleRemoveAvatar}
-                className="px-4 py-1.5 rounded-full text-xs font-medium transition-opacity hover:opacity-80"
-                style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.25)", color: "var(--text-secondary)" }}
-              >
-                Remove
-              </button>
-            )}
+          <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+            <p style={text("heading", "ink")}>{user?.username}</p>
+            <p style={text("secondary", "ink2")}>{user?.email}</p>
           </div>
-          <p
-            className="text-white font-medium"
-            style={{ fontFamily: "Playfair Display, Georgia, serif" }}
-          >
-            {user?.username}
-          </p>
-          <p className="text-white/80 text-sm">{user?.email}</p>
         </div>
-      </div>
+        <div style={{ display: "flex", flexWrap: "wrap", marginTop: space[3], marginLeft: -space[8] }}>
+          <Button kind="text" label={user?.avatar ? "Change photo" : "Add photo"} disabled={removing} onPress={pickPhoto} />
+          {user?.avatar ? <Button kind="text" label="Remove" disabled={removing} onPress={handleRemoveAvatar} /> : null}
+        </div>
+        {photoError ? <p role="alert" style={text("caption", "caution", { fontWeight: 600 })}>{photoError}</p> : null}
+        <input ref={fileInputRef} type="file" accept="image/*" aria-label="Choose a photo" hidden onChange={handleFileSelect} />
+      </Card>
 
-      {/* Hidden file input */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleFileSelect}
-      />
+      {(user?.celebratedMilestones || []).length > 0 ? (
+        <>
+          <SectionHeading title="Achievements" />
+          <Card><MilestoneBadges milestones={user.celebratedMilestones} /></Card>
+        </>
+      ) : null}
 
-      {/* Settings form */}
-      <div className="relative z-10 p-6 pb-20 flex flex-col gap-4" style={{ maxWidth: "480px", margin: "0 auto" }}>
-        {(user?.celebratedMilestones || []).length > 0 && (
-          <div
-            className="p-4 rounded-2xl surface-panel"
-          >
-            <p className="text-xs mb-3 uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
-              Achievements
-            </p>
-            <MilestoneBadges milestones={user.celebratedMilestones} />
-          </div>
-        )}
+      {/* ── Username and email ───────────────────────────────────────────── */}
+      <SectionHeading title="Account info" />
+      <form ref={formRef} onSubmit={handleUpdate} style={stack(space.gap)}>
+        <ListGroup>
+          <InputRow
+            first
+            label="Username"
+            value={username}
+            onKeyDown={onEnter}
+            onChange={(e) => { setUsername(e.target.value); setSuccess(""); setError(""); }}
+          />
+          <InputRow
+            label="Email"
+            type="email"
+            value={email}
+            onKeyDown={onEnter}
+            onChange={(e) => { setEmail(e.target.value); setSuccess(""); setError(""); }}
+          />
+        </ListGroup>
+        <Button fill label="Save changes" busy={saving} busyLabel="Saving…" disabled={!hasChanges} onPress={submit} />
+        {error ? <p role="alert" style={text("caption", "caution", underGroup)}>{error}</p> : null}
+        {success ? <p role="status" style={text("caption", "successInk", underGroup)}>{success}</p> : null}
+      </form>
 
-        <form onSubmit={handleUpdate} className="flex flex-col gap-3">
-          <div
-            className="p-4 rounded-2xl surface-panel"
-          >
-            <p
-              className="text-xs mb-3 uppercase tracking-wide"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              Account
-            </p>
-            <div className="flex flex-col gap-3">
-              <div>
-                <label htmlFor="profile-username" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Username</label>
-                <input id="profile-username"
-                  type="text"
-                  value={username}
-                  onChange={(e) => { setUsername(e.target.value); setSuccess(""); setError(""); }}
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none transition-all duration-200 placeholder-white/60"
-                  style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)", color: "white" }}
-                />
-              </div>
-              <div>
-                <label htmlFor="profile-email" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Email</label>
-                <input id="profile-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => { setEmail(e.target.value); setSuccess(""); setError(""); }}
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none transition-all duration-200 placeholder-white/60"
-                  style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.3)", color: "white" }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {success && (
-            <p className="text-xs text-center font-medium" style={{ color: "#D6F2DF" }}>{success}</p>
-          )}
-          {error && (
-            <p className="text-xs text-center" style={{ color: SOFT_ERROR }}>{error}</p>
-          )}
-
-          {hasChanges && (
-            <button
-              type="submit"
-              className="w-full py-3 rounded-full font-medium hover:opacity-90 transition-all duration-200"
-              style={{ background: "white", color: "#7C6BAE" }}
-            >
-              Save changes
-            </button>
-          )}
-        </form>
-
-        {/* Notifications — the toggles are account-wide, so they take effect on
-            the phone even though the browser itself never receives a push */}
-        <div
-          data-tip="profile.notifications"
-          className="rounded-2xl p-4 mb-4 surface-panel"
-        >
-          <p
-            className="text-xs font-bold uppercase tracking-wider mb-1"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            Notifications
-          </p>
-          <p className="text-xs mb-2" style={{ color: "var(--text-secondary)" }}>
-            Reminders are delivered to the Chronically app on your phone.
-          </p>
-
-          <ToggleRow
+      {/* ── Notifications ────────────────────────────────────────────────────
+          The switches are account-wide, so they take effect on the phone even
+          though the browser itself never receives a push */}
+      <div data-tip="profile.notifications" style={stack(space.gap)}>
+        <SectionHeading title="Notifications" />
+        <ListGroup>
+          <SwitchRow
+            first
             label="Notifications"
-            hint="Medication reminders, refills and the evening check-in nudge."
-            checked={prefs.enabled !== false}
+            sublabel="Medication reminders, refills and the evening check-in nudge."
+            value={prefs.enabled !== false}
             disabled={prefsBusy}
             onChange={(v) => savePrefs({ enabled: v })}
           />
-          {prefs.enabled !== false && (
-            <>
-              <ToggleRow
-                nested
-                label="Medication reminders"
-                hint="At each dose time, and when a patch is due to come off."
-                checked={prefs.medReminders !== false}
-                disabled={prefsBusy}
-                onChange={(v) => savePrefs({ medReminders: v })}
-              />
-              <ToggleRow
-                nested
-                label="Check-in nudge"
-                hint="One gentle reminder in the evening, only if you haven't logged."
-                checked={prefs.checkinNudge !== false}
-                disabled={prefsBusy}
-                onChange={(v) => savePrefs({ checkinNudge: v })}
-              />
-              <ToggleRow
-                nested
-                label="Refill reminders"
-                hint="When your count says a medication is running low."
-                checked={prefs.refillReminders !== false}
-                disabled={prefsBusy}
-                onChange={(v) => savePrefs({ refillReminders: v })}
-              />
-              <ToggleRow
-                nested
-                label="As-needed follow-up"
-                hint={"About an hour after an as-needed dose, a quick “did it help?”"}
-                checked={prefs.prnFollowups !== false}
-                disabled={prefsBusy}
-                onChange={(v) => savePrefs({ prnFollowups: v })}
-              />
-              <ToggleRow
-                nested
-                label="Appointment reminders"
-                hint="The evening before a visit, with anything you noted to ask."
-                checked={prefs.appointmentReminders !== false}
-                disabled={prefsBusy}
-                onChange={(v) => savePrefs({ appointmentReminders: v })}
-              />
-              <ToggleRow
-                nested
-                last
-                label="After-visit check-in"
-                hint={"A couple of hours after a visit, a quick “how did it go?”"}
-                checked={prefs.appointmentFollowups !== false}
-                disabled={prefsBusy}
-                onChange={(v) => savePrefs({ appointmentFollowups: v })}
-              />
-            </>
-          )}
-        </div>
-
-        {/* Session and danger */}
-        <div
-          className="rounded-2xl overflow-hidden surface-panel"
-        >
-          {/* Always here, never triggered by anything the app thinks it has
-              noticed. No badge, no highlight — a door, not a prompt. */}
-          <button
-            onClick={() => navigate("/support")}
-            className="w-full px-4 py-3 text-left text-sm flex justify-between items-center transition-colors hover:bg-white/10"
-            style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
-          >
-            {SUPPORT_ROW_LABEL}
-            <span style={{ color: "var(--text-secondary)" }}>›</span>
-          </button>
-          {/* Changes what's offered first, never what exists */}
-          <button
-            data-tip="profile.tracking"
-            onClick={() => setShowTracking(true)}
-            className="w-full px-4 py-3 text-left text-sm flex justify-between items-center gap-3 transition-colors hover:bg-white/10"
-            style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
-          >
-            Tracking focus
-            <span className="truncate" style={{ color: "var(--text-secondary)" }}>
-              {trackingLabel(trackingMode)}
-            </span>
-          </button>
-          {/* Typed city, never browser geolocation — no permission prompt */}
-          <button
-            onClick={() => setShowWeather(true)}
-            className="w-full px-4 py-3 text-left text-sm flex justify-between items-center gap-3 transition-colors hover:bg-white/10"
-            style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
-          >
-            Weather
-            <span className="truncate" style={{ color: "var(--text-secondary)" }}>
-              {weatherLocation || "Not set"}
-            </span>
-          </button>
-          {/* The permanent record — dismissing a card clears the dashboard,
-              it doesn't destroy the message */}
-          <button
-            data-tip="profile.chronicle"
-            onClick={() => navigate("/chronicle")}
-            className="w-full px-4 py-3 text-left text-sm flex justify-between items-center transition-colors hover:bg-white/10"
-            style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
-          >
-            From Chronicle
-            <span style={{ color: "var(--text-secondary)" }}>›</span>
-          </button>
-          {/* the way back to first-visit tips, and the only way in for an
-              account that finished the welcome before they existed */}
-          <div data-tip="profile.tips" style={{ borderBottom: "1px solid rgba(255,255,255,0.2)" }}>
-            <button
-              onClick={showTipsAgain}
-              aria-label={tipsRowLabel(tipsState.tipsSeen)}
-              className="w-full px-4 py-3 text-left text-sm flex justify-between items-center transition-colors hover:bg-white/10"
-              style={{ color: "rgba(255,255,255,0.8)" }}
-            >
-              {tipsRowLabel(tipsState.tipsSeen)}
-              <span style={{ color: "var(--text-secondary)" }}>›</span>
-            </button>
-            <p
-              aria-live="polite"
-              className="px-4 text-xs"
-              style={{ color: tipsNote?.ok ? "var(--text-secondary)" : SOFT_ERROR, paddingBottom: tipsNote ? 10 : 0 }}
-            >
-              {tipsNote?.text || ""}
-            </p>
-            <button
-              onClick={() => setShowWelcome(true)}
-              className="w-full px-4 py-3 text-left text-sm flex justify-between items-center transition-colors hover:bg-white/10"
-              style={{ color: "rgba(255,255,255,0.8)", borderTop: "1px solid rgba(255,255,255,0.2)" }}
-            >
-              Replay the welcome
-              <span style={{ color: "var(--text-secondary)" }}>›</span>
-            </button>
-          </div>
-          <button
-            onClick={() => navigate("/privacy")}
-            className="w-full px-4 py-3 text-left text-sm flex justify-between items-center transition-colors hover:bg-white/10"
-            style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
-          >
-            Privacy Policy
-            <span style={{ color: "var(--text-secondary)" }}>›</span>
-          </button>
-          <button
-            onClick={() => navigate("/terms")}
-            className="w-full px-4 py-3 text-left text-sm flex justify-between items-center transition-colors hover:bg-white/10"
-            style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
-          >
-            Terms of Service
-            <span style={{ color: "var(--text-secondary)" }}>›</span>
-          </button>
-          <button
-            onClick={() => { setShowReportModal(true); setReportError(""); setReportSent(false); }}
-            className="w-full px-4 py-3 text-left text-sm flex justify-between items-center transition-colors hover:bg-white/10"
-            style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
-          >
-            Send feedback
-            <span style={{ color: "var(--text-secondary)" }}>›</span>
-          </button>
-          <button
-            onClick={() => { logout(); navigate("/"); }}
-            className="w-full px-4 py-3 text-left text-sm flex justify-between items-center transition-colors hover:bg-white/10"
-            style={{ color: "rgba(255,255,255,0.8)", borderBottom: "1px solid rgba(255,255,255,0.2)" }}
-          >
-            Log out
-            <span style={{ color: "var(--text-secondary)" }}>›</span>
-          </button>
-          <button
-            onClick={() => { setShowDeleteModal(true); setDeleteError(""); }}
-            className="w-full px-4 py-3 text-left text-sm font-medium flex justify-between items-center transition-colors"
-            style={{ color: "white", background: PLUM_TINT }}
-          >
-            Delete account
-            <span style={{ color: "var(--text-secondary)" }}>›</span>
-          </button>
-        </div>
+          {prefs.enabled !== false ? PREF_ROWS.map((p) => (
+            <SwitchRow
+              key={p.key}
+              label={p.label}
+              sublabel={p.hint}
+              value={prefs[p.key] !== false}
+              disabled={prefsBusy}
+              onChange={(v) => savePrefs({ [p.key]: v })}
+            />
+          )) : null}
+        </ListGroup>
+        {prefsError ? <p role="alert" style={text("caption", "caution", underGroup)}>{prefsError}</p> : null}
+        <p style={text("footnote", "onBg2", { paddingInline: space[7] })}>
+          Reminders are delivered to the Chronically app on your phone.
+        </p>
       </div>
 
-      {/* Crop modal */}
-      {showCropModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          style={{ background: "rgba(0,0,0,0.5)" }}
-        >
-          <div
-            className="w-full max-w-sm mx-4 rounded-2xl overflow-hidden flex flex-col"
-            style={{ background: "white" }}
-          >
-            {imageSrc && !cropError ? (
-              <>
-                {/* Crop area */}
-                <div style={{ position: "relative", width: "100%", height: 300, background: "#1a1a2e" }}>
-                  <Cropper
-                    image={imageSrc}
-                    crop={crop}
-                    zoom={zoom}
-                    aspect={1}
-                    cropShape="round"
-                    showGrid={false}
-                    onCropChange={setCrop}
-                    onZoomChange={setZoom}
-                    onCropComplete={onCropComplete}
-                  />
-                </div>
-                <div className="p-5 flex flex-col gap-4">
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="profile-zoom" className="block text-xs font-medium" style={{ color: "#6B5F7A" }}>Zoom</label>
-                    <input id="profile-zoom"
-                      type="range"
-                      min={1}
-                      max={3}
-                      step={0.01}
-                      value={zoom}
-                      onChange={(e) => setZoom(Number(e.target.value))}
-                      className="w-full"
-                      style={{ accentColor: "#7C6BAE" }}
-                    />
-                  </div>
-                  <div className="flex gap-3">
-                    <button
-                      onClick={closeCropModal}
-                      disabled={savingAvatar}
-                      className="flex-1 py-2 rounded-full text-sm transition-all duration-200"
-                      style={{ background: "#F0EBF8", color: "#6B5F7A" }}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={handleSaveAvatar}
-                      disabled={savingAvatar}
-                      className="flex-1 py-2 rounded-full text-sm text-white transition-all duration-200"
-                      style={{ background: "#7C6BAE", opacity: savingAvatar ? 0.7 : 1 }}
-                    >
-                      {savingAvatar ? "Saving…" : "Save photo"}
-                    </button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="p-6 flex flex-col gap-4">
-                <p className="font-medium" style={{ color: "#2D2540", fontFamily: "Playfair Display, Georgia, serif" }}>
-                  Photo error
-                </p>
-                <p className="text-sm" style={{ color: "#B07088" }}>{cropError}</p>
-                <button
-                  onClick={closeCropModal}
-                  className="w-full py-2 rounded-full text-sm transition-all duration-200"
-                  style={{ background: "#F0EBF8", color: "#6B5F7A" }}
-                >
-                  Close
-                </button>
-              </div>
-            )}
-          </div>
+      {/* ── What is tracked ──────────────────────────────────────────────── */}
+      <SectionHeading title="Your tracking" />
+      <ListGroup>
+        {/* Changes what's offered first, never what exists */}
+        <div data-tip="profile.tracking">
+          <ListRow
+            first
+            label="Tracking focus"
+            value={trackingLabel(trackingMode)}
+            chevron
+            accessibilityLabel={`Tracking focus, ${trackingLabel(trackingMode)}`}
+            onPress={() => setShowTracking(true)}
+          />
         </div>
-      )}
+        {/* Typed city, never browser geolocation — no permission prompt */}
+        <ListRow
+          label="Weather"
+          value={weatherLocation || "Not set"}
+          chevron
+          accessibilityLabel={`Weather location, ${weatherLocation || "not set"}`}
+          onPress={() => setShowWeather(true)}
+        />
+      </ListGroup>
 
-      {showReportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(0,0,0,0.4)" }}>
-          <div className="w-full max-w-sm mx-4 p-6 rounded-2xl flex flex-col gap-4" style={{ background: "white" }}>
-            {reportSent ? (
-              <>
-                <p className="font-medium text-center" style={{ color: "#2D2540", fontFamily: "Playfair Display, Georgia, serif" }}>
-                  Thank you — we've got it
-                </p>
-                <p className="text-sm text-center" style={{ color: "#6B5F7A" }}>
-                  We read every message. It helps us make Chronically better.
-                </p>
-                <button
-                  onClick={() => setShowReportModal(false)}
-                  className="py-2 rounded-full text-sm text-white transition-all duration-200"
-                  style={{ background: "#7C6BAE" }}
-                >
-                  Close
-                </button>
-              </>
-            ) : (
-              <>
-                <div className="flex flex-col gap-1">
-                  <p className="font-medium" style={{ color: "#2D2540", fontFamily: "Playfair Display, Georgia, serif" }}>
-                    Send feedback
-                  </p>
-                  <p className="text-sm" style={{ color: "#6B5F7A" }}>
-                    Something not working, or have an idea? Tell us — it helps us make Chronically better.
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  {["Bug", "Suggestion", "Other"].map((c) => (
-                    <button
-                      key={c}
-                      onClick={() => setReportCategory(c)}
-                      className="px-3 py-1.5 rounded-full text-xs transition-all"
-                      style={reportCategory === c
-                        ? { background: "#7C6BAE", color: "white" }
-                        : { background: "#F0EBF8", color: "#6B5F7A" }}
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
-                <textarea
-                  value={reportMessage} aria-label="Describe what happened"
-                  onChange={(e) => setReportMessage(e.target.value)}
-                  rows={4}
-                  placeholder="Describe what happened…"
-                  className="w-full p-3 rounded-xl text-sm resize-none"
-                  style={{ background: "#F7F4FC", color: "#2D2540", border: "1px solid #E4DCF0" }}
-                />
-                {reportError && <p className="text-xs" style={{ color: "#B07088" }}>{reportError}</p>}
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setShowReportModal(false)}
-                    disabled={reportSending}
-                    className="flex-1 py-2 rounded-full text-sm transition-all duration-200"
-                    style={{ background: "#F0EBF8", color: "#6B5F7A" }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleSendReport}
-                    disabled={reportSending}
-                    className="flex-1 py-2 rounded-full text-sm text-white transition-all duration-200"
-                    style={{ background: "#7C6BAE", opacity: reportSending ? 0.7 : 1 }}
-                  >
-                    {reportSending ? "Sending…" : "Send"}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      {/* ── Appearance ───────────────────────────────────────────────────── */}
+      <SectionHeading title="Appearance" />
+      <ListGroup>
+        {/* On this device only: nothing about it is on the account */}
+        <ListRow
+          first
+          label="Theme"
+          value={themeLabel(theme)}
+          chevron
+          accessibilityLabel={`Theme, ${themeLabel(theme)}`}
+          onPress={() => setShowTheme(true)}
+        />
+      </ListGroup>
 
-      {showDeleteModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          style={{ background: "rgba(0,0,0,0.4)" }}
-        >
-          <div
-            className="w-full max-w-sm mx-4 p-6 rounded-2xl flex flex-col gap-4"
-            style={{ background: "white" }}
-          >
-            <div className="flex flex-col gap-1">
-              <p
-                className="font-medium"
-                style={{ color: "#2D2540", fontFamily: "Playfair Display, Georgia, serif" }}
-              >
-                Delete your account?
-              </p>
-              <p className="text-sm" style={{ color: "#6B5F7A" }}>
-                This will permanently delete your account and all your check-in data. This cannot be undone.
-              </p>
-            </div>
-            {deleteError && (
-              <p className="text-xs" style={{ color: "#B07088" }}>{deleteError}</p>
-            )}
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowDeleteModal(false)}
-                disabled={deleteLoading}
-                className="flex-1 py-2 rounded-full text-sm transition-all duration-200"
-                style={{ background: "#F0EBF8", color: "#6B5F7A" }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDeleteAccount}
-                disabled={deleteLoading}
-                className="flex-1 py-2 rounded-full text-sm text-white transition-all duration-200"
-                style={{ background: PLUM, opacity: deleteLoading ? 0.7 : 1 }}
-              >
-                {deleteLoading ? "Deleting…" : "Delete account"}
-              </button>
-            </div>
-          </div>
+      {/* ── Help ─────────────────────────────────────────────────────────── */}
+      <SectionHeading title="Help" />
+      <ListGroup>
+        {/* Always here, never triggered by anything the app thinks it has
+            noticed. No badge, no highlight — a door, not a prompt. */}
+        <ListRow first label={SUPPORT_ROW_LABEL} chevron onPress={() => navigate("/support")} />
+        {/* The permanent record — dismissing a card clears the dashboard,
+            it doesn't destroy the message */}
+        <div data-tip="profile.chronicle">
+          <ListRow label="What's new" chevron onPress={() => navigate("/whats-new")} />
         </div>
+        {/* the way back to first-visit tips, and the only way in for an
+            account that finished the welcome before they existed */}
+        <div data-tip="profile.tips">
+          <ListRow label={tipsRowLabel(tipsState.tipsSeen)} chevron onPress={showTipsAgain} />
+          <p
+            aria-live="polite"
+            style={text("caption", tipsNote && !tipsNote.ok ? "caution" : "ink2", { padding: tipsNote ? `0 ${space[7]}px ${space[5]}px` : 0 })}
+          >
+            {tipsNote?.text || ""}
+          </p>
+          <ListRow label="Replay the welcome" chevron onPress={() => setShowWelcome(true)} />
+        </div>
+        <ListRow label="Send feedback" chevron onPress={() => setShowFeedback(true)} />
+      </ListGroup>
+
+      {/* ── About ────────────────────────────────────────────────────────── */}
+      <SectionHeading title="About" />
+      <ListGroup>
+        <ListRow first label="Privacy Policy" chevron onPress={() => navigate("/privacy")} />
+        <ListRow label="Terms of Service" chevron onPress={() => navigate("/terms")} />
+      </ListGroup>
+
+      {/* ── Leaving ──────────────────────────────────────────────────────── */}
+      <Button kind="soft" fill label="Sign Out" onPress={() => { logout(); navigate("/"); }} />
+      <Button
+        kind="destructive"
+        fill
+        label="Delete account"
+        onPress={() => { setShowDeleteModal(true); setDeleteError(""); }}
+      />
+
+      {/* ── Sheets ───────────────────────────────────────────────────────── */}
+      {/* a file that can't be used has no picture to crop, only the reason */}
+      {imageSrc ? (
+        <Sheet
+          visible={showCropModal}
+          title={user?.avatar ? "Change photo" : "Add photo"}
+          saveLabel="Save photo"
+          onCancel={closeCropModal}
+          onSave={handleSaveAvatar}
+          busy={savingAvatar}
+          error={cropError || undefined}
+        >
+          <div style={{ position: "relative", height: 300, flexShrink: 0, borderRadius: 20, overflow: "hidden", background: c("ink") }}>
+            <Cropper
+              image={imageSrc}
+              crop={crop}
+              zoom={zoom}
+              aspect={1}
+              cropShape="round"
+              showGrid={false}
+              onCropChange={setCrop}
+              onZoomChange={setZoom}
+              onCropComplete={onCropComplete}
+            />
+          </div>
+          <Card>
+            <label style={{ display: "block" }}>
+              <span style={text("caption", "ink2", { fontWeight: 600, display: "block" })}>Zoom</span>
+              <input
+                type="range"
+                min={1}
+                max={3}
+                step={0.01}
+                value={zoom}
+                onChange={(e) => setZoom(Number(e.target.value))}
+                style={{ width: "100%", accentColor: c("accent") }}
+              />
+            </label>
+          </Card>
+        </Sheet>
+      ) : (
+        <Sheet visible={showCropModal} title="Photo error" cancelLabel="Close" onCancel={closeCropModal} error={cropError || undefined} />
       )}
+      <FeedbackSheet visible={showFeedback} token={token} onClose={() => setShowFeedback(false)} />
+      <ThemeSheet open={showTheme} onClose={() => setShowTheme(false)} />
 
       <TrackingFocusModal
         open={showTracking}
@@ -845,7 +511,6 @@ function ProfilePage() {
         onClose={() => setShowTracking(false)}
         onSaved={onTrackingSaved}
       />
-
       <WeatherLocationModal
         open={showWeather}
         current={weatherLocation}
@@ -853,14 +518,24 @@ function ProfilePage() {
         onClose={() => setShowWeather(false)}
         onSaved={onWeatherSaved}
       />
-
-      <Navigation />
+      <ConfirmDialog
+        visible={showDeleteModal}
+        title="Delete your account?"
+        message="This will permanently delete your account and all your check-in data. This cannot be undone."
+        confirmLabel="Delete account"
+        destructive
+        onCancel={() => setShowDeleteModal(false)}
+        onConfirm={handleDeleteAccount}
+        busy={deleteLoading}
+        busyLabel="Deleting…"
+        error={deleteError || undefined}
+      />
 
       {tips.show && <TipsOverlay screen="profile" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
       {showWelcome && (
         <WelcomeModal replay onTrackingChange={setTrackingMode} onClose={() => setShowWelcome(false)} />
       )}
-    </div>
+    </Screen>
   );
 }
 

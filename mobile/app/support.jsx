@@ -1,8 +1,9 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Linking, Platform } from "react-native";
+import { Linking, Platform, Text } from "react-native";
 import { useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
-import ScreenBackground from "../components/ScreenBackground";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Screen, BackButton, Card, ListGroup, ListRow } from "../components/ui";
 import { openLink } from "../lib/openLink";
+import { useTheme, textStyle } from "../theme/useTheme";
 import {
   SUPPORT_TITLE,
   SUPPORT_INTRO,
@@ -10,7 +11,6 @@ import {
   SUPPORT_RESOURCES,
 } from "../theme/supportResources";
 
-import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../theme/surfaces";
 /**
  * The support pathway. A door, not an intervention: always here, never
  * triggered by anything the app thinks it has detected.
@@ -21,6 +21,8 @@ import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../theme/surfaces";
  */
 export default function SupportScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { c, space } = useTheme();
 
   const open = (r) => {
     if (r.kind === "url") return openLink(r.value);
@@ -35,100 +37,32 @@ export default function SupportScreen() {
   };
 
   return (
-    <ScreenBackground>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/profile"))}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <Ionicons name="chevron-back" size={24} color="white" />
-          </TouchableOpacity>
-          <View style={styles.headerSpacer} />
-        </View>
+    <Screen wash>
+      <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/profile"))} />
 
-        <Text style={styles.title}>{SUPPORT_TITLE}</Text>
-        <Text style={styles.intro}>{SUPPORT_INTRO}</Text>
+      <Text accessibilityRole="header" style={[textStyle("title"), { color: c.ink }]}>{SUPPORT_TITLE}</Text>
+      <Card>
+        <Text style={[textStyle("secondary"), { color: c.ink3 }]}>{SUPPORT_INTRO}</Text>
+      </Card>
 
-        <View style={styles.list}>
-          {SUPPORT_RESOURCES.map((r) => (
-            <TouchableOpacity
-              key={r.id}
-              style={styles.card}
-              onPress={() => open(r)}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel={r.a11y}
-            >
-              <Text style={styles.cardName}>{r.name}</Text>
-              <Text style={styles.cardSub}>{r.sub}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+      <ListGroup>
+        {SUPPORT_RESOURCES.map((r, i) => (
+          <ListRow
+            key={r.id}
+            first={i === 0}
+            label={r.name}
+            sublabel={r.sub}
+            value={r.kind === "url" ? undefined : r.value}
+            chevron
+            accessibilityLabel={r.a11y}
+            onPress={() => open(r)}
+          />
+        ))}
+      </ListGroup>
 
-        <Text style={styles.closing}>{SUPPORT_CLOSING}</Text>
-      </ScrollView>
-    </ScreenBackground>
+      <Text style={[textStyle("footnote"), { color: c.onBg2, paddingHorizontal: space[2], paddingBottom: insets.bottom }]}>
+        {SUPPORT_CLOSING}
+      </Text>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
-  headerSpacer: { width: 24 },
-  title: {
-    fontFamily: "PlayfairDisplay_500Medium",
-    fontSize: 28,
-    color: "white",
-    marginBottom: 12,
-  },
-  intro: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 15,
-    lineHeight: 23,
-    color: "rgba(255,255,255,0.85)",
-    marginBottom: 22,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    overflow: "hidden",
-  },
-  list: { gap: 12 },
-  card: {
-    backgroundColor: PANEL_BG,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    // generous padding: a real touch target, comfortably past 44pt tall
-    paddingVertical: 18,
-    paddingHorizontal: 16,
-  },
-  cardName: { fontFamily: "Lato_700Bold", fontSize: 16, color: "white" },
-  cardSub: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    lineHeight: 20,
-    color: "rgba(255,255,255,0.8)",
-    marginTop: 4,
-  },
-  closing: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    lineHeight: 21,
-    color: TEXT_SECONDARY,
-    marginTop: 26,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    overflow: "hidden",
-  },
-});

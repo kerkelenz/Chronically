@@ -9,8 +9,6 @@ jest.mock("react-native-safe-area-context", () =>
 
 // SVG draws natively (budget rings, background blobs, health icons). Every
 // element it exports renders as a plain view, whichever ones a screen uses.
-// The stub creates no element of its own: NativeWind rewrites createElement
-// into a call jest.mock factories are not allowed to reach.
 jest.mock("react-native-svg", () => {
   const Stub = ({ children }) => children ?? null;
   return new Proxy({ __esModule: true }, { get: (t, k) => (k in t ? t[k] : Stub) });

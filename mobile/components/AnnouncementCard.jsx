@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  View, Text, TouchableOpacity, Animated, StyleSheet, AccessibilityInfo,
-} from "react-native";
+import { AccessibilityInfo, Animated, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import ChronicleMark from "./ChronicleMark";
+import { Card } from "./ui";
+import { useTheme, textStyle } from "../theme/useTheme";
 
-import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../theme/surfaces";
 const EXIT_MS = 260;
 
 /**
- * A product update in Chronicle's voice, shown above the check-in prompt.
- * Dismissing fades and collapses the card, then tells the parent to drop it.
+ * A product update on Today, above the check-in prompt. Dismissing fades and
+ * collapses the card, then tells the parent to drop it. The web twin is
+ * client/src/components/AnnouncementCard.jsx.
  */
 export default function AnnouncementCard({ announcement, onDismiss }) {
+  const { c, size, space } = useTheme();
   const anim = useRef(new Animated.Value(1)).current;
+  const height = useRef(0);
+  const [collapsing, setCollapsing] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
@@ -27,10 +29,12 @@ export default function AnnouncementCard({ announcement, onDismiss }) {
   if (!announcement) return null;
 
   const dismiss = () => {
+    if (collapsing) return;
     if (reduceMotion) {
       onDismiss?.(announcement.id);
       return;
     }
+    setCollapsing(true);
     Animated.timing(anim, {
       toValue: 0,
       duration: EXIT_MS,
@@ -42,66 +46,36 @@ export default function AnnouncementCard({ announcement, onDismiss }) {
 
   return (
     <Animated.View
-      style={{
-        opacity: anim,
-        maxHeight: anim.interpolate({ inputRange: [0, 1], outputRange: [0, 400] }),
-        marginBottom: anim.interpolate({ inputRange: [0, 1], outputRange: [0, 12] }),
-        overflow: "hidden",
-      }}
+      onLayout={(e) => { if (!collapsing) height.current = e.nativeEvent.layout.height; }}
+      style={[
+        { opacity: anim, overflow: "hidden" },
+        // only while leaving, so a long update is never cut short; the margin
+        // takes back the screen's gap below the card
+        collapsing && {
+          height: anim.interpolate({ inputRange: [0, 1], outputRange: [0, height.current] }),
+          marginBottom: anim.interpolate({ inputRange: [0, 1], outputRange: [-space.gap, 0] }),
+        },
+      ]}
     >
-      <View style={styles.card}>
-        <ChronicleMark size={44} />
-
-        <View style={styles.content}>
-          <Text style={styles.label}>Chronicle</Text>
-          <Text style={styles.title}>{announcement.title}</Text>
-          <Text style={styles.body}>{announcement.body}</Text>
+      <Card style={{ flexDirection: "row", alignItems: "flex-start", gap: space[3] }}>
+        <View style={{ flex: 1, gap: space[1] }}>
+          <Text style={[textStyle("overline"), { color: c.accent }]}>What&apos;s new</Text>
+          <Text style={[textStyle("cardTitle"), { color: c.ink }]}>{announcement.title}</Text>
+          <Text style={[textStyle("secondary"), { color: c.ink3 }]}>{announcement.body}</Text>
         </View>
-
-        <TouchableOpacity
-          onPress={dismiss}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          activeOpacity={0.7}
+        <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Dismiss this update"
+          accessibilityLabel="Dismiss"
+          onPress={dismiss}
+          // the target is 44; the mark itself sits in the card's corner
+          style={({ pressed }) => ({
+            width: size.touch, height: size.touch, marginTop: -space[5], marginRight: -space[5],
+            alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1,
+          })}
         >
-          <Ionicons name="close" size={16} color="rgba(255,255,255,0.7)" />
-        </TouchableOpacity>
-      </View>
+          <Ionicons name="close" size={20} color={c.ink2} />
+        </Pressable>
+      </Card>
     </Animated.View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-    backgroundColor: PANEL_BG,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    padding: 16,
-  },
-  content: { flex: 1, minWidth: 0 },
-  label: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-  },
-  title: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 15,
-    color: "white",
-    marginTop: 3,
-  },
-  body: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "rgba(255,255,255,0.8)",
-    marginTop: 4,
-    lineHeight: 20,
-  },
-});

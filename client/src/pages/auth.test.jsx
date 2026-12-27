@@ -1,11 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import LoginPage from "./LoginPage";
 import RegisterPage from "./RegisterPage";
 import ForgotPasswordPage from "./ForgotPasswordPage";
 import ResetPasswordPage from "./ResetPasswordPage";
+import LandingPage from "./LandingPage";
+import VerifyEmailPage from "./VerifyEmailPage";
+import PrivacyPolicyPage from "./PrivacyPolicyPage";
+import TermsPage from "./TermsPage";
+import DeleteAccountPage from "./DeleteAccountPage";
 import axios from "axios";
 
 vi.mock("axios", () => ({ default: { post: vi.fn(async () => ({ data: {} })), get: vi.fn() } }));
@@ -67,6 +73,113 @@ describe("every field announces its name", () => {
     // and nothing on the page is a field without one
     const fields = document.querySelectorAll("input:not([type=hidden]):not([aria-hidden=true]), select, textarea");
     expect(fields.length).toBe(names.length);
+  });
+});
+
+describe("no panels: content sits directly on the gradient", () => {
+  // the old panel's colour, constant and class, however they are spelled
+  const PANEL = /52,\s*38,\s*86|surface.panel/i;
+
+  it.each([
+    ["/", <LandingPage key="a" />],
+    ["/login", <LoginPage key="l" />],
+    ["/register", <RegisterPage key="r" />],
+    ["/forgot-password", <ForgotPasswordPage key="f" />],
+    ["/reset-password?token=t", <ResetPasswordPage key="p" />],
+    ["/verify-email", <VerifyEmailPage key="v" />],
+    ["/privacy", <PrivacyPolicyPage key="pp" />],
+    ["/terms", <TermsPage key="t" />],
+    ["/delete-account", <DeleteAccountPage key="d" />],
+  ])("%s", async (path, page) => {
+    renderAt(path, page);
+    if (path.startsWith("/reset")) await screen.findByLabelText("New password");
+    expect(document.body.innerHTML).toContain("gradient(160deg");
+    expect(document.body.innerHTML).not.toMatch(PANEL);
+    // fields are the solid white ones, never the old see-through ones
+    for (const field of document.querySelectorAll("input:not([aria-hidden=true]), textarea")) {
+      expect(field.className).toContain("front-field");
+      expect(field.style.background).toBe("");
+    }
+    // every text link can be told apart without colour
+    for (const link of screen.queryAllByRole("link")) expect(link.className).toMatch(/(^|\s)underline/);
+  });
+
+  it("a failed log in still shows its message, as plain text in the form", async () => {
+    const user = userEvent.setup();
+    vi.mocked(axios.post).mockRejectedValueOnce({ response: { data: { error: "Invalid credentials" } } });
+    renderAt("/login", <LoginPage />);
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    const message = await screen.findByText("Invalid credentials");
+    expect(message.parentElement.tagName).toBe("FORM");
+    // announced, and marked by a glyph only sighted people get
+    expect(screen.getByRole("alert")).toBe(message);
+    expect(message.textContent).toBe("Invalid credentials");
+    expect(within(message).getByTestId("warning-glyph").getAttribute("aria-hidden")).toBe("true");
+    expect(document.body.innerHTML).not.toMatch(PANEL);
+  });
+
+  it("delete account: the message and the confirmation are plain text too", async () => {
+    const user = userEvent.setup();
+    renderAt("/delete-account", <DeleteAccountPage />);
+    await user.click(screen.getByRole("button", { name: "Request deletion" }));
+    expect(screen.getByText("Please enter your account email.")).toBeTruthy();
+    await user.type(screen.getByLabelText("Your account email"), "a@b.co");
+    vi.mocked(axios.post).mockResolvedValueOnce({ data: {} });
+    await user.click(screen.getByRole("button", { name: "Request deletion" }));
+    expect(await screen.findByText(/Request received/)).toBeTruthy();
+    expect(document.body.innerHTML).not.toMatch(PANEL);
+  });
+});
+
+describe("text on the gradient is white, heavy and never small", () => {
+  // what index.css gives each class; jsdom does not load it
+  const css = readFileSync("src/index.css", "utf8");
+  const rule = (selector) => Object.fromEntries([...css.split(`\n${selector} {`)[1].split("}")[0].matchAll(/([a-z-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]));
+  const shared = rule(".front-text");
+
+  it("the three styles are", () => {
+    for (const own of [{}, rule(".front-tagline"), rule(".front-title")]) {
+      const style = { ...shared, ...own };
+      expect(style.color).toMatch(/^.f{6}$/);
+      expect(Number(style["font-weight"])).toBeGreaterThanOrEqual(600);
+      expect(parseFloat(style["font-size"])).toBeGreaterThanOrEqual(15);
+      expect(style["text-shadow"]).toMatch(/^0 1px 3px \S+40, 28, 72, 0\.35\)$/);
+    }
+  });
+
+  const fail = (message) => vi.mocked(axios.post).mockRejectedValueOnce({ response: { status: 400, data: { error: message } } });
+  it.each([
+    ["landing", "/", <LandingPage key="a" />],
+    ["login", "/login", <LoginPage key="l" />],
+    ["login, unverified", "/login", <LoginPage key="lv" />, "Log in", () => fail("Please verify your email before logging in.")],
+    ["register", "/register", <RegisterPage key="r" />],
+    ["register, too short", "/register", <RegisterPage key="re" />, "Create Account"],
+    ["forgot password", "/forgot-password", <ForgotPasswordPage key="f" />],
+    ["forgot password, sent", "/forgot-password", <ForgotPasswordPage key="fs" />, "Send reset link"],
+    ["reset password, expired", "/reset-password?token=t", <ResetPasswordPage key="p" />, null, () => fail("This link has expired.")],
+    ["reset password, too short", "/reset-password?token=t", <ResetPasswordPage key="ps" />, "Reset password"],
+    ["verify email, failed", "/verify-email", <VerifyEmailPage key="v" />],
+  ])("%s uses only those", async (_, path, page, press, before) => {
+    vi.mocked(axios.post).mockReset().mockResolvedValue({ data: {} });
+    before?.();
+    const user = userEvent.setup();
+    renderAt(path, page);
+    if (press) await user.click(await screen.findByRole("button", { name: press }));
+    await act(async () => {});
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let seen = 0;
+    while (walker.nextNode()) {
+      const el = walker.currentNode.parentElement;
+      // the wordmark is a logo, and the buttons have their own fill
+      if (!walker.currentNode.data.trim() || el.closest("h1")) continue;
+      if (el.closest("button") && !el.closest(".front-text")) continue;
+      expect(el.closest(".front-text, .front-tagline, .front-title"), walker.currentNode.data).toBeTruthy();
+      for (let node = el; node && node !== document.body; node = node.parentElement) {
+        expect(node.className).not.toMatch(/\btext-(xs|sm|\[)|font-(light|normal|medium)/);
+      }
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(1);
   });
 });
 

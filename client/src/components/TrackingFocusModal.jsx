@@ -1,19 +1,31 @@
 import { useState } from "react";
 import axios from "axios";
-import FormModal from "./FormModal";
+import { Sheet, OptionList } from "../ui";
+import { c, textStyle } from "../theme/applyTheme";
+import { space } from "../theme/tokens";
 import { TRACKING_OPTIONS } from "../utils/trackingFocus";
 
 /**
  * Chooses what the app puts front and centre. It only changes what's offered
  * first and whether pain is asked — search always covers the whole catalog,
- * so nothing is ever out of reach.
+ * so nothing is ever out of reach. A click saves; there is no separate Save,
+ * and the arrow keys only look through the choices.
  */
 export default function TrackingFocusModal({ open, current, token, onClose, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [looking, setLooking] = useState(null); // where the arrow keys are
+
+  const close = () => {
+    if (saving) return;
+    setLooking(null);
+    setError("");
+    onClose();
+  };
 
   const choose = async (value) => {
-    if (saving || value === current) { onClose(); return; }
+    if (saving) return;
+    if (value === current) { close(); return; }
     setSaving(true);
     setError("");
     try {
@@ -23,56 +35,28 @@ export default function TrackingFocusModal({ open, current, token, onClose, onSa
         { headers: { Authorization: `Bearer ${token}` } },
       );
       onSaved(res.data.trackingMode);
-      setSaving(false);
+      setLooking(null);
       onClose();
     } catch {
+      setLooking(null);
       setError("Couldn't save that. Please try again.");
+    } finally {
       setSaving(false);
     }
   };
 
   return (
-    <FormModal
-      open={open}
-      onClose={onClose}
-      title="Tracking focus"
-      subtitle="What would you like to keep track of? You can change this anytime. Everything stays searchable either way."
-    >
-      <div className="flex flex-col gap-3 pb-4">
-        {TRACKING_OPTIONS.map((o) => {
-          const active = current === o.value;
-          return (
-            <button
-              key={o.value}
-              type="button"
-              onClick={() => choose(o.value)}
-              disabled={saving}
-              role="radio"
-              aria-checked={active}
-              aria-label={`${o.label}. ${o.hint}`}
-              className="w-full text-left rounded-2xl transition-colors disabled:opacity-60"
-              style={{
-                background: active ? "white" : "rgba(255,255,255,0.12)",
-                border: `1px solid ${active ? "white" : "rgba(255,255,255,0.25)"}`,
-                padding: "18px 16px",
-              }}
-            >
-              <p style={{ color: active ? "#7C6BAE" : "white", fontSize: 16, fontWeight: 700 }}>
-                {o.label}
-              </p>
-              <p
-                style={{
-                  color: active ? "rgba(124,107,174,0.8)" : "var(--text-secondary)",
-                  fontSize: 13, lineHeight: 1.45, marginTop: 3,
-                }}
-              >
-                {o.hint}
-              </p>
-            </button>
-          );
-        })}
-        {error ? <p className="text-sm text-center text-white/85">{error}</p> : null}
-      </div>
-    </FormModal>
+    <Sheet visible={open} title="Tracking focus" cancelLabel="Close" onCancel={close} busy={saving} error={error || undefined}>
+      <p style={{ ...textStyle("secondary"), color: c("ink2"), margin: 0, paddingInline: space[2] }}>
+        What would you like to keep track of? You can change this anytime. Everything stays searchable either way.
+      </p>
+      <OptionList
+        label="Tracking focus"
+        options={TRACKING_OPTIONS.map((o) => ({ value: o.value, label: o.label, sublabel: o.hint }))}
+        value={looking ?? current}
+        onPreview={setLooking}
+        onChange={choose}
+      />
+    </Sheet>
   );
 }
