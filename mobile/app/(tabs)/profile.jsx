@@ -431,7 +431,7 @@ export default function ProfileScreen() {
             {/* The permanent record — dismissing a card clears the dashboard,
                 it doesn't destroy the message */}
             <TipAnchor id="profile.chronicle">
-              <ListRow label="From Chronicle" chevron onPress={() => router.push("/chronicle")} />
+              <ListRow label="What's new" chevron onPress={() => router.push("/whats-new")} />
             </TipAnchor>
             {/* the way back to first-visit tips, and the only way in for an
                 account that finished the welcome before they existed */}

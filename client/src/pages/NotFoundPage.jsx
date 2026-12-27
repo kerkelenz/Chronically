@@ -6,7 +6,7 @@ import { space } from "../theme/tokens";
 
 /**
  * Any address the app doesn't have. A calm page and one way back, rather than
- * a blank screen. No Chronicle — this isn't one of his places.
+ * a blank screen.
  */
 function NotFoundPage() {
   const navigate = useNavigate();

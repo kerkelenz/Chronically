@@ -14,7 +14,7 @@ import { NavHamburger } from "./Navigation";
  * to the dashboard. A page that has a better reason opts out explicitly:
  *
  *   leading={null}            no mark (Profile)
- *   leading={<BackButton />}  a different way back (From Chronicle)
+ *   leading={<BackButton />}  a different way back (a pushed page)
  *   leading={<Avatar />}      the dashboard, which is already home
  *
  * Renders only the row. Each page keeps its own `relative z-20` wrapper, which

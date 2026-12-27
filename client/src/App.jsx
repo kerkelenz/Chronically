@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route, Outlet } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -18,7 +18,7 @@ import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import TermsPage from "./pages/TermsPage";
 import DeleteAccountPage from "./pages/DeleteAccountPage";
 import AdminAnnouncementsPage from "./pages/AdminAnnouncementsPage";
-import ChroniclePage from "./pages/ChroniclePage";
+import WhatsNewPage from "./pages/WhatsNewPage";
 import SupportPage from "./pages/SupportPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
@@ -57,7 +57,9 @@ function App() {
           <Route path="/medications" element={<MedicationsPage />} />
           <Route path="/appointments" element={<AppointmentsPage />} />
           <Route path="/spoons" element={<SpoonCenterPage />} />
-          <Route path="/chronicle" element={<ChroniclePage />} />
+          <Route path="/whats-new" element={<WhatsNewPage />} />
+          {/* its old address */}
+          <Route path="/chronicle" element={<Navigate to="/whats-new" replace />} />
           <Route
             path="/admin/announcements"
             element={

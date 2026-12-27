@@ -407,7 +407,7 @@ function ProfilePage() {
         {/* The permanent record — dismissing a card clears the dashboard,
             it doesn't destroy the message */}
         <div data-tip="profile.chronicle">
-          <ListRow label="From Chronicle" chevron onPress={() => navigate("/chronicle")} />
+          <ListRow label="What's new" chevron onPress={() => navigate("/whats-new")} />
         </div>
         {/* the way back to first-visit tips, and the only way in for an
             account that finished the welcome before they existed */}

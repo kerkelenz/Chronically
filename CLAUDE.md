@@ -134,11 +134,8 @@ emoji sparingly; hearts only on the hardest days (💜 on worst-tier toasts only
 Honesty over polish: no fake data, no placeholder numbers, no overclaimed
 insights, no causal language about correlations.
 
-**Chronicle** is the mascot — a lavender bud companion, rendered via the inline
-`ChronicleMark` component on both platforms. He appears in the welcome overview,
-the insights empty state, milestone celebrations, announcement cards, first-visit
-tips and the From Chronicle history, and deliberately nowhere else. He speaks as a companion
-who notices things, never as a product announcing features.
+There is no mascot. The app speaks plainly, with no narrator: never 'I', 'me' or
+'my' from the app.
 
 ## Constraints
 

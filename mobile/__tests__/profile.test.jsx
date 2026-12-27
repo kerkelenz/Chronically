@@ -1,5 +1,6 @@
 import { render, renderHook, screen, fireEvent, waitFor, act } from "@testing-library/react-native";
 import { AppState, Linking, StyleSheet } from "react-native";
+import { router } from "expo-router";
 import ProfileScreen from "../app/(tabs)/profile";
 import NotificationPrimer from "../components/NotificationPrimer";
 import api from "../lib/api";
@@ -223,6 +224,12 @@ describe("Profile: sheets", () => {
     press("Close");
     expect(screen.queryByText("Thank you — we've got it")).toBeNull();
   });
+});
+
+test("What's new opens its page", async () => {
+  await open();
+  press("What's new");
+  expect(router.push).toHaveBeenCalledWith("/whats-new");
 });
 
 test("the four profile tips have something to point at", async () => {

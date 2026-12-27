@@ -63,7 +63,7 @@ describe("check-in: this is the start of a flare (phone)", () => {
   test("is offered, unchecked, when no flare is going", async () => {
     await openReview();
     expect(flareBox().props.accessibilityState.checked).toBe(false);
-    expect(screen.getByText("I'll mark it from today. You can end it whenever it eases.")).toBeTruthy();
+    expect(screen.getByText("It's marked from today. You can end it whenever it eases.")).toBeTruthy();
   });
 
   test("left unchecked: only the check-in is saved", async () => {

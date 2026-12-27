@@ -52,7 +52,7 @@ const QUESTIONS = {
   appetite: "How is your appetite right now?",
 };
 const MOOD_NOTE = "Mood is the one question every check-in needs. Everything after it can be skipped.";
-const FLARE_HELP = "I'll mark it from today. You can end it whenever it eases.";
+const FLARE_HELP = "It's marked from today. You can end it whenever it eases.";
 
 // a metric's five answers, best (5) first; the level drives the bar glyph
 const optionsFor = (key) => [5, 4, 3, 2, 1].map((v) => ({ value: v, label: METRIC_LABELS[key][v], level: v }));

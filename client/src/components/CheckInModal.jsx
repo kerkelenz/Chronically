@@ -755,7 +755,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
             <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
               <span id={flareTitleId} style={text("body")}>This is the start of a flare</span>
               <span id="checkin-starts-flare-help" style={text("caption", "ink2")}>
-                I&apos;ll mark it from today. You can end it whenever it eases.
+                It&apos;s marked from today. You can end it whenever it eases.
               </span>
             </span>
             <input

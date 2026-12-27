@@ -191,7 +191,7 @@ export default function FlaresModal({
         ) : null}
         {flares.length === 0 ? (
           <p style={text("secondary", "ink3")}>
-            When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.
+            When a flare starts, you can mark it here or at the end of a check-in. It's shaded on your charts.
           </p>
         ) : past.length > 0 ? (
           <ListGroup label="Past flares">

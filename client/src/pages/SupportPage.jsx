@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
-import { Screen, Card, ListGroup, ListRow } from "../ui";
+import { Screen, BackButton, Card, ListGroup, ListRow } from "../ui";
 import { c, textStyle } from "../theme/applyTheme";
-import { radius, size, space } from "../theme/tokens";
+import { space } from "../theme/tokens";
 import {
   SUPPORT_TITLE,
   SUPPORT_INTRO,
@@ -32,20 +32,7 @@ function SupportPage() {
 
   return (
     <Screen wash maxWidth={640}>
-      <button
-        type="button"
-        onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))}
-        aria-label="Go back"
-        style={{
-          width: size.iconButton, height: size.iconButton, borderRadius: radius.round, border: "none",
-          background: c("card"), color: c("ink"), cursor: "pointer",
-          display: "inline-flex", alignItems: "center", justifyContent: "center",
-        }}
-      >
-        <svg width="10" height="18" viewBox="0 0 10 18" aria-hidden="true">
-          <path d="M8 2L2 9l6 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
+      <BackButton onPress={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))} />
 
       <h1 style={{ ...textStyle("title"), color: c("ink"), margin: 0 }}>{SUPPORT_TITLE}</h1>
       <Card>

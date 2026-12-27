@@ -10,7 +10,7 @@ import { SECTION_KEYS } from "../utils/reportOptions";
 // ── a fake API: the reads Today makes on load, and the writes it can make ───
 const api = vi.hoisted(() => ({
   checkIns: [], flares: [], failFlares: false, failCheckIns: false, appointments: [],
-  medications: [], logs: [], spoonDays: [],
+  medications: [], logs: [], spoonDays: [], announcement: null,
 }));
 const auth = vi.hoisted(() => ({
   // welcome seen and every milestone celebrated, so no modal covers the page
@@ -33,7 +33,7 @@ vi.mock("axios", () => ({
       if (url.includes("/api/medications/logs?")) return { data: { logs: api.logs } };
       if (url.includes("/api/spoons/week")) return { data: { days: api.spoonDays } };
       if (url.endsWith("/api/appointments")) return { data: { appointments: api.appointments } };
-      if (url.endsWith("/api/announcements")) return { data: { announcement: null } };
+      if (url.endsWith("/api/announcements")) return { data: { announcement: api.announcement } };
       return { data: {} };
     }),
     put: vi.fn(async () => ({ data: {} })),
@@ -80,7 +80,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   Object.assign(api, {
     checkIns: [], flares: [], failFlares: false, failCheckIns: false, loadedCheckIns: false, appointments: [],
-    medications: [], logs: [], spoonDays: [],
+    medications: [], logs: [], spoonDays: [], announcement: null,
   });
   localStorage.clear();
   exportDoctorReport.mockClear();
@@ -451,5 +451,17 @@ describe("Today: medications and spoons", () => {
     await open();
     expect(screen.queryByRole("progressbar")).toBeNull();
     expect(axios.get.mock.calls.some(([url]) => url.includes("/api/spoons/day"))).toBe(false);
+  });
+});
+
+describe("the announcement card", () => {
+  it("says What's new, and Dismiss drops it and tells the server", async () => {
+    api.announcement = { id: 7, title: "A calmer look", body: "Every screen has been redrawn." };
+    await open();
+    const title = await screen.findByText("A calmer look");
+    expect(within(title.parentElement).getByText("What's new")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    await vi.waitFor(() => expect(screen.queryByText("A calmer look")).toBeNull());
+    expect(axios.post).toHaveBeenCalledWith(expect.stringMatching(/\/api\/announcements\/7\/dismiss$/), {}, expect.anything());
   });
 });

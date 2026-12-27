@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
-import { FiPlus, FiEdit2, FiTrash2 } from "react-icons/fi";
 import { useAuth } from "../hooks/useAuth";
-import PageHeader from "../components/PageHeader";
-import FormModal, { ModalFooter, ConfirmDialog, labelClass } from "../components/FormModal";
+import { Screen, LargeTitle, Card, ListGroup, Button, InputRow, SwitchRow, Sheet, ConfirmDialog } from "../ui";
+import { c, textStyle } from "../theme/applyTheme";
+import { space } from "../theme/tokens";
 import AnnouncementCard from "../components/AnnouncementCard";
 
 const EMPTY_FORM = { id: null, title: "", body: "", publishNow: false, expiresAt: "" };
@@ -17,15 +17,11 @@ const statusOf = (a) => {
   return "Live";
 };
 
-const STATUS_COLORS = {
-  Draft:     { background: "rgba(255,255,255,0.15)", color: "var(--text-secondary)" },
-  Scheduled: { background: "rgba(255,255,255,0.2)",  color: "white" },
-  Live:      { background: "rgba(255,255,255,0.9)",  color: "#5A3A60" },
-  Expired:   { background: "rgba(255,255,255,0.08)", color: "var(--text-secondary)" },
-};
-
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
+
+const text = (name, color, extra) => ({ ...textStyle(name), color: c(color), margin: 0, overflowWrap: "anywhere", ...extra });
+const stack = (gap) => ({ display: "flex", flexDirection: "column", gap });
 
 // <input type="datetime-local"> wants local wall time, not an ISO instant
 const toLocalInput = (d) => {
@@ -51,6 +47,7 @@ function AdminAnnouncementsPage() {
 
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [busyId, setBusyId] = useState(null);
 
   const load = useCallback(async () => {
@@ -146,12 +143,13 @@ function AdminAnnouncementsPage() {
   const handleDelete = async () => {
     if (!confirmDelete) return;
     setDeleting(true);
+    setDeleteError("");
     try {
       await axios.delete(`${base}/api/admin/announcements/${confirmDelete.id}`, { headers });
       setConfirmDelete(null);
       await load();
     } catch {
-      setLoadError("Could not delete.");
+      setDeleteError("Could not delete.");
     } finally {
       setDeleting(false);
     }
@@ -159,230 +157,149 @@ function AdminAnnouncementsPage() {
 
   const canSave = form.title.trim().length > 0 && form.body.trim().length > 0;
 
+  const closeForm = () => { if (!saving) setShowModal(false); };
+
   return (
-    <div className="min-h-screen relative overflow-hidden" style={{ background: "#5C4E8A" }}>
-      <div
-        className="absolute rounded-full opacity-20"
-        style={{ width: 300, height: 300, background: "#DEC8DA", filter: "blur(80px)", top: -60, right: -80, pointerEvents: "none" }}
-      />
+    <Screen wash>
+      <LargeTitle title="Announcements" trailing={<Button label="New" onPress={openNew} />} />
+      <p style={text("secondary", "onBg2")}>Updates shown on Today, one at a time.</p>
 
-      <div className="relative z-20">
-        <PageHeader
-          title="Announcements"
-        />
-      </div>
+      {loadError ? <Card><p role="alert" style={text("secondary", "caution", { fontWeight: 600 })}>{loadError}</p></Card> : null}
 
-      <div className="relative z-10 p-6 pb-24 flex flex-col gap-4" style={{ maxWidth: 1024, margin: "0 auto" }}>
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm surface-panel rounded-2xl px-4 py-2" style={{ color: "var(--text-secondary)" }}>
-            Updates from Chronicle, shown on the dashboard one at a time.
-          </p>
-          <button
-            onClick={openNew}
-            className="px-4 py-2 rounded-full text-sm font-medium flex items-center gap-2 transition-all hover:opacity-90 flex-shrink-0"
-            style={{ background: "rgba(255,255,255,0.25)", border: "1px solid rgba(255,255,255,0.4)", color: "white" }}
-          >
-            <FiPlus size={15} />
-            New
-          </button>
-        </div>
+      {loading ? (
+        <Card><p style={text("secondary", "ink2")}>Loading…</p></Card>
+      ) : announcements.length === 0 ? (
+        <Card><p style={text("secondary", "ink3")}>Nothing yet. Write the first update.</p></Card>
+      ) : (
+        <ListGroup>
+          {announcements.map((a, i) => {
+            const status = statusOf(a);
+            const publish = status === "Draft" || status === "Expired";
+            const action = publish ? "Publish" : "Unpublish";
+            return (
+              <div
+                key={a.id}
+                role="group"
+                aria-label={a.title}
+                style={{
+                  display: "flex", flexWrap: "wrap", alignItems: "center", gap: space[3],
+                  padding: `${space[5]}px ${space[7]}px`, borderTop: i === 0 ? "none" : `1px solid ${c("line")}`,
+                }}
+              >
+                <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+                  <p style={text("bodyStrong", "ink")}>{a.title}</p>
+                  <p style={text("caption", "ink2")}>
+                    <span style={{ fontWeight: 700 }}>{status}</span>
+                    {`${a.publishedAt ? ` · Published ${fmtDate(a.publishedAt)}` : ""} · Read ${a.readCount}`}
+                  </p>
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center" }}>
+                  <Button
+                    kind="soft"
+                    label={action}
+                    accessibilityLabel={`${action} ${a.title}`}
+                    disabled={busyId === a.id}
+                    onPress={() => setPublished(a, publish)}
+                  />
+                  <Button kind="text" label="Edit" accessibilityLabel={`Edit ${a.title}`} onPress={() => openEdit(a)} />
+                  <Button
+                    kind="destructive"
+                    label="Delete"
+                    accessibilityLabel={`Delete ${a.title}`}
+                    onPress={() => { setDeleteError(""); setConfirmDelete(a); }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </ListGroup>
+      )}
 
-        {loadError && (
-          <div className="p-4 rounded-2xl" style={{ background: "rgba(176,112,136,0.2)", border: "1px solid rgba(176,112,136,0.35)" }}>
-            <p className="text-sm" style={{ color: "white" }}>{loadError}</p>
-          </div>
-        )}
-
-        {loading ? (
-          <p className="text-sm py-6 text-center rounded-2xl surface-panel" style={{ color: "var(--text-secondary)" }}>Loading…</p>
-        ) : announcements.length === 0 ? (
-          <div className="p-6 rounded-2xl text-center surface-panel">
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.8)" }}>
-              Nothing yet. Write the first update.
-            </p>
-          </div>
-        ) : (
-          <div className="rounded-2xl overflow-hidden surface-panel">
-            <div className="overflow-x-auto">
-              <table className="w-full" style={{ minWidth: 640 }}>
-                <thead>
-                  <tr style={{ borderBottom: "1px solid rgba(255,255,255,0.2)" }}>
-                    {["Title", "Status", "Published", "Read", ""].map((h) => (
-                      <th
-                        key={h}
-                        className="text-left px-4 py-3 text-xs uppercase tracking-[0.08em] font-medium"
-                        style={{ color: "var(--text-secondary)" }}
-                      >
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {announcements.map((a) => {
-                    const status = statusOf(a);
-                    return (
-                      <tr key={a.id} style={{ borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
-                        <td className="px-4 py-3 text-sm" style={{ color: "white", maxWidth: 280 }}>
-                          {a.title}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="px-2.5 py-1 rounded-full text-xs font-medium" style={STATUS_COLORS[status]}>
-                            {status}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-sm" style={{ color: "var(--text-secondary)" }}>
-                          {fmtDate(a.publishedAt)}
-                        </td>
-                        <td className="px-4 py-3 text-sm" style={{ color: "var(--text-secondary)" }}>
-                          {a.readCount}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-1">
-                            <button
-                              onClick={() => setPublished(a, status === "Draft" || status === "Expired")}
-                              disabled={busyId === a.id}
-                              className="px-3 py-1.5 rounded-full text-xs font-medium transition-opacity hover:opacity-80 disabled:opacity-50"
-                              style={{ background: "rgba(255,255,255,0.2)", color: "white" }}
-                            >
-                              {status === "Draft" || status === "Expired" ? "Publish" : "Unpublish"}
-                            </button>
-                            <button
-                              onClick={() => openEdit(a)}
-                              aria-label={`Edit ${a.title}`}
-                              className="p-2 rounded-full transition-opacity hover:opacity-70"
-                              style={{ color: "rgba(255,255,255,0.8)" }}
-                            >
-                              <FiEdit2 size={14} />
-                            </button>
-                            <button
-                              onClick={() => setConfirmDelete(a)}
-                              aria-label={`Delete ${a.title}`}
-                              className="p-2 rounded-full transition-opacity hover:opacity-70"
-                              style={{ color: "rgba(255,255,255,0.8)" }}
-                            >
-                              <FiTrash2 size={14} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <FormModal
-        open={showModal}
-        onClose={() => setShowModal(false)}
+      <Sheet
+        visible={showModal}
         title={form.id ? "Edit announcement" : "New announcement"}
-        subtitle="Shown on the dashboard, in Chronicle's voice."
-        footer={
-          <ModalFooter
-            onCancel={() => setShowModal(false)}
-            onSave={handleSave}
-            saveLabel={form.id ? "Save" : form.publishNow ? "Create & publish" : "Save draft"}
-            saving={saving}
-            canSave={canSave}
-            error={saveError}
-          />
-        }
+        onCancel={closeForm}
+        onSave={handleSave}
+        saveLabel={form.id ? "Save" : form.publishNow ? "Create & publish" : "Save draft"}
+        canSave={canSave}
+        busy={saving}
+        error={saveError || undefined}
       >
-        <div className="flex flex-col gap-4 pb-2">
-          <div>
-            <label className={labelClass} htmlFor="ann-title">Title</label>
-            <input
-              id="ann-title"
+        <p style={text("secondary", "ink2", { paddingInline: space[2] })}>Shown on Today.</p>
+        <div style={stack(space[2])}>
+          <ListGroup>
+            <InputRow
+              first
+              label="Title"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               maxLength={120}
               placeholder="Insights have arrived"
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-              style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", color: "white" }}
             />
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="ann-body">Body</label>
-            <textarea
-              id="ann-body"
+            <InputRow
+              label="Body"
+              multiline
+              rows={7}
               value={form.body}
               onChange={(e) => setForm({ ...form, body: e.target.value })}
               maxLength={2000}
-              rows={7}
               placeholder="Trends can now spot patterns in your own data…"
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-y"
-              style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", color: "white" }}
             />
-            <p className="text-xs mt-1.5" style={{ color: "var(--text-secondary)" }}>
-              Chronicle speaks like the app does — warm, brief, never salesy. No urgency, no pressure.
-            </p>
-          </div>
-
-          <div>
-            <label className={labelClass} htmlFor="ann-expires">Expires (optional)</label>
-            <input
-              id="ann-expires"
+          </ListGroup>
+          <p style={text("footnote", "onBg2", { paddingInline: space[7] })}>
+            Write as the app does: plain, warm, brief. No first person, no urgency, no pressure.
+          </p>
+        </div>
+        <div style={stack(space[2])}>
+          <ListGroup>
+            <InputRow
+              first
+              label="Expires (optional)"
               type="datetime-local"
               value={form.expiresAt}
               onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-              style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", color: "white" }}
             />
-            <p className="text-xs mt-1.5" style={{ color: "var(--text-secondary)" }}>
-              Leave empty to show until dismissed.
-            </p>
-          </div>
-
-          {!form.id && (
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.publishNow}
-                onChange={(e) => setForm({ ...form, publishNow: e.target.checked })}
-                className="w-4 h-4"
-              />
-              <span className="text-sm" style={{ color: "rgba(255,255,255,0.9)" }}>
-                Publish immediately
-              </span>
-            </label>
-          )}
-
-          {/* Live preview — the same component the dashboard renders, so what's
-              here is exactly what users will see */}
-          <div>
-            <p className={labelClass}>Preview</p>
-            <div className="rounded-2xl p-3" style={{ background: "rgba(0,0,0,0.18)" }}>
-              <AnnouncementCard
-                preview
-                announcement={{
-                  id: "preview",
-                  title: form.title.trim() || "Your title",
-                  body: form.body.trim() || "Chronicle's message will appear here.",
-                }}
-              />
-            </div>
-          </div>
+          </ListGroup>
+          <p style={text("footnote", "onBg2", { paddingInline: space[7] })}>Leave empty to show until dismissed.</p>
         </div>
-      </FormModal>
+        {!form.id ? (
+          <ListGroup>
+            <SwitchRow first label="Publish immediately" value={form.publishNow} onChange={(v) => setForm({ ...form, publishNow: v })} />
+          </ListGroup>
+        ) : null}
+
+        {/* Live preview — the same component Today renders, so what's here is
+            exactly what users will see */}
+        <div style={stack(space[2])}>
+          <p style={text("overline", "onBg2", { paddingInline: space[7] })}>Preview</p>
+          <AnnouncementCard
+            preview
+            announcement={{
+              id: "preview",
+              title: form.title.trim() || "Your title",
+              body: form.body.trim() || "The update will appear here.",
+            }}
+          />
+        </div>
+      </Sheet>
 
       <ConfirmDialog
-        open={!!confirmDelete}
-        onCancel={() => setConfirmDelete(null)}
-        onConfirm={handleDelete}
-        busy={deleting}
+        visible={!!confirmDelete}
         title="Delete this announcement?"
         message={
           confirmDelete
             ? `"${confirmDelete.title}" and its ${confirmDelete.readCount} dismissal${confirmDelete.readCount === 1 ? "" : "s"} will be removed. This can't be undone.`
             : ""
         }
+        confirmLabel="Delete"
+        destructive
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={handleDelete}
+        busy={deleting}
+        busyLabel="Deleting…"
+        error={deleteError || undefined}
       />
-
-    </div>
+    </Screen>
   );
 }
 

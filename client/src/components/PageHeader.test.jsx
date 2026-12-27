@@ -31,7 +31,7 @@ describe("PageHeader", () => {
 
   it("puts a page's own leading element where the mark would be", () => {
     renderHeader({
-      title: "From Chronicle",
+      title: "What's new",
       leading: <button aria-label="Back to profile">‹</button>,
     });
     expect(screen.getByRole("button", { name: "Back to profile" })).toBeTruthy();

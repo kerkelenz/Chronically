@@ -132,6 +132,7 @@ Each exists once per platform, in `client/src/ui/` and `mobile/components/ui/`.
 - **Card.** `card` background, radius 20, padding 16. No border, no shadow.
 - **ListGroup and ListRow.** A card with zero vertical padding holding rows divided by hairlines. A row has a label, an optional value in `ink2`, and an optional chevron in `control`. The whole row is the tap target.
 - **Form rows.** What a form's ListGroup is made of, in `FormRows.jsx`: `InputRow` (a labelled field), `SwitchRow` (label, optional second line, a switch: `accent` on, `track` off) and `ActionRow` (a row that does something, in `accent`).
+- **BackButton.** A 44px round `card` button with a chevron, above the title of a pushed screen (Support, What's new).
 - **SectionHeading.** `heading` text on the background, with an optional text link at the right.
 - **Button.** Four kinds:
   - `primary`: `accent` fill, `onAccent` text, 16/600. One per screen or card.
@@ -170,7 +171,7 @@ deliberate exceptions, each because one platform has no equivalent:
   switch can't be turned on from inside the app.
 - `ConfirmDialog` (mobile): `scrimCancels={false}`, for the notification question,
   which is asked once: a stray tap must not answer it.
-- `Screen` (web): `maxWidth`, 640 on Profile and Support. A phone is narrower.
+- `Screen` (web): `maxWidth`, 640 on Profile, Support and What's new. A phone is narrower.
 - `ListRow`: `expanded`, for a row that opens content beneath it (Calendar on Visits). It tells a screen reader whether that content is showing.
 - `OptionList` (web): `onPreview`, so arrow keys move the choice without
   committing it. Mobile has no arrow keys.
@@ -183,7 +184,14 @@ deliberate exceptions, each because one platform has no equivalent:
 - Buttons say what happens: "Check in", "Taken", "Skip", "Prepare", "Add what happened".
 - Comparisons use words next to the number: "a little better", "about the same", "a little lower".
 - Every pattern card ends with its sample counts in `caption` size, and the list ends with "Patterns from your own check-ins, not medical advice."
-- No mascot voice. Where Chronicle used to speak, the app states the fact plainly.
+
+## Voice
+
+There is no mascot. The app speaks plainly, with no narrator: never "I", "me" or "my" from the app. It is still warm and brief, never salesy, never guilt-driven. A label that is the user's own words ("My doctors", "Remind me before I run out") is theirs, not the app's.
+
+**Announcement card.** On Today, one at a time: a Card with the overline "What's new" in `accent`, the title in `cardTitle`, the body in `secondary` `ink3`, and a 44px dismiss button. Dismissing it only clears Today.
+
+**What's new.** Opened from Profile, on the wash: every past update as a Card, with its date in `caption` `ink2` above the title and body.
 
 ## The front door keeps the original brand
 

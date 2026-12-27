@@ -1,11 +1,12 @@
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react-native";
+import { AccessibilityInfo } from "react-native";
 import { router } from "expo-router";
 import DashboardScreen from "../app/(tabs)/index";
 
 // ── a fake API: the reads Today makes on load, and the writes it can make ───
 const mockApi = {
   checkIns: [], flares: [], failFlares: false, failCheckIns: false, loaded: false,
-  medications: [], logs: [], spoonDay: null, posts: [],
+  medications: [], logs: [], spoonDay: null, posts: [], announcement: null,
 };
 // welcome seen and every milestone celebrated, so nothing covers the screen
 const mockAuth = { user: null };
@@ -25,7 +26,7 @@ jest.mock("../lib/api", () => ({
         return { data: { flares: mockApi.flares } };
       }
       if (url === "/api/appointments") return { data: { appointments: [] } };
-      if (url === "/api/announcements") return { data: { announcement: null } };
+      if (url === "/api/announcements") return { data: { announcement: mockApi.announcement } };
       if (url === "/api/medications") return { data: { medications: mockApi.medications } };
       if (url.startsWith("/api/medications/logs")) return { data: { logs: mockApi.logs } };
       if (url.startsWith("/api/spoons/week")) return { data: { days: mockApi.spoonDay ? [mockApi.spoonDay] : [] } };
@@ -87,7 +88,7 @@ beforeEach(() => {
   jest.setSystemTime(NOW);
   Object.assign(mockApi, {
     checkIns: [], flares: [], failFlares: false, failCheckIns: false, loaded: false,
-    medications: [], logs: [], spoonDay: null, posts: [],
+    medications: [], logs: [], spoonDay: null, posts: [], announcement: null,
   });
   mockAuth.user = baseUser();
   mockPush.state = "granted";
@@ -356,5 +357,19 @@ describe("notification primer waits for a first check-in", () => {
     mockApi.checkIns = [checkInAgo(30 * HOUR)];
     await open();
     expect(await screen.findByText("Want a nudge?", {}, T)).toBeTruthy();
+  });
+});
+
+describe("the announcement card", () => {
+  test("says What's new, and Dismiss drops it and tells the server", async () => {
+    // no exit animation: its clock is Date, which these tests hold still
+    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValueOnce(true);
+    mockApi.announcement = { id: 7, title: "A calmer look", body: "Every screen has been redrawn." };
+    await open();
+    expect(await screen.findByText("A calmer look", {}, T)).toBeTruthy();
+    expect(screen.getByText("What's new")).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(screen.queryByText("A calmer look")).toBeNull(), T);
+    expect(mockApi.posts.map(([url]) => url)).toContain("/api/announcements/7/dismiss");
   });
 });

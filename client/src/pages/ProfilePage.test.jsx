@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act, within, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import axios from "axios";
 import ProfilePage from "./ProfilePage";
 import { setTipsToken } from "../lib/tipsStore";
@@ -234,6 +234,21 @@ describe("Profile: sheets", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     console.error.mockRestore();
   });
+});
+
+it("What's new opens its page", async () => {
+  api.tipsSeen = null;
+  await act(async () => { setTipsToken("t"); });
+  render(
+    <MemoryRouter initialEntries={["/profile"]}>
+      <Routes>
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/whats-new" element={<p>the page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  await press("What's new");
+  expect(screen.getByText("the page")).toBeTruthy();
 });
 
 it("the four profile tips have something to point at", async () => {

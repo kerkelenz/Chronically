@@ -1,4 +1,4 @@
-// Chronicle's tips, and the welcome that comes before them.
+// First-visit tips, and the welcome that comes before them.
 //
 // Tips are progressive: each one shows the first time the thing it describes
 // is actually on screen — the dials after a first check-in, the cabinet after
@@ -23,20 +23,20 @@ export const TIP_WORD_MAX = 25;
 
 export const TIPS = {
   dashboard: [
-    { id: "dashboard.checkin", anchor: "dashboard.checkin", text: "This is where today's check-in lives. Thirty seconds is plenty — and skipping a day is completely fine." },
-    { id: "dashboard.flare", anchor: "dashboard.flare", text: "While a flare's going, it lives here. Tell me when it eases — there's no rush." },
+    { id: "dashboard.checkin", anchor: "dashboard.checkin", text: "Today's check-in starts here. Thirty seconds is plenty, and skipping a day is completely fine." },
+    { id: "dashboard.flare", anchor: "dashboard.flare", text: "While a flare is going, it stays here. Mark it as eased whenever that's true. There's no rush." },
     { id: "dashboard.dials", anchor: "dashboard.dials", text: "Your latest answers sit here, each with the last seven days beside it." },
-    { id: "dashboard.history", anchor: "dashboard.history", text: "Your recent check-ins land here. Tap the pencil to adjust one — second thoughts are welcome." },
+    { id: "dashboard.history", anchor: "dashboard.history", text: "Your recent check-ins land here. Tap the pencil to adjust one. Second thoughts are welcome." },
   ],
   checkin: [
     { id: "checkin.levels", anchor: "checkin.levels", text: "Tap whichever feels closest. There are no wrong answers, and each choice carries you to the next question." },
-    { id: "checkin.skip", anchor: "checkin.skip", text: "Not sure how you slept? Skipping is always okay. I'd much rather leave a gap than guess." },
+    { id: "checkin.skip", anchor: "checkin.skip", text: "Not sure how you slept? Skipping is always okay. A gap is more honest than a guess." },
     { id: "checkin.cancel", anchor: "checkin.cancel", text: "You can step away anytime. Nothing is saved until you reach the end." },
   ],
   trends: [
     { id: "trends.range", anchor: "trends.range", text: "Choose how far back to look. Shorter shows the texture of this week; longer shows the shape of things." },
-    { id: "trends.flares", anchor: "trends.flares", text: "Rough stretches can be marked as flares — here, or at the end of a check-in. I'll shade them on your charts." },
-    { id: "trends.insights", anchor: "trends.insights", text: "When two things keep turning up together, I'll mention it here — always with how many days it's based on." },
+    { id: "trends.flares", anchor: "trends.flares", text: "Rough stretches can be marked as flares, here or at the end of a check-in. They're shaded on your charts." },
+    { id: "trends.insights", anchor: "trends.insights", text: "When two things keep turning up together, it's noted here, always with how many days it's based on." },
     { id: "trends.insightCard", anchor: "trends.insightCard", text: "This is a pattern, not a cause. The line underneath shows how many days it rests on, so you can weigh it yourself." },
     { id: "trends.chart", anchor: "trends.chart", text: "All six measures, side by side. Higher is always better here, even for pain and anxiety." },
   ],
@@ -62,8 +62,8 @@ export const TIPS = {
   ],
   profile: [
     { id: "profile.notifications", anchor: "profile.notifications", text: "Reminders live here. Every one is optional, and you can quiet them whenever you need to." },
-    { id: "profile.tracking", anchor: "profile.tracking", text: "If you mostly track your body or your mind, this changes what I offer first. Nothing is ever hidden." },
-    { id: "profile.chronicle", anchor: "profile.chronicle", text: "Anything I've shared is kept here, in case you dismissed it before you were ready." },
+    { id: "profile.tracking", anchor: "profile.tracking", text: "If you mostly track your body or your mind, this changes which questions come first. Nothing is ever hidden." },
+    { id: "profile.chronicle", anchor: "profile.chronicle", text: "Past updates are kept here, in case you dismissed one before you were ready." },
     { id: "profile.tips", anchor: "profile.tips", text: "And if you'd ever like these little notes back, or the welcome again, this is where they live." },
   ],
 };
@@ -123,7 +123,7 @@ export const WELCOME_STEPS = [
   {
     id: "hello",
     title: "Welcome to Chronically",
-    body: "I'm Chronicle. I'll keep you company in a calm, private place to track life with a chronic illness — one day at a time.",
+    body: "A calm, private place to track life with a chronic illness, one day at a time.",
   },
   {
     id: "focus",
@@ -133,7 +133,7 @@ export const WELCOME_STEPS = [
   {
     id: "pace",
     title: "One thing at a time",
-    body: "There's nothing to set up. The first time you meet each part of the app, I'll leave a short note beside it — skip any you like.",
+    body: "There's nothing to set up. The first time you meet each part of the app, a short note appears beside it. Skip any you like.",
     note: "You can bring the notes back, or see this welcome again, from Profile.",
   },
 ];

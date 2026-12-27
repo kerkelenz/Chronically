@@ -1,8 +1,7 @@
-import { Linking, Platform, Pressable, Text } from "react-native";
+import { Linking, Platform, Text } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { Screen, Card, ListGroup, ListRow } from "../components/ui";
+import { Screen, BackButton, Card, ListGroup, ListRow } from "../components/ui";
 import { openLink } from "../lib/openLink";
 import { useTheme, textStyle } from "../theme/useTheme";
 import {
@@ -23,7 +22,7 @@ import {
 export default function SupportScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { c, radius, size, space } = useTheme();
+  const { c, space } = useTheme();
 
   const open = (r) => {
     if (r.kind === "url") return openLink(r.value);
@@ -39,17 +38,7 @@ export default function SupportScreen() {
 
   return (
     <Screen wash>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-        onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/profile"))}
-        style={({ pressed }) => ({
-          width: size.iconButton, height: size.iconButton, borderRadius: radius.round, backgroundColor: c.card,
-          alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1,
-        })}
-      >
-        <Ionicons name="chevron-back" size={22} color={c.ink} />
-      </Pressable>
+      <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/profile"))} />
 
       <Text accessibilityRole="header" style={[textStyle("title"), { color: c.ink }]}>{SUPPORT_TITLE}</Text>
       <Card>

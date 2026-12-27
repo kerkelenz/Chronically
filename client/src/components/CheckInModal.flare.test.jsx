@@ -58,7 +58,7 @@ describe("check-in: this is the start of a flare", () => {
     await openReview();
     expect(flareBox().checked).toBe(false);
     expect(flareBox().getAttribute("aria-describedby")).toBe("checkin-starts-flare-help");
-    expect(screen.getByText("I'll mark it from today. You can end it whenever it eases.")).toBeTruthy();
+    expect(screen.getByText("It's marked from today. You can end it whenever it eases.")).toBeTruthy();
   });
 
   it("left unchecked: only the check-in is saved", async () => {

@@ -219,7 +219,7 @@ function DashboardPage() {
     axios.get(`${API}/api/appointments`, { headers: h })
       .then((res) => setAppointments(res.data.appointments))
       .catch((err) => console.error("Error fetching appointments:", err));
-    // Chronicle's update card. Silent-fail by design: an announcement is a bonus.
+    // The What's new card. Silent-fail by design: an announcement is a bonus.
     axios.get(`${API}/api/announcements`, { headers: h })
       .then((res) => setAnnouncement(res.data.announcement || null))
       .catch(() => setAnnouncement(null));

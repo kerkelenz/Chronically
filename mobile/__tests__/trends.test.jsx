@@ -173,7 +173,7 @@ describe("Your flares", () => {
   test("with no flares: says where flares come from, and adding a past one is right there", async () => {
     await open();
     fireEvent.press(screen.getByRole("button", { name: "Your flares" }));
-    expect(await screen.findByText("When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.", {}, T)).toBeTruthy();
+    expect(await screen.findByText("When a flare starts, you can mark it here or at the end of a check-in. It's shaded on your charts.", {}, T)).toBeTruthy();
     fireEvent.press(screen.getByRole("button", { name: "Add a past flare" }));
     expect(await screen.findByText("Add a past flare", {}, T)).toBeTruthy();
   });
@@ -272,7 +272,7 @@ describe("patterns", () => {
     await open();
     expect(await screen.findByText("Keep checking in and patterns will show up here.", {}, T)).toBeTruthy();
     expect(screen.getByRole("header", { name: "Patterns" })).toBeTruthy();
-    expect(screen.UNSAFE_root.findAll((n) => n.type?.name === "ChronicleMark")).toHaveLength(0);
+    expect(screen.queryByText(/\bChronicle\b/)).toBeNull();
   });
 
   test("a card names its family above the headline", async () => {

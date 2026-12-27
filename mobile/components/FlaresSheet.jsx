@@ -179,7 +179,7 @@ export default function FlaresSheet({
         ) : null}
         {flares.length === 0 ? (
           <Text style={[textStyle("secondary"), { color: c.ink2 }]}>
-            When a flare starts, you can mark it here or at the end of a check-in. I&apos;ll shade it on your charts.
+            When a flare starts, you can mark it here or at the end of a check-in. It&apos;s shaded on your charts.
           </Text>
         ) : null}
         {past.length > 0 ? (

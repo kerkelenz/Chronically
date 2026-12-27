@@ -67,8 +67,6 @@ vi.mock("axios", () => ({
     }),
   },
 }));
-// the mascot, made findable: it must not appear on Trends
-vi.mock("../components/ChronicleMark", () => ({ default: () => <span data-testid="chronicle-mark" /> }));
 vi.mock("../utils/exportReport", () => ({ exportDoctorReport: vi.fn(async () => {}) }));
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ token: "t", user: { id: 1, username: "Megan" }, logout: vi.fn() }) }));
 
@@ -201,7 +199,7 @@ describe("Your flares", () => {
   it("with no flares: says where flares come from, and adding a past one is right there", async () => {
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Your flares" }));
-    expect(await screen.findByText("When a flare starts, you can mark it here or at the end of a check-in. I'll shade it on your charts.")).toBeTruthy();
+    expect(await screen.findByText("When a flare starts, you can mark it here or at the end of a check-in. It's shaded on your charts.")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Add a past flare" }));
     expect(await screen.findByLabelText("Started")).toBeTruthy();
   });
@@ -262,7 +260,7 @@ describe("patterns", () => {
     await open();
     expect(await screen.findByRole("heading", { name: "Patterns" })).toBeTruthy();
     expect(screen.getByText("Nothing yet")).toBeTruthy();
-    expect(screen.queryByTestId("chronicle-mark")).toBeNull();
+    expect(screen.queryByText(/\bChronicle\b/)).toBeNull();
   });
 
   it("a card names its family above the headline, and keeps its sample counts", async () => {
