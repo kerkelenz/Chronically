@@ -4,6 +4,7 @@ import { radius, size, space } from "../theme/tokens";
 import { useModal } from "./useModal";
 
 const headerButton = {
+  whiteSpace: "nowrap",
   minHeight: size.touch,
   minWidth: size.touch,
   padding: `0 ${space[1]}px`,
@@ -62,7 +63,7 @@ export default function Sheet({
           outline: "none",
         }}
       >
-        <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", padding: `${space[3]}px ${space[5]}px` }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(max-content, 1fr) auto minmax(max-content, 1fr)", columnGap: space[3], alignItems: "center", padding: `${space[3]}px ${space[5]}px` }}>
           <button type="button" onClick={onCancel} disabled={busy} style={{ ...headerButton, justifySelf: "start" }}>
             {cancelLabel}
           </button>

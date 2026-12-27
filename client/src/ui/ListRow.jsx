@@ -19,10 +19,12 @@ export function Chevron() {
  * (a metric dot on the check-in review). `disabled` turns the row off: not
  * pressable, exposed as disabled, label and value in ink2. `sublabelTone`
  * "caution" draws the sublabel in caution at 600 (low supply); "default" is ink2.
+ * `expanded` marks a row that opens something in place beneath it, and says
+ * whether it is open.
  */
 export default function ListRow({
   label, value, sublabel, onPress, href, chevron, trailing, destructive, first, accessibilityLabel, leading,
-  disabled = false, sublabelTone = "default",
+  disabled = false, sublabelTone = "default", expanded,
 }) {
   const labelColor = disabled ? c("ink2") : destructive ? c("destructive") : c("ink");
   const body = (
@@ -73,6 +75,7 @@ export default function ListRow({
         type="button"
         onClick={onPress}
         disabled={disabled}
+        aria-expanded={expanded}
         aria-label={accessibilityLabel}
         style={{ ...style, cursor: disabled ? "default" : "pointer" }}
       >

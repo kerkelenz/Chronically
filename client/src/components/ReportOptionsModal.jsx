@@ -1,5 +1,8 @@
 import { useState } from "react";
-import FormModal, { ModalFooter, labelClass } from "./FormModal";
+import { Sheet, OptionList, ListGroup, Button } from "../ui";
+import { InputRow, SwitchRow } from "./FormRows";
+import { c, textStyle } from "../theme/applyTheme";
+import { space } from "../theme/tokens";
 import { localToday } from "../utils/flareHelpers";
 import {
   REPORT_SECTIONS, SECTION_KEYS, RANGE_PRESETS, MAX_RANGE_DAYS,
@@ -7,17 +10,11 @@ import {
 } from "../utils/reportOptions";
 import { loadReportPrefs, saveReportPrefs } from "../utils/reportPrefs";
 
-const inputStyle = {
-  background: "rgba(255,255,255,0.15)",
-  border: "1px solid rgba(255,255,255,0.3)",
-  color: "white",
-  colorScheme: "dark",
-};
-
 // the two choices beyond the presets; their dates are never remembered
-const OTHER_CHOICES = [
-  { key: "since", label: "Since a date…" },
-  { key: "custom", label: "Custom dates…" },
+const RANGE_CHOICES = [
+  ...RANGE_PRESETS.map((p) => ({ value: p.key, label: p.label })),
+  { value: "since", label: "Since a date…" },
+  { value: "custom", label: "Custom dates…" },
 ];
 
 // Weather and notes live inside the daily health log, so they mean nothing
@@ -25,7 +22,7 @@ const OTHER_CHOICES = [
 const NEEDS_DAILY_LOG = ["weather", "notes"];
 
 /**
- * "Customize report": the dates and the sections, then Export. Opens on the
+ * "Doctor report": the dates and the sections, then Create report. Opens on the
  * remembered choice; the parent remounts it (via `key`) each time it opens so
  * it never shows a half-edited state from last time.
  */
@@ -83,105 +80,45 @@ export default function ReportOptionsModal({ open, onClose, onExport }) {
     });
   };
 
-  const dateField = (id, label, value, onChange, min) => (
-    <div className="flex-1 min-w-0">
-      <label htmlFor={id} className="block text-xs text-white/80 mb-1">{label}</label>
-      <input
-        id={id}
-        type="date"
-        value={value}
-        min={min}
-        max={today}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-        style={inputStyle}
-      />
-    </div>
-  );
-
-  const radio = (key, label) => (
-    <label key={key} htmlFor={`report-range-${key}`} className="flex items-center gap-2.5 cursor-pointer" style={{ minHeight: 44 }}>
-      <input
-        id={`report-range-${key}`}
-        type="radio"
-        name="report-range"
-        checked={choice === key}
-        onChange={() => setChoice(key)}
-        className="w-4 h-4 flex-shrink-0 accent-white cursor-pointer"
-      />
-      <span className="text-sm text-white/85">{label}</span>
-    </label>
+  const dateRow = (label, value, onChange, min, first) => (
+    <InputRow first={first} label={label} type="date" value={value} min={min} max={today} onChange={(e) => onChange(e.target.value)} />
   );
 
   return (
-    <FormModal
-      open={open}
-      onClose={onClose}
-      title="Customize report"
-      subtitle="Choose the dates and what to include."
-      footer={
-        <ModalFooter
-          onCancel={onClose}
-          onSave={handleExport}
-          saveLabel="Export"
-          canSave={!error}
-          error={error}
-        />
-      }
+    <Sheet
+      visible={open}
+      title="Doctor report"
+      onCancel={onClose}
+      onSave={handleExport}
+      saveLabel="Create report"
+      canSave={!error}
+      error={error || undefined}
     >
-      <fieldset className="mb-4">
-        <legend className={labelClass}>Dates</legend>
-        {RANGE_PRESETS.map((p) => radio(p.key, p.label))}
-        {radio(OTHER_CHOICES[0].key, OTHER_CHOICES[0].label)}
-        {choice === "since" && (
-          <div className="flex gap-3 pl-7 pb-2">
-            {dateField("report-since-from", "From", sinceFrom, setSinceFrom, earliest)}
-          </div>
-        )}
-        {radio(OTHER_CHOICES[1].key, OTHER_CHOICES[1].label)}
-        {choice === "custom" && (
-          <div className="flex gap-3 pl-7 pb-2">
-            {dateField("report-custom-from", "From", customFrom, setCustomFrom, earliest)}
-            {dateField("report-custom-to", "To", customTo, setCustomTo, isYmd(customFrom) ? customFrom : earliest)}
-          </div>
-        )}
-        <p className="text-xs text-white/80 mt-1" aria-live="polite">
-          {range ? describeRange(range) : ""}
-        </p>
-      </fieldset>
+      <OptionList label="Dates" options={RANGE_CHOICES} value={choice} onChange={setChoice} />
+      {choice === "since" ? <ListGroup>{dateRow("From", sinceFrom, setSinceFrom, earliest, true)}</ListGroup> : null}
+      {choice === "custom" ? (
+        <ListGroup>
+          {dateRow("From", customFrom, setCustomFrom, earliest, true)}
+          {dateRow("To", customTo, setCustomTo, isYmd(customFrom) ? customFrom : earliest)}
+        </ListGroup>
+      ) : null}
+      <p aria-live="polite" style={{ ...textStyle("footnote"), color: c("ink2"), margin: 0, paddingInline: space[7] }}>
+        {range ? describeRange(range) : ""}
+      </p>
 
-      <fieldset className="mb-2">
-        <legend className={labelClass}>Include</legend>
-        {REPORT_SECTIONS.map((s) => {
-          const disabled = NEEDS_DAILY_LOG.includes(s.key) && !sections.has("dailyLog");
-          return (
-            <label
-              key={s.key}
-              htmlFor={`report-section-${s.key}`}
-              className={`flex items-center gap-2.5 ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
-              style={{ minHeight: 44 }}
-            >
-              <input
-                id={`report-section-${s.key}`}
-                type="checkbox"
-                checked={sections.has(s.key)}
-                onChange={() => toggle(s.key)}
-                aria-disabled={disabled || undefined}
-                className="w-4 h-4 flex-shrink-0 accent-white cursor-pointer"
-              />
-              <span className="text-sm text-white/85">{s.label}</span>
-            </label>
-          );
-        })}
-        <button
-          type="button"
-          onClick={reset}
-          className="text-sm text-white/80 hover:text-white underline-offset-2 hover:underline transition-colors"
-          style={{ minHeight: 44 }}
-        >
-          Reset to default
-        </button>
-      </fieldset>
-    </FormModal>
+      <ListGroup label="Include">
+        {REPORT_SECTIONS.map((s, i) => (
+          <SwitchRow
+            key={s.key}
+            first={i === 0}
+            label={s.label}
+            value={sections.has(s.key)}
+            disabled={NEEDS_DAILY_LOG.includes(s.key) && !sections.has("dailyLog")}
+            onChange={() => toggle(s.key)}
+          />
+        ))}
+      </ListGroup>
+      <div><Button kind="text" label="Reset to default" onPress={reset} /></div>
+    </Sheet>
   );
 }

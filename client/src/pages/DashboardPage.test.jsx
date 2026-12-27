@@ -187,8 +187,8 @@ describe("doctor report", () => {
     await open();
     await userEvent.click(await screen.findByRole("button", { name: "Customize doctor report" }));
     await userEvent.click(screen.getByRole("radio", { name: "Last 90 days" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Observed patterns" }));
-    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("switch", { name: "Observed patterns" }));
+    await userEvent.click(screen.getByRole("button", { name: "Create report" }));
     expect(lastOptions()).toEqual({
       from: "2026-07-11", to: "2026-10-09", sections: SECTION_KEYS.filter((k) => k !== "patterns"),
     });

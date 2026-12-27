@@ -230,14 +230,14 @@ describe("doctor report", () => {
     const names = screen.getAllByRole("button").map((b) => b.textContent);
     expect(names.indexOf("Doctor report")).toBeGreaterThan(names.indexOf("Your flares"));
     await userEvent.click(screen.getByRole("button", { name: "Doctor report" }));
-    expect(await screen.findByRole("button", { name: "Export" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Create report" })).toBeTruthy();
     expect(exportDoctorReport).not.toHaveBeenCalled();
   });
 
   it("exporting from the dialog calls the export once, for this user", async () => {
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Doctor report" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Export" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Create report" }));
     await waitFor(() => expect(exportDoctorReport).toHaveBeenCalledTimes(1));
     expect(exportDoctorReport.mock.calls[0][0]).toMatchObject({ token: "t", username: "Megan" });
   });
@@ -247,7 +247,7 @@ describe("doctor report", () => {
     exportDoctorReport.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Doctor report" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Export" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Create report" }));
     const busy = await screen.findByRole("button", { name: "Doctor report, preparing…" });
     expect(busy.disabled).toBe(true);
     expect(within(busy).getByText("Preparing…")).toBeTruthy();

@@ -162,6 +162,7 @@ deliberate exceptions, each because one platform has no equivalent:
 - `Button` (mobile): `accessibilityRole`, for a button that opens a link.
   The web renders a real `<a>` instead.
 - `ListRow` (web): `href`, a row that is a link. Mobile navigates with `onPress`.
+- `ListRow`: `expanded`, for a row that opens content beneath it (Calendar on Visits). It tells a screen reader whether that content is showing.
 - `OptionList` (web): `onPreview`, so arrow keys move the choice without
   committing it. Mobile has no arrow keys.
 - `useModal` (web only): the focus trap, Escape and focus return behind

@@ -12,10 +12,12 @@ import { useTheme, textStyle } from "../../theme/useTheme";
  * (a metric dot on the check-in review). `disabled` turns the row off: not
  * pressable, exposed as disabled, label and value in ink2. `sublabelTone`
  * "caution" draws the sublabel in caution at 600 (low supply); "default" is ink2.
+ * `expanded` marks a row that opens something in place beneath it, and says
+ * whether it is open.
  */
 export default function ListRow({
   label, value, sublabel, onPress, chevron, trailing, destructive, first, accessibilityLabel, leading,
-  disabled = false, sublabelTone = "default",
+  disabled = false, sublabelTone = "default", expanded,
 }) {
   const { c, size, space } = useTheme();
   const labelColor = disabled ? c.ink2 : destructive ? c.destructive : c.ink;
@@ -66,7 +68,7 @@ export default function ListRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
+      accessibilityState={expanded === undefined ? { disabled } : { disabled, expanded }}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [style, pressed && !disabled && { backgroundColor: c.bg }]}

@@ -210,7 +210,7 @@ describe("doctor report", () => {
     track.mockClear();
     await open();
     fireEvent.press(screen.getByRole("button", { name: "Doctor report" }));
-    fireEvent.press(await screen.findByText("Export", {}, T));
+    fireEvent.press(await screen.findByText("Create report", {}, T));
     await waitFor(() => expect(mockExport).toHaveBeenCalledTimes(1));
     expect(mockExport.mock.calls[0][0]).toMatchObject({ username: "Megan" });
     await waitFor(() => expect(track.mock.calls.filter(([n]) => n === "report_exported")).toHaveLength(1));

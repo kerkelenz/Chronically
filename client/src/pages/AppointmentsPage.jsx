@@ -1,1271 +1,440 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
-import {
-  FiCalendar, FiPlus, FiEdit2, FiTrash2, FiX, FiMapPin, FiClock,
-  FiChevronLeft, FiChevronRight, FiDownload, FiFileText,
-} from "react-icons/fi";
 import { useAuth } from "../hooks/useAuth";
-import { useDoctorReport } from "../lib/useDoctorReport";
-import { prefsSummary } from "../utils/reportOptions";
-import { localToday } from "../utils/flareHelpers";
+import { Screen, LargeTitle, Card, ListGroup, ListRow, SectionHeading, Button } from "../ui";
+import { c, textStyle } from "../theme/applyTheme";
+import { radius, size, space } from "../theme/tokens";
+import { NextApptCard, ApptRow } from "../components/ApptCards";
+import ApptCalendar from "../components/ApptCalendar";
+import ApptDetailSheet from "../components/ApptDetailSheet";
+import ApptEditSheet from "../components/ApptEditSheet";
+import { PrepSheet, OutcomeSheet } from "../components/ApptNotesSheets";
+import DoctorsModal from "../components/DoctorsModal";
 import ReportOptionsModal from "../components/ReportOptionsModal";
 import TipsOverlay from "../components/TipsOverlay";
+import { useDoctorReport } from "../lib/useDoctorReport";
 import { useScreenTips } from "../lib/tipsStore";
-import PageHeader from "../components/PageHeader";
-import FormModal, { ModalFooter, labelClass, ConfirmDialog, PLUM, PLUM_TINT, SOFT_ERROR } from "../components/FormModal";
-import DoctorPicker from "../components/DoctorPicker";
-import DoctorsModal from "../components/DoctorsModal";
 import { isAlreadySaved, visitSummaryRange } from "../utils/doctorHelpers";
+import { prefsSummary } from "../utils/reportOptions";
+import { localToday } from "../utils/flareHelpers";
+import {
+  EMPTY_APPT_FORM, apptToForm, atNoon, awaitsOutcome, firstLine, formComplete, formToPayload,
+  formatApptTime, joinParts, splitAppointments, toDateOnly, toTimeOnly,
+} from "../lib/appointments";
 
-const EMPTY_FORM = {
-  doctorName:   "",
-  specialty:    "",
-  date:         "",
-  location:     "",
-  reason:       "",
-  notesBefore:  "",
-  notesAfter:   "",
-  followUpDate: "",
-  status:       "upcoming",
-};
+const LOAD_ERROR = "We couldn't load your appointments. Check your connection and try again.";
+const SAVE_ERROR = "Couldn't save that. Please try again.";
+const DELETE_ERROR = "Couldn't delete that. Please try again.";
+const REPORT_ERROR = "Failed to prepare report. Please try again.";
 
-const formatApptDate = (dateStr) => {
-  if (!dateStr) return "";
-  const d = new Date(dateStr);
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-};
+const text = (name, color, extra) => ({ ...textStyle(name), color: c(color), margin: 0, ...extra });
+const stack = (gap) => ({ display: "flex", flexDirection: "column", gap });
 
-const formatApptTime = (dateStr) => {
-  if (!dateStr) return "";
-  const d = new Date(dateStr);
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-};
+function AddButton({ onPress }) {
+  return (
+    <button
+      type="button"
+      onClick={onPress}
+      aria-label="Add an appointment"
+      style={{
+        width: size.iconButton, height: size.iconButton, borderRadius: radius.round, border: "none",
+        background: c("accentSoft"), color: c("accent"), cursor: "pointer",
+        display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+      }}
+    >
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 2v12M2 8h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    </button>
+  );
+}
 
-const toDateTimeLocal = (isoStr) => {
-  if (!isoStr) return "";
-  const d = new Date(isoStr);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-
-const toDateOnly = (isoStr) => {
-  if (!isoStr) return "";
-  const d = new Date(isoStr);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
-
-const dotColor = (status) => {
-  if (status === "completed") return "#A9D8B4";
-  if (status === "cancelled") return "rgba(255,255,255,0.3)";
-  return "white";
-};
-
-const inputStyle = {
-  background: "rgba(255,255,255,0.15)",
-  border: "1px solid rgba(255,255,255,0.3)",
-  color: "white",
-};
-
-const DAY_HEADERS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-
-function AppointmentsPage() {
+export default function AppointmentsPage() {
   const { token, user } = useAuth();
-  const [appointments, setAppointments] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
-  const [cancelConfirmId, setCancelConfirmId] = useState(null);
-  const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const {
     exporting, exportError, customizeOpen, openCustomize, closeCustomize, customizeKey, reportPrefs, exportWith,
   } = useDoctorReport({ token, username: user?.username });
-  // which card's "Summary for this visit" is being prepared, so only it says so
-  const [summaryApptId, setSummaryApptId] = useState(null);
 
-  // Visit lifecycle sheets (prep / outcome)
-  const [prepFor, setPrepFor] = useState(null);
-  const [prepText, setPrepText] = useState("");
-  const [outcomeFor, setOutcomeFor] = useState(null);
-  const [outcomeText, setOutcomeText] = useState("");
-  const [outcomeDate, setOutcomeDate] = useState("");
-  const [savingLifecycle, setSavingLifecycle] = useState(false);
+  const [appointments, setAppointments] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retrying, setRetrying] = useState(false);
 
-  // Saved doctors + the names found in past appointments, used to fill the form
-  // faster. Fetched the first time a form opens and cached for the page's life;
-  // a failure leaves this empty and the form behaves exactly as it always did.
+  // saved doctors, and the names found in past appointments
   const [doctors, setDoctors] = useState([]);
-  const [doctorsLoaded, setDoctorsLoaded] = useState(false);
-  const [showDoctors, setShowDoctors] = useState(false);
-  const [saveDoctorChecked, setSaveDoctorChecked] = useState(true);
+  const [doctorsError, setDoctorsError] = useState(false);
 
-  const [calendarMonth, setCalendarMonth] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(null);
-  const [popoverAppointment, setPopoverAppointment] = useState(null);
+  // what is open: { kind: "detail" | "form" | "prep" | "outcome" | "doctors", … }
+  const [sheet, setSheet] = useState(null);
+  const [form, setForm] = useState(EMPTY_APPT_FORM);
+  const [saveDoctor, setSaveDoctor] = useState(true);
 
-  const tips = useScreenTips("appointments", {
-    blocked: loading || showModal || prepFor !== null || outcomeFor !== null || showDoctors ||
-      customizeOpen || cancelConfirmId !== null || deleteConfirmId !== null,
-  });
+  // one change at a time, named so the control that started it says so; its
+  // failure is shown in the sheet it was made from
+  const [busy, setBusy] = useState(null);
+  const busyRef = useRef(false);
+  const [sheetError, setSheetError] = useState("");
+  const [notice, setNotice] = useState("");
+  // where the running or last export was started: "report", "card", or a detail sheet
+  const [exportFrom, setExportFrom] = useState(null);
 
-  const hdrs = { Authorization: `Bearer ${token}` };
+  const api = useCallback(
+    (method, path, data) => axios[method](
+      `${import.meta.env.VITE_API_URL}${path}`,
+      ...(data === undefined ? [] : [data]),
+      { headers: { Authorization: `Bearer ${token}` } },
+    ),
+    [token],
+  );
 
-  const fetchAppointments = async () => {
+  // ── Loading ───────────────────────────────────────────────────────────────
+
+  // never throws: a change that saved must not read as failed because the
+  // list after it didn't load
+  const fetchAppointments = useCallback(async () => {
     try {
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/appointments`, { headers: hdrs });
-      setAppointments(res.data.appointments);
+      const res = await api("get", "/api/appointments");
+      setAppointments(res.data.appointments || []);
+      setLoaded(true);
+      setLoadError(false);
     } catch (err) {
       console.error("Failed to fetch appointments:", err);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
-  };
+  }, [api]);
 
-  // Suggestions are a convenience, so this fails silently: no banner, no retry,
-  // no blocked form. The picker simply renders nothing.
-  const fetchDoctors = async () => {
+  // A convenience for the form, so its failure is only said in My doctors
+  const fetchDoctors = useCallback(async () => {
     try {
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/doctors`, { headers: hdrs });
+      const res = await api("get", "/api/doctors");
       setDoctors(res.data.doctors || []);
+      setDoctorsError(false);
     } catch (err) {
       console.error("Failed to fetch doctors:", err);
-    } finally {
-      setDoctorsLoaded(true);
+      setDoctorsError(true);
     }
-  };
-
-  const ensureDoctors = () => {
-    if (!doctorsLoaded) fetchDoctors();
-  };
+  }, [api]);
 
   useEffect(() => {
-    if (token) fetchAppointments();
-  }, [token]);
+    if (!token) return;
+    const load = async () => { await Promise.all([fetchAppointments(), fetchDoctors()]); };
+    load();
+  }, [token, fetchAppointments, fetchDoctors]);
 
-  const prevMonth = () => {
-    setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1));
-    setSelectedDate(null);
-    setPopoverAppointment(null);
+  const retry = async () => {
+    setRetrying(true);
+    await Promise.all([fetchAppointments(), fetchDoctors()]);
+    setRetrying(false);
   };
 
-  const nextMonth = () => {
-    setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1));
-    setSelectedDate(null);
-    setPopoverAppointment(null);
+  // ── Opening and closing ───────────────────────────────────────────────────
+
+  const open = (next) => {
+    setSheetError("");
+    setNotice("");
+    setSheet(next);
   };
+  const close = () => { if (!busyRef.current) setSheet(null); };
 
-  const buildCalendarDays = () => {
-    const year = calendarMonth.getFullYear();
-    const month = calendarMonth.getMonth();
-    const firstDay = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const daysInPrevMonth = new Date(year, month, 0).getDate();
-    const days = [];
-
-    for (let i = firstDay - 1; i >= 0; i--) {
-      days.push({ day: daysInPrevMonth - i, currentMonth: false, date: null });
-    }
-    for (let i = 1; i <= daysInMonth; i++) {
-      const date = new Date(year, month, i);
-      const dateStr = date.toLocaleDateString("en-CA");
-      const appts = appointments.filter(
-        (a) => new Date(a.date).toLocaleDateString("en-CA") === dateStr,
-      );
-      days.push({ day: i, currentMonth: true, date: dateStr, appointments: appts });
-    }
-    const remaining = 42 - days.length;
-    for (let i = 1; i <= remaining; i++) {
-      days.push({ day: i, currentMonth: false, date: null });
-    }
-    return days;
-  };
-
-  const handleDayClick = (dayObj) => {
-    if (!dayObj.currentMonth || !dayObj.appointments || dayObj.appointments.length === 0) {
-      setSelectedDate(null);
-      setPopoverAppointment(null);
-      return;
-    }
-    setSelectedDate(dayObj.date);
-    setPopoverAppointment(dayObj.appointments[0]);
-  };
-
-  const openAdd = () => {
-    setEditingId(null);
-    setForm(EMPTY_FORM);
+  const openForm = (values, id = null) => {
+    setForm({ ...EMPTY_APPT_FORM, ...values });
     // the unchecked state is deliberately not remembered between forms — each
     // appointment asks again, and the answer defaults to yes
-    setSaveDoctorChecked(true);
-    ensureDoctors();
-    setShowModal(true);
+    setSaveDoctor(true);
+    open({ kind: "form", id });
   };
+  const openAdd = (day = "") => openForm({ day });
+  const openDetail = (appt) => open({ kind: "detail", id: appt.id });
+  const openPrep = (appt) => open({ kind: "prep", appt });
+  const openOutcome = (appt) => open({ kind: "outcome", appt });
+  const scheduleFollowUp = (appt) => openForm({
+    doctorName: appt.doctorName || "",
+    specialty: appt.specialty || "",
+    location: appt.location || "",
+    day: toDateOnly(appt.followUpDate),
+    time: toTimeOnly(appt.followUpDate),
+  });
 
-  const openEdit = (appt) => {
-    setEditingId(appt.id);
-    setForm({
-      doctorName:   appt.doctorName   || "",
-      specialty:    appt.specialty    || "",
-      date:         toDateTimeLocal(appt.date),
-      location:     appt.location     || "",
-      reason:       appt.reason       || "",
-      notesBefore:  appt.notesBefore  || "",
-      notesAfter:   appt.notesAfter   || "",
-      followUpDate: toDateOnly(appt.followUpDate),
-      status:       appt.status       || "upcoming",
-    });
-    ensureDoctors();
-    setShowModal(true);
-  };
+  // ── Saving ────────────────────────────────────────────────────────────────
 
-  const closeModal = () => {
-    setShowModal(false);
-    setEditingId(null);
-    setForm(EMPTY_FORM);
-  };
-
-  const handleSave = async () => {
-    if (!form.doctorName.trim() || !form.date) return;
-    setSaving(true);
+  /** Runs one change, then reloads the list. → whether it worked. */
+  const change = async (key, request, failure = SAVE_ERROR) => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    setBusy(key);
+    setSheetError("");
     try {
-      const payload = {
-        ...form,
-        date: new Date(form.date).toISOString(),
-        followUpDate: form.followUpDate ? new Date(form.followUpDate + "T12:00:00").toISOString() : null,
-      };
-      if (editingId) {
-        await axios.put(`${import.meta.env.VITE_API_URL}/api/appointments/${editingId}`, payload, { headers: hdrs });
-      } else {
-        await axios.post(`${import.meta.env.VITE_API_URL}/api/appointments`, payload, { headers: hdrs });
-        // Deliberately after the appointment and outside its try: the
-        // appointment is what the user asked for, and failing to remember the
-        // doctor must never lose it or show an error over it.
-        if (saveDoctorChecked && !isAlreadySaved(doctors, form.doctorName)) {
-          try {
-            await axios.post(
-              `${import.meta.env.VITE_API_URL}/api/doctors`,
-              { name: form.doctorName, specialty: form.specialty, location: form.location },
-              { headers: hdrs },
-            );
-            await fetchDoctors();
-          } catch (err) {
-            console.error("Failed to save doctor:", err);
-          }
+      await request();
+      await fetchAppointments();
+      return true;
+    } catch (err) {
+      console.error(`Appointment ${key} failed:`, err);
+      setSheetError(failure);
+      return false;
+    } finally {
+      busyRef.current = false;
+      setBusy(null);
+    }
+  };
+  const put = (appt, fields) => api("put", `/api/appointments/${appt.id}`, { ...appt, ...fields });
+
+  const saveForm = async () => {
+    if (!formComplete(form)) return;
+    let doctorFailed = false;
+    const ok = await change("save", async () => {
+      if (sheet.id) {
+        await api("put", `/api/appointments/${sheet.id}`, formToPayload(form));
+        return;
+      }
+      await api("post", "/api/appointments", formToPayload(form));
+      // Deliberately after the appointment and in its own try: the appointment
+      // is what the user asked for, and failing to remember the doctor must
+      // never lose it or read as if it had failed.
+      if (saveDoctor && !isAlreadySaved(doctors, form.doctorName)) {
+        try {
+          await api("post", "/api/doctors", { name: form.doctorName, specialty: form.specialty, location: form.location });
+          await fetchDoctors();
+        } catch (err) {
+          console.error("Failed to save doctor:", err);
+          doctorFailed = true;
         }
       }
-      await fetchAppointments();
-      closeModal();
-    } catch (err) {
-      console.error("Failed to save appointment:", err);
-    } finally {
-      setSaving(false);
+    });
+    if (!ok) return;
+    setSheet(null);
+    if (doctorFailed) {
+      setNotice(`Your appointment is saved. We couldn't add ${form.doctorName.trim()} to your doctors; you can do that from My doctors.`);
     }
   };
 
-  const handleCancel = async (id) => {
-    try {
-      const appt = appointments.find((a) => a.id === id);
-      await axios.put(
-        `${import.meta.env.VITE_API_URL}/api/appointments/${id}`,
-        { ...appt, status: "cancelled" },
-        { headers: hdrs },
-      );
-      await fetchAppointments();
-    } catch (err) {
-      console.error("Failed to cancel appointment:", err);
-    } finally {
-      setCancelConfirmId(null);
-    }
+  const savePrep = async (notesBefore) => {
+    if (await change("save", () => put(sheet.appt, { notesBefore }))) setSheet(null);
   };
 
-  const handleDelete = async (id) => {
-    try {
-      await axios.delete(`${import.meta.env.VITE_API_URL}/api/appointments/${id}`, { headers: hdrs });
-      await fetchAppointments();
-      closeModal();
-    } catch (err) {
-      console.error("Failed to delete appointment:", err);
-    } finally {
-      setDeleteConfirmId(null);
-    }
-  };
-
-  // A report covering exactly the stretch since this doctor last saw them
-  const exportVisitSummary = (appt) => {
-    const { from, to, heading } = visitSummaryRange(appt, appointments, localToday());
-    setSummaryApptId(appt.id);
-    // the visit summary has its own range and heading; clear its label after
-    exportWith({ from, to, heading }).finally(() => setSummaryApptId(null));
-  };
-
-  const summaryButton = (appt) => (
-    <button
-      onClick={() => exportVisitSummary(appt)}
-      disabled={exporting}
-      className="flex items-center gap-1.5 px-3 text-xs transition-all duration-200 hover:opacity-80 underline"
-      style={{ color: "var(--text-secondary)", minHeight: 44 }}
-      aria-label={`Summary for your visit with ${appt.doctorName}`}
-    >
-      <FiFileText size={11} />
-      {exporting && summaryApptId === appt.id ? "Preparing..." : "Summary for this visit"}
-    </button>
-  );
-
-  // ── Visit lifecycle (prep / outcome / follow-up) ──────────────────────────
-
-  const openPrep = (appt) => {
-    setPrepFor(appt);
-    setPrepText(appt.notesBefore || "");
-  };
-
-  const savePrep = async () => {
-    if (!prepFor) return;
-    setSavingLifecycle(true);
-    try {
-      await axios.put(
-        `${import.meta.env.VITE_API_URL}/api/appointments/${prepFor.id}`,
-        { ...prepFor, notesBefore: prepText },
-        { headers: hdrs },
-      );
-      await fetchAppointments();
-      setPrepFor(null);
-    } catch (err) {
-      console.error("Failed to save prep notes:", err);
-    } finally {
-      setSavingLifecycle(false);
-    }
-  };
-
-  const openOutcome = (appt) => {
-    setOutcomeFor(appt);
-    setOutcomeText(appt.notesAfter || "");
-    setOutcomeDate(toDateOnly(appt.followUpDate));
+  const saveOutcome = async (notesAfter, followUp) => {
+    const { appt } = sheet;
+    const ok = await change("save", () => put(appt, {
+      // saving how an appointment went is what marks it done; a completed or
+      // cancelled one keeps its status
+      status: appt.status === "upcoming" ? "completed" : appt.status,
+      notesAfter,
+      followUpDate: followUp ? atNoon(followUp).toISOString() : null,
+    }));
+    if (ok) setSheet(null);
   };
 
   const markCompleted = async (appt) => {
-    try {
-      await axios.put(
-        `${import.meta.env.VITE_API_URL}/api/appointments/${appt.id}`,
-        { ...appt, status: "completed" },
-        { headers: hdrs },
-      );
-      await fetchAppointments();
+    if (await change("complete", () => put(appt, { status: "completed" }))) {
       openOutcome({ ...appt, status: "completed" });
-    } catch (err) {
-      console.error("Failed to complete appointment:", err);
     }
   };
 
-  const saveOutcome = async () => {
-    if (!outcomeFor) return;
-    setSavingLifecycle(true);
-    try {
-      await axios.put(
-        `${import.meta.env.VITE_API_URL}/api/appointments/${outcomeFor.id}`,
-        {
-          ...outcomeFor,
-          // saving how a visit went is what marks it done; a completed or
-          // cancelled one keeps its status
-          status: outcomeFor.status === "upcoming" ? "completed" : outcomeFor.status,
-          notesAfter: outcomeText,
-          followUpDate: outcomeDate ? new Date(outcomeDate + "T12:00:00").toISOString() : null,
-        },
-        { headers: hdrs },
-      );
-      await fetchAppointments();
-      setOutcomeFor(null);
-    } catch (err) {
-      console.error("Failed to save visit notes:", err);
-    } finally {
-      setSavingLifecycle(false);
-    }
+  const remove = async (appt) => {
+    if (await change("delete", () => api("delete", `/api/appointments/${appt.id}`), DELETE_ERROR)) setSheet(null);
   };
 
-  const scheduleFollowUp = (appt) => {
-    setEditingId(null);
-    setForm({
-      ...EMPTY_FORM,
-      doctorName: appt.doctorName || "",
-      specialty: appt.specialty || "",
-      location: appt.location || "",
-      date: toDateTimeLocal(appt.followUpDate),
-    });
-    setShowModal(true);
+  // A report covering exactly the stretch since this doctor last saw them
+  const exportSummary = (appt, from) => {
+    const range = visitSummaryRange(appt, appointments, localToday());
+    setExportFrom(from);
+    exportWith({ from: range.from, to: range.to, heading: range.heading });
   };
 
-  const todayStr = new Date().toLocaleDateString("en-CA");
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
-  const upcoming = appointments
-    .filter((a) => a.status === "upcoming" && new Date(a.date) >= todayStart)
-    .sort((a, b) => new Date(a.date) - new Date(b.date));
-  const past = appointments
-    .filter((a) => a.status !== "upcoming" || new Date(a.date) < todayStart)
-    .sort((a, b) => new Date(b.date) - new Date(a.date));
+  const tips = useScreenTips("appointments", { blocked: loading || loadError || sheet !== null || customizeOpen });
 
-  // the soonest upcoming appointment gets the "export a report to bring" nudge
-  const soonestUpcomingId = upcoming.length > 0 ? upcoming[0].id : null;
-  // the after-visit tip points at the first past visit still waiting on an answer or notes
-  const tipAfterVisitId = past.find((a) => a.status === "upcoming" || (a.status === "completed" && !a.notesAfter))?.id ?? null;
+  // ── Derived ───────────────────────────────────────────────────────────────
 
-  const calendarDays = loading ? [] : buildCalendarDays();
+  const { upcoming, past } = splitAppointments(appointments);
+  const [next, ...later] = upcoming;
+  // the after-visit tip points at the first past appointment still waiting on an answer or notes
+  const tipAfterVisitId = past.find(awaitsOutcome)?.id ?? null;
+  const detail = sheet?.kind === "detail" ? appointments.find((a) => a.id === sheet.id) : null;
+  const savedCount = doctors.filter((d) => d.saved).length;
+  const timeLine = (a) => joinParts(a.specialty, formatApptTime(a.date));
+  const summaryBusy = (from) => exporting && exportFrom === from;
+  const errorFor = (from) => (exportError && exportFrom === from ? REPORT_ERROR : "");
 
   return (
-    <div
-      className="min-h-screen"
-      style={{
-        background: "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
-        position: "relative",
-        overflowX: "hidden",
-      }}
-    >
-      {/* Background blobs */}
-      <div className="absolute rounded-full opacity-20" style={{ width: "300px", height: "300px", background: "#5C4E8A", filter: "blur(80px)", top: "-50px", left: "-100px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "250px", height: "250px", background: "#DEC8DA", filter: "blur(70px)", top: "200px", right: "-80px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "280px", height: "280px", background: "#9B8EC4", filter: "blur(75px)", bottom: "300px", left: "-50px", pointerEvents: "none" }} />
-      <div className="absolute rounded-full opacity-20" style={{ width: "200px", height: "200px", background: "#C4A8C0", filter: "blur(60px)", bottom: "100px", right: "-30px", pointerEvents: "none" }} />
+    <Screen wash>
+      <LargeTitle title="Visits" trailing={<span data-tip="appts.add"><AddButton onPress={() => openAdd()} /></span>} />
 
-      {/* Header */}
-      <div className="relative z-20">
-        <PageHeader
-          title="Appointments"
-          actions={
-            <>
-              <button
-                data-tip="appts.doctors"
-                onClick={() => { ensureDoctors(); setShowDoctors(true); }}
-                className="text-sm text-white/80 hover:text-white transition-colors"
-              >
-                My doctors
-              </button>
-              <button
-                data-tip="appts.add"
-                onClick={openAdd}
-                className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 hover:opacity-90"
-                style={{ background: "rgba(255,255,255,0.25)", color: "white", border: "1px solid rgba(255,255,255,0.4)" }}
-              >
-                <FiPlus size={14} />
-                Add
-              </button>
-            </>
-          }
-        />
-      </div>
+      {notice ? (
+        <Card><p role="alert" style={text("secondary", "caution", { fontWeight: 600 })}>{notice}</p></Card>
+      ) : null}
 
-      {/* Main content */}
-      <div
-        className="relative z-10 p-6 pb-24 flex flex-col gap-6"
-        style={{ maxWidth: "1024px", margin: "0 auto" }}
-      >
-        {loading ? (
-          <div className="flex flex-col items-center justify-center py-10 gap-3 rounded-2xl surface-panel">
-            <div
-              className="w-8 h-8 rounded-full border-2 animate-spin"
-              style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }}
+      {loading ? (
+        <Card><p role="status" style={text("secondary", "ink2")}>Loading…</p></Card>
+      ) : (
+        <>
+          {loadError ? (
+            <Card style={stack(space[5])}>
+              <p style={text("secondary", "ink3")}>{LOAD_ERROR}</p>
+              <div><Button kind="soft" label="Try again" busy={retrying} busyLabel="Loading…" onPress={retry} /></div>
+            </Card>
+          ) : null}
+
+          {next ? (
+            <NextApptCard
+              appt={next}
+              onOpen={() => openDetail(next)}
+              onPrep={() => openPrep(next)}
+              onSummary={() => exportSummary(next, "card")}
+              summaryBusy={summaryBusy("card")}
+              summaryDisabled={exporting}
+              error={errorFor("card")}
             />
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>Loading...</p>
-          </div>
-        ) : (
-          <>
-            {/* Calendar */}
-            <div
-              className="rounded-2xl p-4 surface-panel"
-            >
-              {/* Month nav */}
-              <div className="flex justify-between items-center mb-4">
-                <button aria-label="Previous month"
-                  onClick={prevMonth}
-                  className="p-1.5 rounded-full transition-all duration-200 hover:opacity-70"
-                  style={{ background: "rgba(255,255,255,0.15)" }}
-                >
-                  <FiChevronLeft size={16} color="white" />
-                </button>
-                <p className="text-sm font-medium" style={{ color: "white" }}>
-                  {calendarMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-                </p>
-                <button aria-label="Next month"
-                  onClick={nextMonth}
-                  className="p-1.5 rounded-full transition-all duration-200 hover:opacity-70"
-                  style={{ background: "rgba(255,255,255,0.15)" }}
-                >
-                  <FiChevronRight size={16} color="white" />
-                </button>
-              </div>
+          ) : loaded ? (
+            <Card style={stack(space[5])}>
+              {appointments.length === 0 ? (
+                <div style={stack(space[1])}>
+                  <p style={text("cardTitle", "ink")}>No appointments yet</p>
+                  <p style={text("secondary", "ink3")}>Track your doctor visits and upcoming appointments</p>
+                </div>
+              ) : (
+                <p style={text("secondary", "ink3")}>No upcoming appointments</p>
+              )}
+              <div><Button kind="soft" label="Add an appointment" onPress={() => openAdd()} /></div>
+            </Card>
+          ) : null}
 
-              {/* Day headers */}
-              <div className="grid grid-cols-7 mb-1">
-                {DAY_HEADERS.map((d) => (
-                  <div key={d} className="flex justify-center">
-                    <span className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>{d}</span>
+          {later.length > 0 ? (
+            <>
+              <SectionHeading title="Coming up" />
+              <ListGroup>
+                {later.map((a, i) => (
+                  <ApptRow key={a.id} appt={a} first={i === 0} sublabel={timeLine(a)} onPress={() => openDetail(a)} />
+                ))}
+              </ListGroup>
+            </>
+          ) : null}
+
+          {past.length > 0 ? (
+            <>
+              <SectionHeading title="Past" />
+              <ListGroup>
+                {past.map((a, i) => (
+                  <div key={a.id}>
+                    <ApptRow
+                      appt={a}
+                      past
+                      first={i === 0}
+                      sublabel={a.status === "cancelled" ? a.specialty : firstLine(a.notesAfter) || a.specialty}
+                      value={a.status === "cancelled" ? "Cancelled" : undefined}
+                      onPress={() => openDetail(a)}
+                    />
+                    {awaitsOutcome(a) ? (
+                      <div
+                        data-tip={a.id === tipAfterVisitId ? "appts.afterVisit" : undefined}
+                        style={{ padding: `0 ${space[7]}px ${space[6]}px` }}
+                      >
+                        <Button
+                          kind="soft"
+                          fill
+                          label={a.notesAfter ? "Edit what happened" : "Add what happened"}
+                          accessibilityLabel={`${a.notesAfter ? "Edit" : "Add"} what happened with ${a.doctorName}`}
+                          onPress={() => openOutcome(a)}
+                        />
+                      </div>
+                    ) : null}
                   </div>
                 ))}
+              </ListGroup>
+            </>
+          ) : null}
+
+          {appointments.length > 0 ? <ApptCalendar appointments={appointments} onOpen={openDetail} onAdd={openAdd} /> : null}
+
+          <SectionHeading title="More" />
+          <div style={stack(space[2])}>
+            <ListGroup>
+              <div data-tip="appts.doctors">
+                <ListRow
+                  first
+                  label="My doctors"
+                  value={savedCount > 0 ? `${savedCount} saved` : undefined}
+                  chevron
+                  onPress={() => open({ kind: "doctors" })}
+                />
               </div>
-
-              {/* Day cells */}
-              <div className="grid grid-cols-7 gap-y-1">
-                {calendarDays.map((dayObj, idx) => {
-                  const isToday = dayObj.currentMonth && dayObj.date === todayStr;
-                  const isSelected = dayObj.currentMonth && dayObj.date === selectedDate;
-                  const hasAppts = dayObj.currentMonth && dayObj.appointments && dayObj.appointments.length > 0;
-
-                  return (
-                    <button
-                      key={idx}
-                      onClick={() => handleDayClick(dayObj)}
-                      className="flex flex-col items-center py-1 rounded-xl transition-all duration-150"
-                      style={{
-                        background: isSelected ? "rgba(255,255,255,0.9)" : isToday ? "rgba(255,255,255,0.2)" : "transparent",
-                        cursor: hasAppts ? "pointer" : dayObj.currentMonth ? "default" : "default",
-                      }}
-                    >
-                      <span
-                        className="text-xs leading-none"
-                        style={{
-                          color: isSelected
-                            ? "#7C6BAE"
-                            : dayObj.currentMonth
-                            ? "white"
-                            : "rgba(255,255,255,0.25)",
-                          fontWeight: isToday || isSelected ? "600" : "400",
-                        }}
-                      >
-                        {dayObj.day}
-                      </span>
-                      {hasAppts && (
-                        <div className="flex gap-0.5 mt-0.5">
-                          {dayObj.appointments.slice(0, 3).map((a, i) => (
-                            <div
-                              key={i}
-                              className="w-1.5 h-1.5 rounded-full"
-                              style={{ background: isSelected ? "#7C6BAE" : dotColor(a.status) }}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Doctor report card */}
-            <div
-              data-tip="appts.report"
-              className="rounded-2xl p-5 flex flex-col gap-2 surface-panel"
-            >
-              <p className="text-white font-medium text-sm">Doctor Report</p>
-              <p className="text-white/80 text-xs leading-relaxed">
-                Export a PDF summary of health metrics, medications, adherence and
-                appointments, designed to bring to your next visit.
-              </p>
-              <div className="mt-1 flex items-center gap-1 flex-wrap">
-                <button
-                  onClick={() => exportWith()}
+              <div data-tip="appts.report">
+                <ListRow
+                  label="Doctor report"
+                  sublabel={(reportPrefs && prefsSummary(reportPrefs)) || undefined}
+                  value={summaryBusy("report") ? "Preparing…" : undefined}
+                  chevron
                   disabled={exporting}
-                  className="px-4 py-2 rounded-full bg-white text-sm font-medium flex items-center gap-2 hover:scale-105 transition-all duration-200"
-                  style={{ color: "#7C6BAE" }}
-                >
-                  {exporting ? "Preparing..." : <><FiDownload size={14} /> Export PDF Report</>}
-                </button>
-                <button
-                  type="button"
-                  onClick={openCustomize}
-                  disabled={exporting}
-                  aria-label="Customize doctor report"
-                  className="px-3 text-sm text-white/80 hover:text-white hover:underline transition-colors"
-                  style={{ minHeight: 44 }}
-                >
-                  Customize
-                </button>
-              </div>
-              {prefsSummary(reportPrefs) && (
-                <p className="text-xs text-white/80">{prefsSummary(reportPrefs)}</p>
-              )}
-              {exportError && (
-                <p className="text-xs" style={{ color: SOFT_ERROR }}>
-                  Failed to prepare report. Please try again.
-                </p>
-              )}
-            </div>
-
-            {/* Popover */}
-            {popoverAppointment && selectedDate && (() => {
-              const dayAppts = appointments.filter(
-                (a) => new Date(a.date).toLocaleDateString("en-CA") === selectedDate,
-              );
-              const extra = dayAppts.length - 1;
-              return (
-                <div
-                  className="rounded-2xl p-4 surface-panel"
-                >
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex flex-col gap-0.5 flex-1 min-w-0 pr-2">
-                      <p className="text-sm font-medium" style={{ color: "white" }}>
-                        {popoverAppointment.doctorName}
-                      </p>
-                      {popoverAppointment.specialty && (
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                          {popoverAppointment.specialty}
-                        </p>
-                      )}
-                    </div>
-                    <button aria-label="Close"
-                      onClick={() => { setPopoverAppointment(null); setSelectedDate(null); }}
-                      className="flex-shrink-0 p-1 rounded-full hover:opacity-70 transition-opacity"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
-                      <FiX size={14} />
-                    </button>
-                  </div>
-
-                  <p className={labelClass}>
-                    {formatApptDate(popoverAppointment.date)} at {formatApptTime(popoverAppointment.date)}
-                  </p>
-                  {popoverAppointment.location && (
-                    <p className="text-xs flex items-center gap-1" style={{ color: "var(--text-secondary)" }}>
-                      <FiMapPin size={11} />
-                      {popoverAppointment.location}
-                    </p>
-                  )}
-                  {popoverAppointment.reason && (
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      Reason: {popoverAppointment.reason}
-                    </p>
-                  )}
-                  {popoverAppointment.notesBefore && (
-                    <div className="mt-1">
-                      <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-secondary)" }}>Before</p>
-                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{popoverAppointment.notesBefore}</p>
-                    </div>
-                  )}
-                  {popoverAppointment.notesAfter && (
-                    <div className="mt-1">
-                      <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-secondary)" }}>After</p>
-                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{popoverAppointment.notesAfter}</p>
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between mt-2">
-                    <span
-                      className="text-xs px-2 py-0.5 rounded-full"
-                      style={{
-                        background:
-                          popoverAppointment.status === "completed"
-                            ? "rgba(140,220,160,0.28)"
-                            : popoverAppointment.status === "cancelled"
-                            ? "rgba(255,255,255,0.15)"
-                            : "rgba(124,107,174,0.4)",
-                        color: "white",
-                      }}
-                    >
-                      {popoverAppointment.status.charAt(0).toUpperCase() + popoverAppointment.status.slice(1)}
-                    </span>
-                    {extra > 0 && (
-                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                        and {extra} more
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Appointment lists */}
-            {appointments.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 px-5 gap-4 rounded-2xl surface-panel">
-                <div
-                  className="w-14 h-14 rounded-full flex items-center justify-center"
-                  style={{ background: "rgba(255,255,255,0.2)" }}
-                >
-                  <FiCalendar size={24} color="white" />
-                </div>
-                <div className="text-center flex flex-col gap-1">
-                  <p className="text-base font-medium" style={{ color: "white" }}>No appointments yet</p>
-                  <p className="text-sm" style={{ color: "var(--text-secondary)" }}>Track your doctor visits and upcoming appointments</p>
-                </div>
-                <button
-                  onClick={openAdd}
-                  className="px-6 py-2.5 rounded-full text-sm font-medium transition-all duration-200 hover:opacity-90"
-                  style={{ background: "rgba(255,255,255,0.25)", color: "white", border: "1px solid rgba(255,255,255,0.4)" }}
-                >
-                  Add your first appointment
-                </button>
-              </div>
-            ) : (
-              <>
-                {/* Upcoming */}
-                {upcoming.length > 0 && (
-                  <div className="flex flex-col gap-3">
-                    <p className="text-xs uppercase tracking-wide w-fit surface-panel rounded-full px-3 py-1" style={{ color: "var(--text-secondary)" }}>
-                      Upcoming
-                    </p>
-                    {upcoming.map((appt) => (
-                      <div
-                        key={appt.id}
-                        className="p-4 rounded-2xl flex flex-col gap-3 surface-panel"
-                      >
-                        <div className="flex justify-between items-start gap-3">
-                          <div className="flex flex-col gap-1.5 flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <FiCalendar size={13} color="rgba(255,255,255,0.7)" />
-                              <span className="text-sm font-medium" style={{ color: "white" }}>
-                                {formatApptDate(appt.date)}
-                              </span>
-                              <span className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                                at {formatApptTime(appt.date)}
-                              </span>
-                            </div>
-                            <p className="text-sm font-medium" style={{ color: "white" }}>
-                              {appt.doctorName}{appt.specialty ? ` — ${appt.specialty}` : ""}
-                            </p>
-                            {appt.location && (
-                              <div className="flex items-center gap-1.5">
-                                <FiMapPin size={11} color="rgba(255,255,255,0.5)" />
-                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{appt.location}</p>
-                              </div>
-                            )}
-                            {appt.reason && (
-                              <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                                Reason: {appt.reason}
-                              </p>
-                            )}
-                            {appt.notesBefore && (
-                              <div>
-                                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-secondary)" }}>Before</p>
-                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{appt.notesBefore}</p>
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex-shrink-0 flex flex-col gap-2 self-start pt-0.5">
-                            <button
-                              onClick={() => openEdit(appt)}
-                              className="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 hover:opacity-80"
-                              style={{ background: "rgba(255,255,255,0.25)" }}
-                              aria-label={`Edit appointment with ${appt.doctorName}`}
-                            >
-                              <FiEdit2 size={12} color="white" />
-                            </button>
-                            <button
-                              onClick={() => setCancelConfirmId(appt.id)}
-                              className="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 hover:opacity-80"
-                              style={{ background: PLUM_TINT }}
-                              aria-label={`Cancel appointment with ${appt.doctorName}`}
-                            >
-                              <FiX size={12} color="white" />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Prepare + report-to-bring */}
-                        <div className="flex items-center flex-wrap gap-2" data-tip={appt.id === soonestUpcomingId ? "appts.prep" : undefined}>
-                          <button
-                            onClick={() => openPrep(appt)}
-                            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-200 hover:opacity-80"
-                            style={{ background: "rgba(255,255,255,0.18)", color: "rgba(255,255,255,0.9)", border: "1px solid rgba(255,255,255,0.3)" }}
-                            aria-label={`Prepare for visit with ${appt.doctorName}`}
-                          >
-                            <FiEdit2 size={11} />
-                            {appt.notesBefore ? "Edit prep notes" : "Prepare"}
-                          </button>
-                          {appt.id === soonestUpcomingId && (
-                            <button
-                              onClick={() => exportWith()}
-                              disabled={exporting}
-                              className="flex items-center gap-1.5 px-3 py-1.5 text-xs transition-all duration-200 hover:opacity-80 underline"
-                              style={{ color: "var(--text-secondary)" }}
-                              aria-label="Export a report to bring to this visit"
-                            >
-                              <FiDownload size={11} />
-                              {exporting ? "Preparing…" : "Export a report to bring"}
-                            </button>
-                          )}
-                          {summaryButton(appt)}
-                        </div>
-
-                        {cancelConfirmId === appt.id && (
-                          <div
-                            className="rounded-xl p-3 flex flex-col gap-2"
-                            style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.2)" }}
-                          >
-                            <p className="text-xs" style={{ color: "rgba(255,255,255,0.8)" }}>
-                              Mark this appointment as cancelled?
-                            </p>
-                            <div className="flex gap-2">
-                              <button
-                                onClick={() => setCancelConfirmId(null)}
-                                className="flex-1 py-1.5 rounded-lg text-xs transition-all duration-200 hover:opacity-80"
-                                style={{ background: "rgba(255,255,255,0.15)", color: "white" }}
-                              >
-                                Keep
-                              </button>
-                              <button
-                                onClick={() => handleCancel(appt.id)}
-                                className="flex-1 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 hover:opacity-80"
-                                style={{ background: "white", color: PLUM }}
-                              >
-                                Cancel it
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {upcoming.length === 0 && (
-                  <div className="flex flex-col items-center py-6 px-5 gap-2 rounded-2xl surface-panel">
-                    <p className="text-sm" style={{ color: "var(--text-secondary)" }}>No upcoming appointments</p>
-                    <button
-                      onClick={openAdd}
-                      className="text-xs px-4 py-2 rounded-full transition-all duration-200 hover:opacity-80"
-                      style={{ background: "rgba(255,255,255,0.2)", color: "white" }}
-                    >
-                      + Add appointment
-                    </button>
-                  </div>
-                )}
-
-                {/* Past */}
-                {past.length > 0 && (
-                  <div className="flex flex-col gap-3">
-                    <p className="text-xs uppercase tracking-wide w-fit surface-panel rounded-full px-3 py-1" style={{ color: "var(--text-secondary)" }}>
-                      Past
-                    </p>
-                    {past.map((appt) => {
-                      const isCompleted = appt.status === "completed";
-                      const isCancelled = appt.status === "cancelled";
-                      const isPastDue = appt.status === "upcoming";
-                      return (
-                        <div
-                          key={appt.id}
-                          className="p-4 rounded-2xl flex flex-col gap-2 surface-panel"
-                          style={{
-                            borderLeft: isCompleted ? "3px solid #A9D8B4" : isCancelled ? "3px solid rgba(255,255,255,0.2)" : undefined,
-                            opacity: isCancelled ? 0.6 : 1,
-                          }}
-                        >
-                          <div className="flex justify-between items-start gap-3">
-                            <div className="flex flex-col gap-1.5 flex-1 min-w-0">
-                              <div className="flex items-center gap-2">
-                                {isCompleted && (
-                                  <span
-                                    className="text-xs font-medium px-2 py-0.5 rounded-full"
-                                    style={{ background: "rgba(140,220,160,0.28)", color: "#E9F7EE" }}
-                                  >
-                                    COMPLETED
-                                  </span>
-                                )}
-                                {isCancelled && (
-                                  <span
-                                    className="text-xs font-medium px-2 py-0.5 rounded-full"
-                                    style={{ background: "rgba(255,255,255,0.1)", color: "var(--text-secondary)" }}
-                                  >
-                                    CANCELLED
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <FiCalendar size={13} color="rgba(255,255,255,0.5)" />
-                                <span className="text-sm" style={{ color: "rgba(255,255,255,0.8)" }}>
-                                  {formatApptDate(appt.date)} at {formatApptTime(appt.date)}
-                                </span>
-                              </div>
-                              <p className="text-sm" style={{ color: "rgba(255,255,255,0.8)" }}>
-                                {appt.doctorName}{appt.specialty ? ` — ${appt.specialty}` : ""}
-                              </p>
-                              {appt.location && (
-                                <div className="flex items-center gap-1.5">
-                                  <FiMapPin size={11} color="rgba(255,255,255,0.4)" />
-                                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{appt.location}</p>
-                                </div>
-                              )}
-                              {appt.reason && (
-                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                                  Reason: {appt.reason}
-                                </p>
-                              )}
-                              {appt.notesBefore && (
-                                <div>
-                                  <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-secondary)" }}>Before</p>
-                                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{appt.notesBefore}</p>
-                                </div>
-                              )}
-                              {appt.notesAfter && (
-                                <div>
-                                  <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-secondary)" }}>After</p>
-                                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>{appt.notesAfter}</p>
-                                </div>
-                              )}
-                            </div>
-                            <button
-                              onClick={() => openEdit(appt)}
-                              className="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 hover:opacity-80"
-                              style={{ background: "rgba(255,255,255,0.2)" }}
-                              aria-label={`Edit appointment with ${appt.doctorName}`}
-                            >
-                              <FiEdit2 size={12} color="white" />
-                            </button>
-                          </div>
-
-                          {/* Past-due: did this visit happen? */}
-                          {isPastDue && (
-                            <div className="flex items-center justify-between flex-wrap gap-2" data-tip={appt.id === tipAfterVisitId ? "appts.afterVisit" : undefined}>
-                              <p className="text-xs" style={{ color: "var(--text-secondary)" }}>Did this visit happen?</p>
-                              <div className="flex gap-2">
-                                <button
-                                  onClick={() => markCompleted(appt)}
-                                  className="px-4 py-1.5 rounded-full text-xs font-medium transition-all duration-200 hover:opacity-80"
-                                  style={{ background: "rgba(255,255,255,0.25)", color: "white", border: "1px solid rgba(255,255,255,0.4)" }}
-                                  aria-label={`Mark visit with ${appt.doctorName} completed`}
-                                >
-                                  Yes
-                                </button>
-                                <button
-                                  onClick={() => setCancelConfirmId(appt.id)}
-                                  className="px-3.5 py-1.5 rounded-full text-xs transition-all duration-200 hover:opacity-80"
-                                  style={{ background: "rgba(255,255,255,0.1)", color: "var(--text-secondary)" }}
-                                  aria-label={`Mark visit with ${appt.doctorName} cancelled`}
-                                >
-                                  Cancelled
-                                </button>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Inline cancel confirm (shared with the chip) */}
-                          {isPastDue && cancelConfirmId === appt.id && (
-                            <div
-                              className="rounded-xl p-3 flex flex-col gap-2"
-                              style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.2)" }}
-                            >
-                              <p className="text-xs" style={{ color: "rgba(255,255,255,0.8)" }}>
-                                Mark this appointment as cancelled?
-                              </p>
-                              <div className="flex gap-2">
-                                <button
-                                  onClick={() => setCancelConfirmId(null)}
-                                  className="flex-1 py-1.5 rounded-lg text-xs transition-all duration-200 hover:opacity-80"
-                                  style={{ background: "rgba(255,255,255,0.15)", color: "white" }}
-                                >
-                                  Keep
-                                </button>
-                                <button
-                                  onClick={() => handleCancel(appt.id)}
-                                  className="flex-1 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 hover:opacity-80"
-                                  style={{ background: "white", color: PLUM }}
-                                >
-                                  Cancel it
-                                </button>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Completed: add visit notes link when empty, and the summary */}
-                          {isCompleted && (
-                            <div className="flex items-center flex-wrap gap-3" data-tip={appt.id === tipAfterVisitId ? "appts.afterVisit" : undefined}>
-                              {!appt.notesAfter && (
-                                <button
-                                  onClick={() => openOutcome(appt)}
-                                  className="self-start flex items-center gap-1 text-xs underline transition-all duration-200 hover:opacity-80"
-                                  style={{ color: "var(--text-secondary)" }}
-                                  aria-label={`Add visit notes for ${appt.doctorName}`}
-                                >
-                                  <FiPlus size={12} />
-                                  Add visit notes
-                                </button>
-                              )}
-                              {summaryButton(appt)}
-                            </div>
-                          )}
-
-                          {/* Completed: follow-up chained */}
-                          {isCompleted && appt.followUpDate && (
-                            <div
-                              className="flex items-center justify-between flex-wrap gap-2 pt-2.5"
-                              style={{ borderTop: "1px solid rgba(255,255,255,0.12)" }}
-                            >
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <FiClock size={12} color="rgba(255,255,255,0.5)" />
-                                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                                  Follow-up around {formatApptDate(appt.followUpDate)}
-                                </p>
-                              </div>
-                              <button
-                                onClick={() => scheduleFollowUp(appt)}
-                                className="px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-200 hover:opacity-80"
-                                style={{ background: "rgba(255,255,255,0.18)", color: "white", border: "1px solid rgba(255,255,255,0.3)" }}
-                                aria-label={`Schedule follow-up appointment with ${appt.doctorName}`}
-                              >
-                                Schedule
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* Add / Edit modal */}
-      {showModal && (
-        <FormModal
-          open
-          onClose={closeModal}
-          title={editingId ? "Edit Appointment" : "Add Appointment"}
-          right={editingId && (
-            <button
-              onClick={() => setDeleteConfirmId(editingId)}
-              aria-label="Delete appointment"
-              className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-all duration-200 hover:opacity-80"
-              style={{ background: PLUM_TINT }}
-            >
-              <FiTrash2 size={14} color="white" />
-            </button>
-          )}
-          footer={
-            <ModalFooter
-              onCancel={closeModal}
-              onSave={handleSave}
-              saving={saving}
-              canSave={!!form.doctorName.trim() && !!form.date}
-            />
-          }
-        >
-            <div className="flex flex-col gap-3 pb-1">
-              <div>
-                <label htmlFor="appt-doctor-name" className={labelClass}>Doctor name *</label>
-                <input id="appt-doctor-name"
-                  type="text"
-                  value={form.doctorName}
-                  onChange={(e) => setForm((f) => ({ ...f, doctorName: e.target.value }))}
-                  placeholder="Dr. Smith"
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
-                  style={inputStyle}
-                />
-                <DoctorPicker
-                  doctors={doctors}
-                  name={form.doctorName}
-                  onPick={(d) => setForm((f) => ({
-                    ...f,
-                    doctorName: d.name,
-                    specialty: d.specialty || "",
-                    location: d.location || "",
-                  }))}
-                  showSaveOption={!editingId}
-                  saveChecked={saveDoctorChecked}
-                  onSaveCheckedChange={setSaveDoctorChecked}
+                  onPress={openCustomize}
                 />
               </div>
-              <div>
-                <label htmlFor="appt-specialty" className={labelClass}>Specialty</label>
-                <input id="appt-specialty"
-                  type="text"
-                  value={form.specialty}
-                  onChange={(e) => setForm((f) => ({ ...f, specialty: e.target.value }))}
-                  placeholder="Neurology"
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
-                  style={inputStyle}
-                />
-              </div>
-              <div>
-                <label htmlFor="appt-date-time" className={labelClass}>Date & time *</label>
-                <input id="appt-date-time"
-                  type="datetime-local"
-                  value={form.date}
-                  onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                  style={{ ...inputStyle, colorScheme: "dark" }}
-                />
-              </div>
-              <div>
-                <label htmlFor="appt-location" className={labelClass}>Location</label>
-                <input id="appt-location"
-                  type="text"
-                  value={form.location}
-                  onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
-                  placeholder="Hospital or clinic name"
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
-                  style={inputStyle}
-                />
-              </div>
-              <div>
-                <label htmlFor="appt-reason-for-visit" className={labelClass}>Reason for visit</label>
-                <input id="appt-reason-for-visit"
-                  type="text"
-                  value={form.reason}
-                  onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
-                  placeholder="Annual checkup, follow-up, etc."
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none placeholder-white/60"
-                  style={inputStyle}
-                />
-              </div>
-              <div>
-                <label htmlFor="appt-notes-before" className={labelClass}>Notes before</label>
-                <textarea id="appt-notes-before"
-                  rows={2}
-                  value={form.notesBefore}
-                  onChange={(e) => setForm((f) => ({ ...f, notesBefore: e.target.value }))}
-                  placeholder="Questions to ask, things to mention..."
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
-                  style={inputStyle}
-                />
-              </div>
-              <div>
-                <label htmlFor="appt-status" className={labelClass}>Status</label>
-                <select id="appt-status"
-                  value={form.status}
-                  onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                  style={inputStyle}
-                >
-                  <option value="upcoming"  style={{ background: "#6B5F7A", color: "white" }}>Upcoming</option>
-                  <option value="completed" style={{ background: "#6B5F7A", color: "white" }}>Completed</option>
-                  <option value="cancelled" style={{ background: "#6B5F7A", color: "white" }}>Cancelled</option>
-                </select>
-              </div>
-              {form.status === "completed" && (
-                <div>
-                  <label htmlFor="appt-notes-after" className={labelClass}>Notes after</label>
-                  <textarea id="appt-notes-after"
-                    rows={2}
-                    value={form.notesAfter}
-                    onChange={(e) => setForm((f) => ({ ...f, notesAfter: e.target.value }))}
-                    placeholder="What was discussed, next steps..."
-                    className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
-                    style={inputStyle}
-                  />
-                </div>
-              )}
-              {form.status === "completed" && (
-                <div>
-                  <label htmlFor="appt-follow-up-date-2" className={labelClass}>Follow-up date</label>
-                  <input id="appt-follow-up-date-2"
-                    type="date"
-                    value={form.followUpDate}
-                    onChange={(e) => setForm((f) => ({ ...f, followUpDate: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ ...inputStyle, colorScheme: "dark" }}
-                  />
-                </div>
-              )}
-            </div>
-        </FormModal>
-      )}
-
-      {/* Prepare-for-visit modal */}
-      {prepFor && (
-        <FormModal
-          open
-          onClose={() => setPrepFor(null)}
-          title="Prepare for this visit"
-          subtitle={`${prepFor.doctorName}${prepFor.specialty ? ` — ${prepFor.specialty}` : ""}`}
-          footer={
-            <ModalFooter
-              onCancel={() => setPrepFor(null)}
-              onSave={savePrep}
-              saving={savingLifecycle}
-            />
-          }
-        >
-          <div className="pb-1">
-            <textarea
-              rows={4}
-              value={prepText} aria-label="Notes for this visit"
-              onChange={(e) => setPrepText(e.target.value)}
-              placeholder="Questions to ask, symptoms to mention, refills to request…"
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
-              style={inputStyle}
-              autoFocus
-            />
+            </ListGroup>
+            {errorFor("report") ? (
+              <p role="alert" style={text("caption", "caution", { fontWeight: 600, paddingInline: space[7] })}>{REPORT_ERROR}</p>
+            ) : null}
           </div>
-        </FormModal>
+        </>
       )}
 
-      {/* How-did-it-go modal */}
-      {outcomeFor && (
-        <FormModal
-          open
-          onClose={() => setOutcomeFor(null)}
-          title="How did it go?"
-          subtitle={`${outcomeFor.doctorName}${outcomeFor.specialty ? ` — ${outcomeFor.specialty}` : ""}`}
-          footer={
-            <ModalFooter
-              onCancel={() => setOutcomeFor(null)}
-              onSave={saveOutcome}
-              saving={savingLifecycle}
-              cancelLabel="Skip"
-            />
-          }
-        >
-          <div className="flex flex-col gap-3 pb-1">
-            {outcomeFor.status === "upcoming" && (
-              <p className="text-sm text-white/80 -mt-1">Saving marks this visit as done.</p>
-            )}
-            <div>
-              <label htmlFor="appt-visit-notes" className={labelClass}>Visit notes</label>
-              <textarea id="appt-visit-notes"
-                rows={4}
-                value={outcomeText}
-                onChange={(e) => setOutcomeText(e.target.value)}
-                placeholder="What was said, decisions, next steps…"
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none placeholder-white/60"
-                style={inputStyle}
-                autoFocus
-              />
-            </div>
-            <div>
-              <label htmlFor="appt-follow-up-date" className={labelClass}>Follow-up date (optional)</label>
-              <input id="appt-follow-up-date"
-                type="date"
-                value={outcomeDate}
-                onChange={(e) => setOutcomeDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ ...inputStyle, colorScheme: "dark" }}
-              />
-            </div>
-          </div>
-        </FormModal>
-      )}
-
-      {/* Delete confirmation */}
-      <DoctorsModal
-        open={showDoctors}
-        onClose={() => setShowDoctors(false)}
-        doctors={doctors}
-        token={token}
-        onChanged={fetchDoctors}
-      />
-
+      {/* ── Sheets ─────────────────────────────────────────────────────────── */}
+      {detail ? (
+        <ApptDetailSheet
+          appt={detail}
+          past={past.includes(detail)}
+          busy={busy}
+          error={sheetError || errorFor(`detail-${detail.id}`)}
+          exporting={exporting}
+          summaryBusy={summaryBusy(`detail-${detail.id}`)}
+          on={{
+            close,
+            edit: () => openForm(apptToForm(detail), detail.id),
+            prep: () => openPrep(detail),
+            outcome: () => openOutcome(detail),
+            followUp: () => scheduleFollowUp(detail),
+            summary: () => exportSummary(detail, `detail-${detail.id}`),
+            complete: () => markCompleted(detail),
+            cancel: () => change("cancel", () => put(detail, { status: "cancelled" })),
+            reopen: () => change("reopen", () => put(detail, { status: "upcoming" })),
+            remove: () => remove(detail),
+          }}
+        />
+      ) : null}
+      {sheet?.kind === "form" ? (
+        <ApptEditSheet
+          form={form}
+          setForm={setForm}
+          editing={!!sheet.id}
+          doctors={doctors}
+          saveDoctor={saveDoctor}
+          onSaveDoctorChange={setSaveDoctor}
+          onSave={saveForm}
+          onCancel={close}
+          busy={!!busy}
+          error={sheetError}
+        />
+      ) : null}
+      {sheet?.kind === "prep" ? (
+        <PrepSheet appt={sheet.appt} onSave={savePrep} onCancel={close} busy={!!busy} error={sheetError} />
+      ) : null}
+      {sheet?.kind === "outcome" ? (
+        <OutcomeSheet appt={sheet.appt} onSave={saveOutcome} onCancel={close} busy={!!busy} error={sheetError} />
+      ) : null}
+      {sheet?.kind === "doctors" ? (
+        <DoctorsModal onClose={close} doctors={doctors} loadError={doctorsError} token={token} onChanged={fetchDoctors} />
+      ) : null}
       <ReportOptionsModal
         key={customizeKey}
         open={customizeOpen}
         onClose={closeCustomize}
         onExport={(options) => {
           closeCustomize();
+          setExportFrom("report");
           exportWith(options);
         }}
       />
 
-      <ConfirmDialog
-        open={!!deleteConfirmId}
-        title="Delete appointment?"
-        message="This cannot be undone."
-        confirmLabel="Delete"
-        onCancel={() => setDeleteConfirmId(null)}
-        onConfirm={() => handleDelete(deleteConfirmId)}
-      />
-
-
       {tips.show && <TipsOverlay screen="appointments" tipsSeen={tips.tipsSeen} onDone={tips.done} />}
-    </div>
+    </Screen>
   );
 }
-
-export default AppointmentsPage;
