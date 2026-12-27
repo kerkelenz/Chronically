@@ -1,7 +1,7 @@
 // How the web app exposes the design tokens (docs/DESIGN.md): every colour
-// and metric colour becomes a CSS custom property on <html>, so components
-// write var(--c-ink2) or var(--m-pain) and never a hex value.
-import { colors, metricColors, type, wash } from "./tokens";
+// metric and badge colour becomes a CSS custom property on <html>, so components
+// write var(--c-ink2), var(--m-pain) or var(--b-lock) and never a hex value.
+import { badge, colors, metricColors, type, wash } from "./tokens";
 
 /** A hex token at an alpha, as rgba(): so no colour is ever written by hand. */
 export function withAlpha(hex, alpha) {
@@ -28,6 +28,9 @@ export function applyTheme(scheme = "light", root = document.documentElement) {
   for (const [name, value] of Object.entries(metricColors[scheme])) {
     root.style.setProperty(`--m-${name}`, value);
   }
+  for (const [name, value] of Object.entries(badge[scheme])) {
+    root.style.setProperty(`--b-${name}`, value);
+  }
   const w = washCss(scheme);
   root.style.setProperty("--wash-veil", w.veil);
   root.style.setProperty("--wash-stops", w.stops);
@@ -39,6 +42,8 @@ export function applyTheme(scheme = "light", root = document.documentElement) {
 export const c = (token) => `var(--c-${token})`;
 /** `var(--m-<metric>)`, for inline styles. */
 export const m = (metric) => `var(--m-${metric})`;
+/** `var(--b-<badge token>)`, for the badge drawings. */
+export const b = (token) => `var(--b-${token})`;
 
 /**
  * An inline style for one row of the Type table. Tracking is in em, which CSS

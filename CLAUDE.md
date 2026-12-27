@@ -96,22 +96,32 @@ that has run anywhere but your machine — write a new one.
 
 ## UI kits — use them, don't bypass them
 
-- Mobile: `FormSheet` / `SheetHeader` / `SheetFooter`, `ConfirmDialog`, `BottomSheet`
-- Web: `FormModal` / `ModalFooter` / `ConfirmDialog`
+Same names and props on both platforms; the exceptions are listed in
+`docs/DESIGN.md`.
+
+- Mobile, `mobile/components/ui/`: `Screen`, `LargeTitle`, `BackButton`, `Card`,
+  `ListGroup`, `ListRow`, `FormRows` (`InputRow`, `SwitchRow`, `ActionRow`,
+  `PickerRow`), `SectionHeading`, `Button`, `PillButton`, `SegmentedControl`,
+  `OptionList`, `MetricTile`, `ProgressBar`, `Chip`, `Sheet`, `ConfirmDialog`
+- Web, `client/src/ui/`: the same, without `PickerRow` (`InputRow` takes a
+  `type`), plus `AppShell`, the sidebar and tab bar around every signed-in page
 
 Fix spacing, behaviour or layout **in the kit**, never as a per-screen override.
 If one screen needs an exception, that's a signal the kit is wrong.
 
-## Redesign (in progress)
+## Design
 
-The 2.0 redesign lives on the `redesign` branch and is specified in
-`docs/DESIGN.md`. New and migrated screens use the tokens in `theme/tokens.js`
-(paired) and the components in `client/src/ui/` and `mobile/components/ui/`,
-and follow `docs/DESIGN.md` where it differs from the Brand section below.
-Screens not yet migrated, and the auth screens permanently, follow the Brand
-section. Never mix the two on one screen.
+The app follows `docs/DESIGN.md`.
 
-## Brand
+- Colours, type, spacing and radii come only from the paired `theme/tokens.js`.
+  Screens are built from `client/src/ui/` and `mobile/components/ui/`.
+- A hex colour, `rgba(` or font family in an in-app screen or component is a
+  bug. `.github/scripts/check-in-app-style.mjs` fails on one, in CI too.
+- **Never red** in-app either: destructive actions use the `destructive` token.
+- The auth screens, the public web pages and the printed report keep the
+  original brand, and are the only places the Brand section applies.
+
+## Brand (auth screens, public web pages and the report only)
 
 - Lavender gradient `#7C6BAE` → `#9B8EC4` → `#C4A8C0`
 - Frosted cards `rgba(52,38,86,0.98)` with `rgba(255,255,255,0.18)` borders
@@ -119,11 +129,6 @@ section. Never mix the two on one screen.
 - Primary action: white pill, `#7C6BAE` bold text
 - **Never red.** Destructive actions use plum `#5A3A60` on a white pill
 - Respect reduce-motion (confetti, floating petals already do)
-- Panels on the gradient are `rgba(52,38,86,0.60)` with a white/18 border
-  (`.surface-panel` on web, `PANEL_BG` in `mobile/theme/surfaces.js`). Text that
-  carries information is white at 80% or more and at least 12px. Below a
-  screen's header, text sits on a panel, never bare on the gradient. Dialogs and
-  sheets stay `rgba(52,38,86,0.98)`.
 
 ## Tone
 

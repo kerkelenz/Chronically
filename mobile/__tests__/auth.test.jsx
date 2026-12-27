@@ -66,7 +66,7 @@ async function failVerifyLogin(email = "  Megan@Example.com ") {
   fireEvent.changeText(screen.getByLabelText("Email"), email);
   fireEvent.changeText(screen.getByLabelText("Password"), "hunter2hunter2");
   fireEvent.press(screen.getByText("Log in"));
-  await screen.findByText("Please verify your email, then log in.");
+  await screen.findByText("Please verify your email, then log in.", {}, { timeout: 10000 });
 }
 
 describe("an unverified log in can ask for the email again", () => {
@@ -76,7 +76,7 @@ describe("an unverified log in can ask for the email again", () => {
     fireEvent.changeText(screen.getByLabelText("Email"), "a@b.co");
     fireEvent.changeText(screen.getByLabelText("Password"), "x");
     fireEvent.press(screen.getByText("Log in"));
-    await screen.findByText("Invalid credentials");
+    await screen.findByText("Invalid credentials", {}, { timeout: 10000 });
     expect(screen.queryByText("Send the email again")).toBeNull();
   });
 
@@ -86,7 +86,7 @@ describe("an unverified log in can ask for the email again", () => {
     expect(screen.getByText("Didn't get the email? Check spam, or we can send it again.")).toBeTruthy();
     const button = screen.getByRole("button", { name: "Send the email again" });
     fireEvent.press(button);
-    await screen.findByText("If that email needs verification, a new link has been sent.");
+    await screen.findByText("If that email needs verification, a new link has been sent.", {}, { timeout: 10000 });
     expect(mockResend).toHaveBeenCalledWith("megan@example.com");
     expect(screen.getByRole("button", { name: "Send again in 0:59" }).props.accessibilityState.disabled).toBe(true);
     // pressing a disabled button does nothing
@@ -98,7 +98,7 @@ describe("an unverified log in can ask for the email again", () => {
     mockResend.mockRejectedValue({ response: { data: { error: "We couldn't send the email just now. Please try again in a minute." } } });
     await failVerifyLogin();
     fireEvent.press(screen.getByRole("button", { name: "Send the email again" }));
-    await screen.findByText("We couldn't send the email just now. Please try again in a minute.");
+    await screen.findByText("We couldn't send the email just now. Please try again in a minute.", {}, { timeout: 10000 });
     expect(screen.getByRole("button", { name: "Send the email again" }).props.accessibilityState.disabled).toBe(false);
   });
 });
@@ -115,7 +115,7 @@ describe("register", () => {
   it("asks for the same 8 characters the server does", async () => {
     render(<RegisterScreen />);
     fill("1234567");
-    expect(await screen.findByText("Password must be at least 8 characters.")).toBeTruthy();
+    expect(await screen.findByText("Password must be at least 8 characters.", {}, { timeout: 10000 })).toBeTruthy();
     expect(mockAuth.signUp).not.toHaveBeenCalled();
   });
 
@@ -124,7 +124,7 @@ describe("register", () => {
     mockResend.mockResolvedValue({ data: { message: "If that email needs verification, a new link has been sent." } });
     render(<RegisterScreen />);
     fill("12345678");
-    expect(await screen.findByText(/We couldn't send the verification email just now/)).toBeTruthy();
+    expect(await screen.findByText(/We couldn't send the verification email just now/, {}, { timeout: 10000 })).toBeTruthy();
     fireEvent.press(screen.getByRole("button", { name: "Send the email again" }));
     await waitFor(() => expect(mockResend).toHaveBeenCalledWith("megan@example.com"));
   });

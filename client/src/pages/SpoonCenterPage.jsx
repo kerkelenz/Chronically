@@ -246,7 +246,7 @@ function FieldRow({ id, label, children, first }) {
 const inputStyle = {
   width: "100%", boxSizing: "border-box", minHeight: size.touch, padding: `0 ${space[5]}px`,
   borderRadius: radius.button, border: `1px solid ${c("line")}`, background: c("bg"), color: c("ink"),
-  fontSize: 16, fontFamily: "inherit",
+  fontSize: 16,
 };
 
 // ── Main page ─────────────────────────────────────────────────────────────────

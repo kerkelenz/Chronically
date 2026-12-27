@@ -8,7 +8,8 @@ import LogoMark, { MARK_RATIO } from "../ui/LogoMark";
  *
  * The asset is white, which suits the gradient. On a light surface pass
  * `markColor` (a colour token, e.g. "accent"): the mark is then drawn as a
- * mask filled with that token instead of as the white image.
+ * mask filled with that token instead of as the white image, and the word brings
+ * its own typeface, since in-app text around it is the system font.
  */
 export default function BrandWordmark({ className = "", style = {}, markColor }) {
   const markStyle = {
@@ -20,7 +21,7 @@ export default function BrandWordmark({ className = "", style = {}, markColor })
   return (
     <span
       className={className}
-      style={{ whiteSpace: "nowrap", ...style }}
+      style={{ whiteSpace: "nowrap", fontFamily: markColor ? "Playfair Display, Georgia, serif" : undefined, ...style }}
       // the tinted (in-app) wordmark is named as an image; the white one on
       // the auth screens keeps exactly the markup it always had
       role={markColor ? "img" : undefined}

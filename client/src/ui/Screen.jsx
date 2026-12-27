@@ -2,7 +2,7 @@ import { c } from "../theme/applyTheme";
 import { space } from "../theme/tokens";
 
 /**
- * A redesigned page: the .ui font and colours, content centred at 980.
+ * An in-app page: the .ui font and colours, content centred at 980.
  * `wash` puts the wash (docs/DESIGN.md, The wash) behind the top of the
  * content area — not the sidebar — from the CSS variables applyTheme writes.
  * It is a background, so it scrolls away with the page and is never announced.

@@ -57,7 +57,7 @@ function Sidebar({ pathname, user }) {
       }}
     >
       <Link to="/dashboard" style={{ textDecoration: "none", padding: `0 ${space[3]}px`, marginBottom: space[9] }}>
-        <BrandWordmark markColor="accent" style={{ fontSize: 26, fontFamily: "Playfair Display, Georgia, serif", fontWeight: 500, color: c("ink") }} />
+        <BrandWordmark markColor="accent" style={{ fontSize: 26, fontWeight: 500, color: c("ink") }} />
       </Link>
       <nav aria-label="Main" style={{ display: "flex", flexDirection: "column", gap: space[1] }}>
         {DESTINATIONS.map(({ label, path, Icon }) => {
@@ -142,8 +142,7 @@ function TabBar({ pathname }) {
 
 /**
  * The frame around every signed-in page: a sidebar from 768px up, a bottom
- * tab bar below that. Pages render inside; ones not yet redesigned keep their
- * own background in the content area.
+ * tab bar below that. Pages render inside.
  */
 export default function AppShell({ children }) {
   const { user } = useAuth();

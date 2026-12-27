@@ -18,7 +18,7 @@ vi.mock("../lib/analytics", () => ({ track: vi.fn() }));
 const TRENDS = [
   "Choose how far back to look. Shorter shows the texture of this week; longer shows the shape of things.",
   "When two things keep turning up together, it's noted here, always with how many days it's based on.",
-  "All six measures, side by side. Higher is always better here, even for pain and anxiety.",
+  "Your measures, side by side. Higher is always better here, even for pain and anxiety.",
 ];
 
 // stand-in anchors that report a real size

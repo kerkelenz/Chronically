@@ -1,6 +1,6 @@
-// How redesigned mobile screens read the design tokens (docs/DESIGN.md).
+// How the app's screens read the design tokens (docs/DESIGN.md).
 // Components take every colour from here, never from a hex value.
-import { colors, metricColors, type, space, radius, size, wash } from "./tokens";
+import { badge, colors, metricColors, type, space, radius, size, wash } from "./tokens";
 
 /**
  * The scheme the app renders in. Light only until dark mode ships (DESIGN.md,
@@ -14,7 +14,7 @@ function useScheme() {
 
 export function useTheme() {
   const scheme = useScheme();
-  return { c: colors[scheme], m: metricColors[scheme], type, space, radius, size, wash, scheme };
+  return { c: colors[scheme], m: metricColors[scheme], b: badge[scheme], type, space, radius, size, wash, scheme };
 }
 
 /** A hex token at an alpha, as rgba(): so no colour is ever written by hand. */

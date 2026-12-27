@@ -13,7 +13,7 @@ export function InputRow({ label, first, multiline = false, inputRef, ...input }
     width: "100%", boxSizing: "border-box", minHeight: size.touch,
     padding: multiline ? `${space[3]}px ${space[5]}px` : `0 ${space[5]}px`,
     borderRadius: radius.button, border: `1px solid ${c("line")}`, background: c("bg"), color: c("ink"),
-    fontSize: 16, fontFamily: "inherit", resize: multiline ? "vertical" : undefined,
+    fontSize: 16, resize: multiline ? "vertical" : undefined,
   };
   return (
     <div style={{ padding: `${space[5]}px ${space[7]}px`, borderTop: hairline(first) }}>
@@ -75,7 +75,7 @@ export function ActionRow({ label, onPress, first }) {
       type="button"
       onClick={onPress}
       style={{
-        ...textStyle("body"), fontWeight: 600, color: c("accent"), background: "none", fontFamily: "inherit",
+        ...textStyle("body"), fontWeight: 600, color: c("accent"), background: "none",
         display: "block", width: "100%", minHeight: size.row, padding: `${space[3]}px ${space[7]}px`, textAlign: "left",
         border: "none", borderTop: hairline(first), cursor: "pointer",
       }}

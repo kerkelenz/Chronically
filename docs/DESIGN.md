@@ -1,6 +1,6 @@
 # Chronically design system
 
-The reference for the 2.0 redesign. Mockups: https://claude.ai/artifact/3F7E9JZfqFsYgh61o67k6L
+The reference for the app's look since 2.0. Mockups: https://claude.ai/artifact/3F7E9JZfqFsYgh61o67k6L
 
 This file describes the look of every screen **inside** the app. The front door keeps the original brand and is described at the end.
 
@@ -71,6 +71,24 @@ Each of the six metrics has one colour, used for its label, its dot, its chart l
 | Sleep | `#4F46A5` | `#A5A0F0` |
 
 Colour is never the only signal: every metric is also named in text, and chart lines for metrics shown together differ in lightness.
+
+### Badge colours
+
+The achievement badges are illustrations, not interface, so they keep a palette of their own: the `badge` group in `theme/tokens.js`. Each tier has the same hues in light and dark; the greys of a badge not earned yet darken to sit on `card`.
+
+| Tier | Ring | Glow | Light | Glyph |
+|---|---|---|---|---|
+| `tier1` (3, 7, 14 days) | `#5E8A72` | `#8FAF9B` | `#D6E7DD` | `#2E4A3A` |
+| `tier2` (30, 60, 90 days) | `#9A6FA6` | `#C4A8C0` | `#EAD9E8` | `#5A3A60` |
+| `tier3` (100, 180, 365 days) | `#C99A33` | `#E6C156` | `#F6E9B8` | `#6E5212` |
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `shine` | `#FFFFFF` | `#FFFFFF` | The highlight on an earned badge |
+| `unearnedLight` | `#C9C2D6` | `#5A5468` | Unearned fill, lit side |
+| `unearnedDark` | `#8A82A0` | `#3A3548` | Unearned fill, far side |
+| `unearnedRing` | `#7C7390` | `#6E6780` | Unearned edge |
+| `lock` | `#ECE8F2` | `#BDB7CA` | The lock on an unearned badge |
 
 ### Measured contrast
 
@@ -203,8 +221,8 @@ Log in, register, forgot password, reset password and verify email keep the desi
 - A translucent card, white inputs, a white button with `#7C6BAE` bold text.
 - Lato for body text.
 
-These screens are not migrated to the tokens above. The public web pages (landing, privacy, terms, delete account) also stay as they are for now.
+These screens do not use the tokens above, and neither do the public web pages (landing, privacy, terms, delete account) or the printed report: they keep the original brand permanently. `.github/scripts/check-in-app-style.mjs` lists the files and fails if the original style appears in any other.
 
 ## Dark mode
 
-Every token has a dark value and components must read colours only through the theme, so dark mode is a switch, not a rewrite. It ships after the light redesign is complete on both platforms, following the system setting.
+Every token has a dark value and components must read colours only through the theme, so dark mode is a switch, not a rewrite. It has not shipped yet: the app renders light only. When it does, it follows the system setting.

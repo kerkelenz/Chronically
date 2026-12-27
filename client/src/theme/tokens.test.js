@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { colors, metricColors, contrastPairs, type, space, wash } from "./tokens";
+import { badge, colors, metricColors, contrastPairs, type, space, wash } from "./tokens";
 
 // WCAG 2 relative luminance and contrast ratio, from #RRGGBB.
 function luminance(hex) {
@@ -39,6 +39,19 @@ describe("the palette stays honest (docs/DESIGN.md, Measured contrast)", () => {
   it("light and dark define the same tokens", () => {
     expect(Object.keys(colors.dark).sort()).toEqual(Object.keys(colors.light).sort());
     expect(Object.keys(metricColors.dark).sort()).toEqual(Object.keys(metricColors.light).sort());
+  });
+
+  // the badges are illustrations people have already earned: these are the
+  // colours they had before they became tokens, and light mode keeps them
+  it("the light badge colours are the ones the badges were drawn in", () => {
+    expect(badge.light).toEqual({
+      tier1Ring: "#5E8A72", tier1Glow: "#8FAF9B", tier1Light: "#D6E7DD", tier1Glyph: "#2E4A3A",
+      tier2Ring: "#9A6FA6", tier2Glow: "#C4A8C0", tier2Light: "#EAD9E8", tier2Glyph: "#5A3A60",
+      tier3Ring: "#C99A33", tier3Glow: "#E6C156", tier3Light: "#F6E9B8", tier3Glyph: "#6E5212",
+      shine: "#FFFFFF",
+      unearnedLight: "#C9C2D6", unearnedDark: "#8A82A0", unearnedRing: "#7C7390", lock: "#ECE8F2",
+    });
+    expect(Object.keys(badge.dark)).toEqual(Object.keys(badge.light));
   });
 
   it("nothing informational is below 13, except tab labels at 11", () => {

@@ -50,7 +50,6 @@ const fieldStyle = {
   background: c("bg"),
   color: c("ink"),
   fontSize: 16,
-  fontFamily: "inherit",
 };
 const labelStyle = { ...textStyle("caption"), color: c("ink2"), display: "block", marginBottom: space[2] };
 const help = { ...textStyle("footnote"), color: c("ink2"), margin: `${space[2]}px 0 0` };

@@ -74,6 +74,42 @@ export const metricColors = {
   },
 };
 
+// "Badge colours". The achievement badges are illustrations: each tier keeps its
+// own hues in both schemes. Ring is the edge and the darkest shade of the fill,
+// glow its middle and the halo, light its highlight and the accents, glyph the
+// icon. The unearned greys darken in the dark scheme, to sit on `card`.
+const badgeTiers = {
+  tier1Ring: "#5E8A72",
+  tier1Glow: "#8FAF9B",
+  tier1Light: "#D6E7DD",
+  tier1Glyph: "#2E4A3A",
+  tier2Ring: "#9A6FA6",
+  tier2Glow: "#C4A8C0",
+  tier2Light: "#EAD9E8",
+  tier2Glyph: "#5A3A60",
+  tier3Ring: "#C99A33",
+  tier3Glow: "#E6C156",
+  tier3Light: "#F6E9B8",
+  tier3Glyph: "#6E5212",
+  shine: "#FFFFFF",
+};
+export const badge = {
+  light: {
+    ...badgeTiers,
+    unearnedLight: "#C9C2D6",
+    unearnedDark: "#8A82A0",
+    unearnedRing: "#7C7390",
+    lock: "#ECE8F2",
+  },
+  dark: {
+    ...badgeTiers,
+    unearnedLight: "#5A5468",
+    unearnedDark: "#3A3548",
+    unearnedRing: "#6E6780",
+    lock: "#BDB7CA",
+  },
+};
+
 // "Type". size and line in px/pt, tracking in em (each platform converts).
 // tab has no line height in the table; 13 is chosen so an 11 label sits in a
 // row like the others. Its active weight is activeWeight.

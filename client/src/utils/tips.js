@@ -26,7 +26,7 @@ export const TIPS = {
     { id: "dashboard.checkin", anchor: "dashboard.checkin", text: "Today's check-in starts here. Thirty seconds is plenty, and skipping a day is completely fine." },
     { id: "dashboard.flare", anchor: "dashboard.flare", text: "While a flare is going, it stays here. Mark it as eased whenever that's true. There's no rush." },
     { id: "dashboard.dials", anchor: "dashboard.dials", text: "Your latest answers sit here, each with the last seven days beside it." },
-    { id: "dashboard.history", anchor: "dashboard.history", text: "Your recent check-ins land here. Tap the pencil to adjust one. Second thoughts are welcome." },
+    { id: "dashboard.history", anchor: "dashboard.history", text: "Your recent check-ins land here. Tap one to adjust it. Second thoughts are welcome." },
   ],
   checkin: [
     { id: "checkin.levels", anchor: "checkin.levels", text: "Tap whichever feels closest. There are no wrong answers, and each choice carries you to the next question." },
@@ -38,14 +38,14 @@ export const TIPS = {
     { id: "trends.flares", anchor: "trends.flares", text: "Rough stretches can be marked as flares, here or at the end of a check-in. They're shaded on your charts." },
     { id: "trends.insights", anchor: "trends.insights", text: "When two things keep turning up together, it's noted here, always with how many days it's based on." },
     { id: "trends.insightCard", anchor: "trends.insightCard", text: "This is a pattern, not a cause. The line underneath shows how many days it rests on, so you can weigh it yourself." },
-    { id: "trends.chart", anchor: "trends.chart", text: "All six measures, side by side. Higher is always better here, even for pain and anxiety." },
+    { id: "trends.chart", anchor: "trends.chart", text: "Your measures, side by side. Higher is always better here, even for pain and anxiety." },
   ],
   medications: [
     { id: "meds.add", anchor: "meds.add", text: "Add a medication here, with as much or as little detail as you like." },
     { id: "meds.today", anchor: "meds.today", text: "Today's doses gather here. Taken or skipped are both honest answers, and either one is fine." },
     { id: "meds.dose", anchor: "meds.dose", text: "Tap when you've taken a dose, or skip it. A wrong tap is easy to undo." },
     { id: "meds.helped", anchor: "meds.helped", text: "If you'd like, note whether this helped. It's optional, and tapping your answer again clears it." },
-    { id: "meds.cabinet", anchor: "meds.cabinet", text: "Everything you take, paused ones included, lives in the cabinet. Open it to edit, refill or look back." },
+    { id: "meds.cabinet", anchor: "meds.cabinet", text: "Everything you take, paused ones included, is listed here. Tap a medication to edit, refill or look back." },
   ],
   appointments: [
     { id: "appts.add", anchor: "appts.add", text: "When a visit's coming up, add it here. There's room to note what you'd like to bring up." },
@@ -113,9 +113,9 @@ export function tipsRowLabel(tipsSeen) {
 
 export const WELCOME_FEATURES = [
   { key: "checkin", name: "Daily check-ins", desc: "Note how you're feeling in seconds." },
-  { key: "spoons", name: "Spoon Center", desc: "Plan your day around the energy you have." },
+  { key: "spoons", name: "Spoons", desc: "Plan your day around the energy you have." },
   { key: "medications", name: "Medications", desc: "Keep doses, schedules, and history in one place." },
-  { key: "appointments", name: "Appointments", desc: "Prep visits and bring a clean report to your doctor." },
+  { key: "appointments", name: "Visits", desc: "Prep visits and bring a clean report to your doctor." },
   { key: "trends", name: "Trends", desc: "Watch your patterns come into focus over time." },
 ];
 

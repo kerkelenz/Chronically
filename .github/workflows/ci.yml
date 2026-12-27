@@ -153,3 +153,5 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       # no install needed: this reads files and compares bytes
       - run: node .github/scripts/check-paired-files.mjs
+      # in-app colours and fonts come from the tokens, never a screen file
+      - run: node .github/scripts/check-in-app-style.mjs

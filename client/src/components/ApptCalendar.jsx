@@ -60,7 +60,7 @@ export default function ApptCalendar({ appointments, onOpen, onAdd }) {
         aria-pressed={on}
         onClick={() => setSelected(on ? null : ymd)}
         style={{
-          minHeight: size.touch, padding: 0, border: "none", borderRadius: radius.segment, cursor: "pointer", fontFamily: "inherit",
+          minHeight: size.touch, padding: 0, border: "none", borderRadius: radius.segment, cursor: "pointer",
           display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3,
           background: on ? c("accentSoft") : "transparent",
         }}

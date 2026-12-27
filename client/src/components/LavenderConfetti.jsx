@@ -1,4 +1,7 @@
-const COLORS = ["#C4A8C0", "#9B8EC4", "#E5CFF7", "#B7A6D9", "rgba(255,255,255,0.85)"];
+import { c, m } from "../theme/applyTheme";
+
+// the accent and the cooler metric colours
+const COLORS = [c("accent"), m("sleep"), m("anxiety"), m("appetite"), m("energy")];
 
 // pre-generated so every fall looks organic but the component stays simple
 // (mirrors mobile/components/LavenderConfetti.jsx)

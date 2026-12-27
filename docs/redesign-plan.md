@@ -21,18 +21,19 @@ Spec: `DESIGN.md` (goes into the repo at `docs/DESIGN.md`)
 
 ## The sequence
 
-| # | Prompt | What it moves | Size |
-|---|---|---|---|
-| 0 | Foundation | Tokens, theme, shared components, a dev-only gallery. No screen changes. | Ready now |
-| 1 | Shell and Today | Tab bar and web sidebar (five destinations, Profile behind the initials), the Today screen, logo beside the title | Large |
-| 2 | Check-in | One question per screen as an option list, progress bar, review as a list, symptoms step, toasts restyled | Large |
-| 3 | Trends | Range switch, chart restyled with metric colours and flare band, comparison in words, pattern cards, flares sheet | Large |
-| 4 | Medications | Due-now card, today's schedule, as-needed, list, add and edit sheets, history sheet | Large |
-| 5 | Spoons | Week strip, budget card with pips, plan checklist, reflection, activity sheets | Large |
-| 6 | Visits | Next-visit card, coming up, past, prepare and outcome sheets, doctors sheet, report options | Large |
-| 7 | Profile and the rest | Profile as grouped list, support page, tips overlay, welcome flow, milestones, announcements, 404, admin page | Large |
-| 8 | Remove the old | Delete the gradient background from app screens, old kits, `surfaces.js`, Chronicle components, unused fonts on app screens; rewrite the Brand section of CLAUDE.md | Medium |
-| 9 | Dark mode | Follow the system setting; check every screen | Medium |
+| # | Prompt | What it moves | Size | Status |
+|---|---|---|---|---|
+| 0 | Foundation | Tokens, theme, shared components, a dev-only gallery. No screen changes. | — | Done |
+| 1 | Shell and Today | Tab bar and web sidebar (five destinations, Profile behind the initials), the Today screen, logo beside the title | Large | Done |
+| 2 | Check-in | One question per screen as an option list, progress bar, review as a list, symptoms step, toasts restyled | Large | Done |
+| 3 | Trends | Range switch, chart restyled with metric colours and flare band, comparison in words, pattern cards, flares sheet | Large | Done |
+| 4 | Medications | Due-now card, today's schedule, as-needed, list, add and edit sheets, history sheet | Large | Done |
+| 5 | Spoons | Week strip, budget card with pips, plan checklist, reflection, activity sheets | Large | Done |
+| 6 | Visits | Next-visit card, coming up, past, prepare and outcome sheets, doctors sheet, report options | Large | Done |
+| 7 | Profile and the rest | Profile as grouped list, support page, tips overlay, welcome flow, milestones, announcements, 404, admin page | Large | Done |
+| 8 | No mascot, a plain voice | Chronicle removed, "What's new", tips, welcome, milestones, announcements, admin page | Medium | Done |
+| 9 | Remove the old | Delete the old kits and unused code, move the last in-app colours into the tokens, rewrite the project rules, add the in-app style check. `ScreenBackground` and `surfaces.js` stay for the auth screens | Medium | Done |
+| 10 | Dark mode | Follow the system setting; check every screen | Medium | Open |
 
 Prompts 3 to 6 are independent of each other once 1 and 2 are in, so their order can change if you want one area first.
 

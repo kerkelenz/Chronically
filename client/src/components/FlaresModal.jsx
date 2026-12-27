@@ -158,7 +158,7 @@ export default function FlaresModal({
           value={form.note}
           onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
           placeholder="Anything you want to remember about it"
-          style={{ ...fieldStyle, resize: "none", fontFamily: "inherit" }}
+          style={{ ...fieldStyle, resize: "none" }}
         />
         {form.note.length >= NOTE_COUNTER_FROM && (
           <span style={text("footnote", "ink2", { textAlign: "right" })} aria-live="polite">

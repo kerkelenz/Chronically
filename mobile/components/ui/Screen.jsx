@@ -28,7 +28,7 @@ function Wash() {
 }
 
 /**
- * A redesigned screen: bg, safe areas, 16 padding and a 14 gap between blocks.
+ * An in-app screen: bg, safe areas, 16 padding and a 14 gap between blocks.
  * Mobile only: `scrollRef`, `onScroll` and `refreshControl` reach the
  * ScrollView, for first-visit tips (which scroll to their anchor) and pull to
  * refresh.
