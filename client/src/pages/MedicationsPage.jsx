@@ -841,7 +841,7 @@ function MedicationsPage() {
                 onChange={(e) => setRefillCount(e.target.value)}
                 style={{
                   width: "100%", boxSizing: "border-box", minHeight: size.touch, padding: `0 ${space[5]}px`,
-                  borderRadius: radius.button, border: `1px solid ${c("line")}`, background: c("bg"), color: c("ink"), fontSize: 16,
+                  borderRadius: radius.button, border: `1px solid ${c("control")}`, background: c("bg"), color: c("ink"), fontSize: 16,
                 }}
               />
             </div>

@@ -128,6 +128,19 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: var(--c-ink);
   background: var(--c-bg);
+  /* the browser's own parts follow: scrollbars, date and time pickers, selects */
+  color-scheme: light;
+}
+
+html[data-scheme="dark"] .ui {
+  color-scheme: dark;
+}
+
+/* The page behind an in-app screen, seen when it is pulled past its end. Only
+   while one is showing: the auth and public pages look the same in both. */
+html[data-scheme="dark"]:has(.ui) {
+  color-scheme: dark;
+  background: var(--c-bg);
 }
 
 /* the white focus ring above is for the gradient; on the light surfaces it

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { View, Text, TextInput, Pressable, Switch, Platform } from "react-native";
+import { View, Text, TextInput, Pressable, Platform } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
-import { Sheet, ListGroup, ListRow, OptionList, SegmentedControl, Chip, Card, Button } from "./ui";
+import { Sheet, ListGroup, ListRow, OptionList, SegmentedControl, Chip, Card, Button, SwitchRow } from "./ui";
 import { useTheme, textStyle } from "../theme/useTheme";
 import { formatTime, pluralDays } from "../theme/medications";
 
@@ -69,7 +69,7 @@ function useInputStyle() {
     paddingHorizontal: space[5],
     borderRadius: radius.button,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: c.control,
     backgroundColor: c.bg,
     color: c.ink,
     fontSize: 16,
@@ -77,7 +77,7 @@ function useInputStyle() {
 }
 
 export default function MedEditSheet({ visible, form, setForm, onSave, onCancel, saving, saveError }) {
-  const { c, space } = useTheme();
+  const { c, space, scheme } = useTheme();
   const input = useInputStyle();
   const [editingTimeIndex, setEditingTimeIndex] = useState(null);
   const [editingStartDate, setEditingStartDate] = useState(false);
@@ -148,7 +148,7 @@ export default function MedEditSheet({ visible, form, setForm, onSave, onCancel,
 
   const picker = (props) => (
     <View style={{ paddingHorizontal: space[5], paddingBottom: space[3] }}>
-      <DateTimePicker display={Platform.OS === "ios" ? "spinner" : "default"} themeVariant="light" {...props} />
+      <DateTimePicker display={Platform.OS === "ios" ? "spinner" : "default"} themeVariant={scheme} {...props} />
       {Platform.OS === "ios" ? (
         <View style={{ alignItems: "flex-end" }}>
           <Button kind="text" label="Done" onPress={() => { setEditingTimeIndex(null); setEditingStartDate(false); }} />
@@ -170,6 +170,7 @@ export default function MedEditSheet({ visible, form, setForm, onSave, onCancel,
       <ListGroup>
         <FieldRow label="Name" first>
           <TextInput
+            keyboardAppearance={scheme}
             style={input}
             placeholder="e.g. Baclofen"
             placeholderTextColor={c.ink2}
@@ -198,6 +199,7 @@ export default function MedEditSheet({ visible, form, setForm, onSave, onCancel,
         ) : null}
         <FieldRow label="Strength (optional)">
           <TextInput
+            keyboardAppearance={scheme}
             style={input}
             placeholder="e.g. 20mg"
             placeholderTextColor={c.ink2}
@@ -209,6 +211,7 @@ export default function MedEditSheet({ visible, form, setForm, onSave, onCancel,
         </FieldRow>
         <FieldRow label="Each dose">
           <TextInput
+            keyboardAppearance={scheme}
             style={input}
             value={form.unitsPerDose}
             onChangeText={(v) => setForm({ ...form, unitsPerDose: v })}
@@ -219,6 +222,7 @@ export default function MedEditSheet({ visible, form, setForm, onSave, onCancel,
         {form.type === "patch" ? (
           <FieldRow label="Remove after how many hours?" hint="We'll remind you this long after you log the patch on.">
             <TextInput
+              keyboardAppearance={scheme}
               style={input}
               keyboardType="number-pad"
               value={String(form.removalOffsetHours)}
@@ -287,6 +291,7 @@ export default function MedEditSheet({ visible, form, setForm, onSave, onCancel,
             {form.pattern === "every_n_days" ? (
               <FieldRow label="Every how many days?">
                 <TextInput
+                  keyboardAppearance={scheme}
                   style={input}
                   keyboardType="number-pad"
                   value={String(form.intervalDays)}
@@ -370,19 +375,12 @@ export default function MedEditSheet({ visible, form, setForm, onSave, onCancel,
 
       <View style={{ gap: space[2] }}>
         <ListGroup label="Supply">
-          <View style={{ flexDirection: "row", alignItems: "center", minHeight: 50, paddingHorizontal: space[7], gap: space[5] }}>
-            <Text style={[textStyle("body"), { color: c.ink, flex: 1 }]}>Track supply</Text>
-            <Switch
-              accessibilityLabel="Track supply"
-              value={supplyOpen}
-              onValueChange={setTracking}
-              trackColor={{ true: c.accent, false: c.track }}
-            />
-          </View>
+          <SwitchRow first label="Track supply" value={supplyOpen} onChange={setTracking} />
           {supplyOpen ? (
             <>
               <FieldRow label="How many on hand" hint="Pills, patches, pens — whatever you count by.">
                 <TextInput
+                  keyboardAppearance={scheme}
                   style={input}
                   placeholder="e.g. 60"
                   placeholderTextColor={c.ink2}
@@ -394,18 +392,11 @@ export default function MedEditSheet({ visible, form, setForm, onSave, onCancel,
               </FieldRow>
               {!asNeeded ? (
                 <>
-                  <View style={{ flexDirection: "row", alignItems: "center", minHeight: 50, paddingHorizontal: space[7], gap: space[5], borderTopWidth: 1, borderTopColor: c.line }}>
-                    <Text style={[textStyle("body"), { color: c.ink, flex: 1 }]}>Remind me before I run out</Text>
-                    <Switch
-                      accessibilityLabel="Remind me before I run out"
-                      value={!!form.remindRefill}
-                      onValueChange={(v) => setForm({ ...form, remindRefill: v })}
-                      trackColor={{ true: c.accent, false: c.track }}
-                    />
-                  </View>
+                  <SwitchRow label="Remind me before I run out" value={!!form.remindRefill} onChange={(v) => setForm({ ...form, remindRefill: v })} />
                   {form.remindRefill ? (
                     <FieldRow label="Days left before reminding">
                       <TextInput
+                        keyboardAppearance={scheme}
                         style={input}
                         value={form.refillReminderDays}
                         // 1 to 60, as on the web; empty while typing falls back to 7 on save
@@ -432,6 +423,7 @@ export default function MedEditSheet({ visible, form, setForm, onSave, onCancel,
       <ListGroup>
         <FieldRow label="Notes (optional)" first>
           <TextInput
+            keyboardAppearance={scheme}
             style={[input, { minHeight: 88, paddingTop: space[3], textAlignVertical: "top" }]}
             placeholder="Any notes…"
             placeholderTextColor={c.ink2}

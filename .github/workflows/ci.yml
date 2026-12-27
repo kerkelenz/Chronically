@@ -155,3 +155,5 @@ jobs:
       - run: node .github/scripts/check-paired-files.mjs
       # in-app colours and fonts come from the tokens, never a screen file
       - run: node .github/scripts/check-in-app-style.mjs
+      # and those tokens stay readable, in light and in dark
+      - run: node .github/scripts/check-contrast.mjs

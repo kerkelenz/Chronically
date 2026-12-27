@@ -33,7 +33,7 @@ Spec: `DESIGN.md` (goes into the repo at `docs/DESIGN.md`)
 | 7 | Profile and the rest | Profile as grouped list, support page, tips overlay, welcome flow, milestones, announcements, 404, admin page | Large | Done |
 | 8 | No mascot, a plain voice | Chronicle removed, "What's new", tips, welcome, milestones, announcements, admin page | Medium | Done |
 | 9 | Remove the old | Delete the old kits and unused code, move the last in-app colours into the tokens, rewrite the project rules, add the in-app style check. `ScreenBackground` and `surfaces.js` stay for the auth screens | Medium | Done |
-| 10 | Dark mode | Follow the system setting; check every screen | Medium | Open |
+| 10 | Dark mode | Follow the device or a choice in Profile; check every screen in dark; a contrast check in CI | Medium | Done |
 
 Prompts 3 to 6 are independent of each other once 1 and 2 are in, so their order can change if you want one area first.
 
@@ -45,7 +45,7 @@ None of these block prompt 0.
 2. **"Visits" as the name** (needed for prompt 1). The tab is "Visits" in the mockups. Push notification text, the report, and the store listing say "appointment". Either rename everywhere or keep "appointment" in sentences and use "Visits" only as the tab label. I'd do the second.
 3. **"Export everything (CSV)"** in Profile is a new feature, not a restyle. In or out of 2.0?
 4. **A pattern card on web Today.** Also new. In or out?
-5. **Dark mode in 2.0 or 2.1.** It is last in the sequence so it can slip without holding the release.
+5. **Dark mode in 2.0 or 2.1.** Built (row 10), so this is settled unless you hold it back. On phones it needs a new native build.
 6. **The public web pages** (landing, privacy, terms). They stay in the original style in this plan. Say if you want the landing page redone too.
 
 ## What the redesign does not fix

@@ -12,7 +12,7 @@ export function InputRow({ label, first, multiline = false, inputRef, ...input }
   const style = {
     width: "100%", boxSizing: "border-box", minHeight: size.touch,
     padding: multiline ? `${space[3]}px ${space[5]}px` : `0 ${space[5]}px`,
-    borderRadius: radius.button, border: `1px solid ${c("line")}`, background: c("bg"), color: c("ink"),
+    borderRadius: radius.button, border: `1px solid ${c("control")}`, background: c("bg"), color: c("ink"),
     fontSize: 16, resize: multiline ? "vertical" : undefined,
   };
   return (
@@ -59,7 +59,7 @@ export function SwitchRow({ label, sublabel, value, onChange, disabled = false, 
         aria-hidden="true"
         style={{
           width: 51, height: 31, borderRadius: 16, flexShrink: 0, position: "relative", opacity: disabled ? 0.55 : 1,
-          background: value ? c("accent") : c("track"),
+          background: value ? c("accent") : c("control"),
         }}
       >
         <span style={{ position: "absolute", top: 2, left: value ? 22 : 2, width: 27, height: 27, borderRadius: 14, background: c("card") }} />

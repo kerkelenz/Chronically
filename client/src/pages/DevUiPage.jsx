@@ -2,8 +2,10 @@ import { useState } from "react";
 import {
   Screen, LargeTitle, Card, ListGroup, ListRow, SectionHeading, Button, PillButton,
   SegmentedControl, OptionList, MetricTile, ProgressBar, Chip, Sheet, ConfirmDialog,
+  BackButton, InputRow, SwitchRow, ActionRow,
 } from "../ui";
-import { c, textStyle } from "../theme/applyTheme";
+import { c, m, textStyle } from "../theme/applyTheme";
+import { setThemeSetting, useScheme } from "../theme/scheme";
 import { radius, size, space } from "../theme/tokens";
 
 // Development only: App.jsx routes /dev/ui only when import.meta.env.DEV, so
@@ -41,6 +43,8 @@ function Initials() {
 }
 
 export default function DevUiPage() {
+  const scheme = useScheme();
+  const [on, setOn] = useState(false);
   const [range, setRange] = useState("week");
   const [answer, setAnswer] = useState(3);
   const [chips, setChips] = useState(["Sample tag", "Another tag", "Third tag"]);
@@ -57,12 +61,19 @@ export default function DevUiPage() {
 
   return (
     <Screen wash={background === "wash"}>
+      <BackButton onPress={() => {}} />
       <LargeTitle overline="Sample overline" title="Gallery" trailing={<Initials />} />
       <SegmentedControl
         label="Background"
         options={[{ value: "plain", label: "Plain" }, { value: "wash", label: "Wash" }]}
         value={background}
         onChange={setBackground}
+      />
+      <SegmentedControl
+        label="Scheme"
+        options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }]}
+        value={scheme}
+        onChange={setThemeSetting}
       />
 
       <Card>
@@ -103,6 +114,32 @@ export default function DevUiPage() {
         ))}
       </div>
 
+      <ListGroup label="Sample form">
+        <InputRow first label="Sample field" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Type anything" />
+        <InputRow type="date" label="Sample date" />
+        <InputRow type="time" label="Sample time" />
+        <SwitchRow label="Switch on or off" value={on} onChange={setOn} />
+        <SwitchRow label="Switch on, disabled" sublabel="A second, smaller line" value onChange={() => {}} disabled />
+        <ActionRow label="Sample action" onPress={() => {}} />
+      </ListGroup>
+
+      <div style={{ display: "flex", gap: space[3], flexWrap: "wrap" }}>
+        <Chip label="Toggle" selected={on} onPress={() => setOn(!on)} />
+        <Chip label="Toggle off" onPress={() => {}} />
+        <Chip label="Symptom" variant="outline" selected onPress={() => {}} />
+        <Chip label="Symptom off" variant="outline" onPress={() => {}} />
+        <Chip label="Mood" variant="metric" swatchColor={m("mood")} selected onPress={() => {}} />
+        <Chip label="Sleep" variant="metric" swatchColor={m("sleep")} selected onPress={() => {}} />
+        <Chip label="Pain" variant="metric" onPress={() => {}} />
+      </div>
+
+      <div style={{ display: "flex", gap: space[5], flexWrap: "wrap" }}>
+        <Button label="Save" busy busyLabel="Saving…" />
+        <Button kind="soft" label="Disabled" disabled />
+        <Button kind="soft" label="Pressed" pressed onPress={() => {}} />
+        <Button kind="text" label="Text on background" tone="onBackground" onPress={() => {}} />
+      </div>
+
       <div style={{ display: "flex", gap: space[5], flexWrap: "wrap" }}>
         <Button kind="primary" label="Open sheet" onPress={() => setSheetOpen(true)} />
         <Button kind="destructive" label="Open confirm" onPress={() => setConfirmOpen(true)} />
@@ -119,7 +156,7 @@ export default function DevUiPage() {
               placeholder="Type anything"
               style={{
                 width: "100%", boxSizing: "border-box", minHeight: size.touch, padding: `0 ${space[5]}px`,
-                borderRadius: radius.button, border: `1px solid ${c("line")}`, background: c("bg"), color: c("ink"), fontSize: 16,
+                borderRadius: radius.button, border: `1px solid ${c("control")}`, background: c("bg"), color: c("ink"), fontSize: 16,
               }}
             />
           </label>

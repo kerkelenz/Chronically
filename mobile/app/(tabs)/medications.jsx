@@ -250,7 +250,7 @@ function WeekDots({ med, weekDates, weekLogs }) {
 // ── MedicationsScreen ─────────────────────────────────────────────────────────
 
 export default function MedicationsScreen() {
-  const { c, size, space, radius } = useTheme();
+  const { c, size, space, radius, scheme } = useTheme();
   const [medications, setMedications] = useState([]);
   const [weekLogs, setWeekLogs] = useState([]); // last 7 days incl. today
   const [loading, setLoading] = useState(true);
@@ -1142,13 +1142,14 @@ export default function MedicationsScreen() {
           <View style={{ padding: space[7], gap: space[1] }}>
             <Text style={[textStyle("caption"), { color: c.ink2, fontWeight: "600" }]}>How many now?</Text>
             <TextInput
+              keyboardAppearance={scheme}
               value={refillCount}
               onChangeText={setRefillCount}
               keyboardType="number-pad"
               accessibilityLabel="How many now?"
               style={{
                 minHeight: size.touch, paddingHorizontal: space[5], borderRadius: radius.button,
-                borderWidth: 1, borderColor: c.line, backgroundColor: c.bg, color: c.ink, fontSize: 16,
+                borderWidth: 1, borderColor: c.control, backgroundColor: c.bg, color: c.ink, fontSize: 16,
               }}
             />
           </View>

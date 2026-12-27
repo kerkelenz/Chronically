@@ -32,7 +32,7 @@ export default function FlaresSheet({
   visible, onClose, mode = "list", flare = null, flares = [], onChanged,
 }) {
   const today = localToday();
-  const { c, space } = useTheme();
+  const { c, scheme, space, radius } = useTheme();
 
   const [view, setView] = useState(mode);
   const [form, setForm] = useState(() => seed(mode, flare, today));
@@ -147,7 +147,7 @@ export default function FlaresSheet({
             value={form[field] ? new Date(`${form[field]}T12:00:00`) : new Date()}
             mode="date"
             display="spinner"
-            themeVariant="light"
+            themeVariant={scheme}
             maximumDate={new Date(`${today}T12:00:00`)}
             minimumDate={field === "endDate" && form.startDate
               ? new Date(`${form.startDate}T12:00:00`) : undefined}
@@ -243,7 +243,11 @@ export default function FlaresSheet({
         <ListGroup label="Note">
           <View style={{ padding: space[7] }}>
             <TextInput
-              style={[textStyle("body"), { color: c.ink, minHeight: 64, textAlignVertical: "top", padding: 0 }]}
+              keyboardAppearance={scheme}
+              style={[textStyle("body"), {
+                color: c.ink, minHeight: 64, textAlignVertical: "top", paddingHorizontal: space[5], paddingVertical: space[3],
+                borderRadius: radius.button, borderWidth: 1, borderColor: c.control, backgroundColor: c.bg,
+              }]}
               value={form.note}
               onChangeText={(v) => setForm((f) => ({ ...f, note: v }))}
               multiline

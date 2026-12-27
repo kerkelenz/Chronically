@@ -159,7 +159,7 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
             height: size.button,
             padding: `0 ${space[7]}px`,
             borderRadius: radius.button,
-            border: "none",
+            border: `1px solid ${c("control")}`,
             background: c("card"),
             color: c("ink"),
             fontSize: 16,
@@ -720,7 +720,7 @@ function CheckInModal({ onClose, onComplete, askSleep = true, prefill = null }) 
               placeholder="A few words, if you like"
               style={{
                 width: "100%", boxSizing: "border-box", padding: `${space[3]}px ${space[5]}px`, borderRadius: radius.button,
-                border: `1px solid ${c("line")}`, background: c("bg"), color: c("ink"), fontSize: 16, lineHeight: "21px", resize: "none", font: "inherit",
+                border: `1px solid ${c("control")}`, background: c("bg"), color: c("ink"), fontSize: 16, lineHeight: "21px", resize: "none", font: "inherit",
               }}
             />
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>

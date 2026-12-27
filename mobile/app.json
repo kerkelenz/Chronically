@@ -7,7 +7,7 @@
     "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.chronically.chronicallymobile",
       "supportsTablet": false,

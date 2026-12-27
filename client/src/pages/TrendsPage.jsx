@@ -23,6 +23,7 @@ import {
   Screen, LargeTitle, Card, ListGroup, ListRow, SectionHeading, SegmentedControl, Chip,
 } from "../ui";
 import { c, m, textStyle } from "../theme/applyTheme";
+import { useScheme } from "../theme/scheme";
 import { colors, space } from "../theme/tokens";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -57,6 +58,7 @@ function patternOverline(card) {
 }
 
 function TrendsPage() {
+  useScheme(); // the charts read their colours from the page, so a change has to redraw
   const { token, user } = useAuth();
   const hdrs = { Authorization: `Bearer ${token}` };
   const api = (path) => axios.get(`${import.meta.env.VITE_API_URL}${path}`, { headers: hdrs });

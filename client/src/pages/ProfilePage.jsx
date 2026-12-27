@@ -11,6 +11,8 @@ import { c, textStyle } from "../theme/applyTheme";
 import { space } from "../theme/tokens";
 import MilestoneBadges from "../components/MilestoneBadges";
 import TrackingFocusModal from "../components/TrackingFocusModal";
+import ThemeSheet from "../components/ThemeSheet";
+import { themeLabel, useThemeSetting } from "../theme/scheme";
 import WeatherLocationModal from "../components/WeatherLocationModal";
 import FeedbackSheet from "../components/FeedbackSheet";
 import WelcomeModal from "../components/WelcomeModal";
@@ -109,6 +111,8 @@ function ProfilePage() {
 
   // ── Tracking focus ──────────────────────────────────────────────────────
   const [showTracking, setShowTracking] = useState(false);
+  const [showTheme, setShowTheme] = useState(false);
+  const theme = useThemeSetting();
   const [trackingMode, setTrackingMode] = useState(user?.trackingMode || "both");
 
   const onTrackingSaved = (mode) => {
@@ -398,6 +402,20 @@ function ProfilePage() {
         />
       </ListGroup>
 
+      {/* ── Appearance ───────────────────────────────────────────────────── */}
+      <SectionHeading title="Appearance" />
+      <ListGroup>
+        {/* On this device only: nothing about it is on the account */}
+        <ListRow
+          first
+          label="Theme"
+          value={themeLabel(theme)}
+          chevron
+          accessibilityLabel={`Theme, ${themeLabel(theme)}`}
+          onPress={() => setShowTheme(true)}
+        />
+      </ListGroup>
+
       {/* ── Help ─────────────────────────────────────────────────────────── */}
       <SectionHeading title="Help" />
       <ListGroup>
@@ -484,6 +502,8 @@ function ProfilePage() {
         <Sheet visible={showCropModal} title="Photo error" cancelLabel="Close" onCancel={closeCropModal} error={cropError || undefined} />
       )}
       <FeedbackSheet visible={showFeedback} token={token} onClose={() => setShowFeedback(false)} />
+      <ThemeSheet open={showTheme} onClose={() => setShowTheme(false)} />
+
       <TrackingFocusModal
         open={showTracking}
         current={trackingMode}

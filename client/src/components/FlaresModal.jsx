@@ -17,11 +17,10 @@ const fieldStyle = {
   minHeight: size.touch,
   padding: `${space[3]}px ${space[5]}px`,
   borderRadius: radius.button,
-  border: `1px solid ${c("line")}`,
+  border: `1px solid ${c("control")}`,
   background: c("bg"),
   color: c("ink"),
   fontSize: 16,
-  colorScheme: "light",
 };
 
 /**

@@ -69,7 +69,7 @@ function useInputStyle() {
     paddingHorizontal: space[5],
     borderRadius: radius.button,
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: c.control,
     backgroundColor: c.bg,
     color: c.ink,
     fontSize: 16,
@@ -136,7 +136,7 @@ function EntryRow({ entry, first, busy, onToggle, onOpen }) {
 // ── Main screen ───────────────────────────────────────────────────────────────
 
 export default function SpoonCenterScreen() {
-  const { c, space } = useTheme();
+  const { c, space, scheme } = useTheme();
   const input = useInputStyle();
 
   const [selectedDate, setSelectedDate] = useState(todayStr());
@@ -930,6 +930,7 @@ export default function SpoonCenterScreen() {
         <ListGroup>
           <FieldRow label="Spoons" first>
             <TextInput
+              keyboardAppearance={scheme}
               style={input}
               keyboardType="number-pad"
               value={entryCost}
@@ -970,6 +971,7 @@ export default function SpoonCenterScreen() {
         <ListGroup>
           <FieldRow label="Note (optional)" first>
             <TextInput
+              keyboardAppearance={scheme}
               style={[input, { minHeight: 96, paddingTop: space[3], textAlignVertical: "top" }]}
               value={noteDraft}
               onChangeText={setNoteDraft}
@@ -1016,6 +1018,7 @@ export default function SpoonCenterScreen() {
         <ListGroup>
           <FieldRow label="Search or name an activity" first>
             <TextInput
+              keyboardAppearance={scheme}
               style={input}
               value={search}
               onChangeText={(v) => {
@@ -1053,6 +1056,7 @@ export default function SpoonCenterScreen() {
                     >
                       <Text style={[textStyle("body"), { color: c.ink, flex: 1 }]}>{act.name}</Text>
                       <TextInput
+                        keyboardAppearance={scheme}
                         key={`cost-${act.id}-${act.cost}`}
                         style={[input, { width: 64, textAlign: "center" }]}
                         keyboardType="number-pad"
@@ -1094,6 +1098,7 @@ export default function SpoonCenterScreen() {
         <ListGroup label="Create an activity">
           <FieldRow label="Activity name" first>
             <TextInput
+              keyboardAppearance={scheme}
               style={input}
               value={customName}
               onChangeText={setCustomName}
@@ -1105,6 +1110,7 @@ export default function SpoonCenterScreen() {
           </FieldRow>
           <FieldRow label="Spoon cost">
             <TextInput
+              keyboardAppearance={scheme}
               style={input}
               keyboardType="number-pad"
               value={customCost}
@@ -1137,6 +1143,7 @@ export default function SpoonCenterScreen() {
             hint="Overrides the auto-computed budget for this day only. Future check-ins won't update it."
           >
             <TextInput
+              keyboardAppearance={scheme}
               style={input}
               keyboardType="number-pad"
               value={budgetInput}
@@ -1187,6 +1194,7 @@ export default function SpoonCenterScreen() {
             hint="Spoon Center will gently adjust your daily budget up or down based on how you feel each day."
           >
             <TextInput
+              keyboardAppearance={scheme}
               style={input}
               keyboardType="number-pad"
               placeholder="e.g. 12"

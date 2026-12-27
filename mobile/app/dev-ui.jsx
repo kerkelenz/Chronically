@@ -4,8 +4,10 @@ import { Redirect, useRouter } from "expo-router";
 import {
   Screen, LargeTitle, Card, ListGroup, ListRow, SectionHeading, Button, PillButton,
   SegmentedControl, OptionList, MetricTile, ProgressBar, Chip, Sheet, ConfirmDialog,
+  BackButton, InputRow, SwitchRow, ActionRow, PickerRow,
 } from "../components/ui";
 import { useTheme, textStyle } from "../theme/useTheme";
+import { useThemeSetting } from "../theme/scheme";
 
 // Development only: outside __DEV__ this route sends you home, and the only
 // link to it (at the bottom of Profile) renders only in __DEV__. Sample text
@@ -44,8 +46,12 @@ function Initials() {
 }
 
 function Gallery() {
-  const { c, radius, size, space } = useTheme();
+  const { c, m, radius, size, space, scheme } = useTheme();
+  const { setSetting } = useThemeSetting();
   const router = useRouter();
+  const [on, setOn] = useState(false);
+  const [date, setDate] = useState(null);
+  const [dateOpen, setDateOpen] = useState(false);
   const [range, setRange] = useState("week");
   const [answer, setAnswer] = useState(3);
   const [chips, setChips] = useState(["Sample tag", "Another tag", "Third tag"]);
@@ -63,6 +69,7 @@ function Gallery() {
 
   return (
     <Screen wash={background === "wash"}>
+      <BackButton onPress={() => router.back()} />
       <LargeTitle overline="Sample overline" title="Gallery" trailing={<Initials />} />
 
       <SegmentedControl
@@ -70,6 +77,12 @@ function Gallery() {
         options={[{ value: "plain", label: "Plain" }, { value: "wash", label: "Wash" }]}
         value={background}
         onChange={setBackground}
+      />
+      <SegmentedControl
+        label="Scheme"
+        options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }]}
+        value={scheme}
+        onChange={setSetting}
       />
 
       <Card>
@@ -114,6 +127,34 @@ function Gallery() {
         ))}
       </View>
 
+      <ListGroup label="Sample form">
+        <InputRow first label="Sample field" value={note} onChangeText={setNote} placeholder="Type anything" />
+        <PickerRow
+          label="Sample date" mode="date" value={date} display={date?.toLocaleDateString()} placeholder="Not set"
+          open={dateOpen} onToggle={() => setDateOpen(!dateOpen)} onChange={setDate}
+        />
+        <SwitchRow label="Switch on or off" value={on} onChange={setOn} />
+        <SwitchRow label="Switch on, disabled" sublabel="A second, smaller line" value onChange={() => {}} disabled />
+        <ActionRow label="Sample action" onPress={() => {}} />
+      </ListGroup>
+
+      <View style={{ flexDirection: "row", gap: space[3], flexWrap: "wrap" }}>
+        <Chip label="Toggle" selected={on} onPress={() => setOn(!on)} />
+        <Chip label="Toggle off" onPress={() => {}} />
+        <Chip label="Symptom" variant="outline" selected onPress={() => {}} />
+        <Chip label="Symptom off" variant="outline" onPress={() => {}} />
+        <Chip label="Mood" variant="metric" swatchColor={m.mood} selected onPress={() => {}} />
+        <Chip label="Sleep" variant="metric" swatchColor={m.sleep} selected onPress={() => {}} />
+        <Chip label="Pain" variant="metric" onPress={() => {}} />
+      </View>
+
+      <View style={{ flexDirection: "row", gap: space[5], flexWrap: "wrap" }}>
+        <Button label="Save" busy busyLabel="Saving…" />
+        <Button kind="soft" label="Disabled" disabled />
+        <Button kind="soft" label="Pressed" pressed onPress={() => {}} />
+        <Button kind="text" label="Text on background" tone="onBackground" onPress={() => {}} />
+      </View>
+
       <View style={{ flexDirection: "row", gap: space[5], flexWrap: "wrap" }}>
         <Button kind="primary" label="Open sheet" onPress={() => setSheetOpen(true)} />
         <Button kind="destructive" label="Open confirm" onPress={() => setConfirmOpen(true)} />
@@ -125,6 +166,7 @@ function Gallery() {
           <View style={{ padding: space[7], gap: space[2] }}>
             <Text style={[textStyle("caption"), { color: c.ink2 }]}>Sample note</Text>
             <TextInput
+              keyboardAppearance={scheme}
               value={note}
               onChangeText={setNote}
               placeholder="Type anything"
@@ -132,7 +174,7 @@ function Gallery() {
               accessibilityLabel="Sample note"
               style={{
                 minHeight: size.touch, paddingHorizontal: space[5], borderRadius: radius.button,
-                borderWidth: 1, borderColor: c.line, backgroundColor: c.bg, color: c.ink, fontSize: 16,
+                borderWidth: 1, borderColor: c.control, backgroundColor: c.bg, color: c.ink, fontSize: 16,
               }}
             />
           </View>

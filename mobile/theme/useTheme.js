@@ -1,16 +1,9 @@
 // How the app's screens read the design tokens (docs/DESIGN.md).
 // Components take every colour from here, never from a hex value.
 import { badge, colors, metricColors, type, space, radius, size, wash } from "./tokens";
+import { useScheme } from "./scheme";
 
-/**
- * The scheme the app renders in. Light only until dark mode ships (DESIGN.md,
- * Dark mode). Following the system setting is this one line:
- *   const scheme = useColorScheme() === "dark" ? "dark" : "light";
- * with `useColorScheme` imported from react-native.
- */
-function useScheme() {
-  return "light";
-}
+export { useScheme };
 
 export function useTheme() {
   const scheme = useScheme();

@@ -195,7 +195,7 @@ function DayCell({ date, initial, summary, isSelected, isToday, isFuture, onSele
           <span style={{ display: "block", height: "100%", width: `${Math.max(Math.round(ratio * 100), 12)}%`, background: isSelected ? c("onAccent") : c("accent") }} />
         ) : null}
       </span>
-      {reflected ? <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 3, background: c("control") }} /> : null}
+      {reflected ? <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 3, background: isSelected ? c("onAccent") : c("control") }} /> : null}
     </button>
   );
 }
@@ -245,7 +245,7 @@ function FieldRow({ id, label, children, first }) {
 
 const inputStyle = {
   width: "100%", boxSizing: "border-box", minHeight: size.touch, padding: `0 ${space[5]}px`,
-  borderRadius: radius.button, border: `1px solid ${c("line")}`, background: c("bg"), color: c("ink"),
+  borderRadius: radius.button, border: `1px solid ${c("control")}`, background: c("bg"), color: c("ink"),
   fontSize: 16,
 };
 

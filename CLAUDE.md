@@ -117,6 +117,9 @@ The app follows `docs/DESIGN.md`.
   Screens are built from `client/src/ui/` and `mobile/components/ui/`.
 - A hex colour, `rgba(` or font family in an in-app screen or component is a
   bug. `.github/scripts/check-in-app-style.mjs` fails on one, in CI too.
+- Dark mode is live: check a visual change in both schemes. A colour that is
+  hard to read is fixed in the token; `.github/scripts/check-contrast.mjs`
+  fails on one, in CI too. Auth, public pages and the report never go dark.
 - **Never red** in-app either: destructive actions use the `destructive` token.
 - The auth screens, the public web pages and the printed report keep the
   original brand, and are the only places the Brand section applies.

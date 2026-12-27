@@ -24,6 +24,8 @@ import { useTipScroll } from "../../lib/tipAnchors";
 import { SUPPORT_ROW_LABEL } from "../../theme/supportResources";
 import { tipsRowLabel } from "../../theme/tips";
 import { useTheme, textStyle } from "../../theme/useTheme";
+import { themeLabel, useThemeSetting } from "../../theme/scheme";
+import ThemeSheet from "../../components/ThemeSheet";
 
 const DEFAULT_PREFS = {
   enabled: true, medReminders: true, checkinNudge: true, refillReminders: true, prnFollowups: true,
@@ -133,6 +135,8 @@ export default function ProfileScreen() {
 
   // ── Tracking focus ────────────────────────────────────────────────────────
   const [showTracking, setShowTracking] = useState(false);
+  const [showTheme, setShowTheme] = useState(false);
+  const { setting: theme } = useThemeSetting();
   const [trackingMode, setTrackingMode] = useState(user?.trackingMode || "both");
 
   useEffect(() => {
@@ -422,6 +426,20 @@ export default function ProfileScreen() {
             />
           </ListGroup>
 
+          {/* ── Appearance ───────────────────────────────────────────────────── */}
+          <SectionHeading title="Appearance" />
+          <ListGroup>
+            {/* On this device only: nothing about it is on the account */}
+            <ListRow
+              first
+              label="Theme"
+              value={themeLabel(theme)}
+              chevron
+              accessibilityLabel={`Theme, ${themeLabel(theme)}`}
+              onPress={() => setShowTheme(true)}
+            />
+          </ListGroup>
+
           {/* ── Help ─────────────────────────────────────────────────────── */}
           <SectionHeading title="Help" />
           <ListGroup>
@@ -471,6 +489,8 @@ export default function ProfileScreen() {
 
       {/* ── Sheets ─────────────────────────────────────────────────────────── */}
       <FeedbackSheet visible={showFeedback} onClose={() => setShowFeedback(false)} />
+      <ThemeSheet visible={showTheme} onClose={() => setShowTheme(false)} />
+
       <TrackingFocusSheet
         visible={showTracking}
         current={trackingMode}

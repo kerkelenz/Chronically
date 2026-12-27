@@ -8,6 +8,7 @@ import { flareDay } from "../utils/flareHelpers";
 import { axisTicks, clusterMarkers, annotationSummary } from "../utils/trendHelpers";
 import { colors, metricColors, radius, space } from "../theme/tokens";
 import { c, textStyle } from "../theme/applyTheme";
+import { useScheme } from "../theme/scheme";
 import { CHART_METRICS, seriesSentence } from "../lib/chartSeries";
 
 const NAMES = { energy: "Energy", mood: "Mood", pain: "Pain", anxiety: "Anxiety", appetite: "Appetite", sleep: "Sleep" };
@@ -69,6 +70,7 @@ const SWATCH = {
  * the window they belong to; `metrics` the series to draw (all by default).
  */
 export default function TrendsMetricsChart({ rows, win, annotations, metrics = CHART_METRICS }) {
+  useScheme(); // the colours below are read from the page, so a change has to redraw
   const days = win.days;
   const [show, setShow] = useState({ flares: true, med: true, appt: true });
   const [openAt, setOpenAt] = useState(null); // the open cluster's dayIdx

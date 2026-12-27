@@ -31,29 +31,29 @@ Unchanged from before: copy is warm, brief, never salesy, never guilt-driven; no
 | `onAccent` | `#FFFFFF` | `#1C1530` | Text and icons on `accent` |
 | `accentSoft` | `#EEEAF7` | `#2A2440` | Secondary buttons, chips, avatar, date tile |
 | `accentSoftInk` | `#4A3B85` | `#D6CCF5` | Text on `accentSoft` when it is a label, not a link |
-| `track` | `#E4E0EC` | `#2C2838` | Empty part of progress bars, pips, sparkline bars |
-| `segment` | `#E6E1F0` | `#262233` | Segmented control trough |
-| `control` | `#8D879C` | `#8D879C` | Chevrons, unselected radio rings, sheet grabber |
+| `track` | `#E4E0EC` | `#37324A` | Empty part of progress bars, pips, sparkline bars |
+| `segment` | `#E6E1F0` | `#3A3450` | Segmented control trough |
+| `control` | `#8D879C` | `#8D879C` | Chevrons, unselected radio rings, sheet grabber, the border of a text field or an unselected outlined chip, the track of a switch that is off |
 | `destructive` | `#5A3A60` | `#D9B8DE` | Delete, remove |
 | `success` | `#0F7B5F` | `#5FD0A8` | "Taken" tick fill |
 | `successInk` | `#0B6B52` | `#5FD0A8` | "Taken" text |
 | `caution` | `#8A4208` | `#F0A860` | Low supply, things worth a look. Never an error colour |
 | `scrim` | `rgba(28,27,34,0.55)` | `rgba(0,0,0,0.6)` | Behind sheets and dialogs |
 | `onBg2` | `#3B3846` | `#D0CCDA` | Secondary text sitting directly on the background (not in a card) |
-| `onBgLink` | `#4A3B85` | `#D6CCF5` | Links and text buttons sitting directly on the background |
+| `onBgLink` | `#403275` | `#D6CCF5` | Links and text buttons sitting directly on the background |
 
 ### The wash
 
-The brand gradient `#7C6BAE` → `#9B8EC4` → `#C4A8C0` (left to right, at 0, 55% and 100%, angled 105°) across the top 430px of a main screen, under a veil of `bg` that thickens until the gradient is gone: 42% at the top, 62% at 170px, 100% at 430px in light; 85%, 93% and 100% in dark. It scrolls away with the content and is decorative only. Main destinations have it; the check-in, sheets and dialogs do not. Every value is `wash` in `theme/tokens.js`.
+The brand gradient `#7C6BAE` → `#9B8EC4` → `#C4A8C0` (left to right, at 0, 55% and 100%, angled 105°) across the top 430px of a main screen, under a veil of `bg` that thickens until the gradient is gone: 42% at the top, 62% at 170px, 100% at 430px in light; 92%, 96% and 100% in dark, so a card stays lighter than the wash behind it. It scrolls away with the content and is decorative only. Main destinations have it; the check-in, sheets and dialogs do not. Every value is `wash` in `theme/tokens.js`.
 
-Measured against the darkest point (`#AEA4CD` light, `#201C2C` dark) and the 170px point (`#C6BFDC`, `#181520`):
+Measured against the darkest point (`#AEA4CD` light, `#191521` dark) and the 170px point (`#C6BFDC`, `#14121B`):
 
 | Pair | Light | Dark | Needs |
 |---|---|---|---|
-| `ink` on the top | 7.3 | 14.8 | 4.5 |
-| `onBg2` on the top | 4.9 | 10.5 | 4.5 |
-| `onBgLink` on the 170px point | 5.3 | 11.8 | 4.5 |
-| `onBgLink` on the top (a link-coloured shape, such as an icon) | 4.0 | 10.9 | 3.0 |
+| `ink` on the top | 7.3 | 16.0 | 4.5 |
+| `onBg2` on the top | 4.9 | 11.4 | 4.5 |
+| `onBgLink` on the 170px point | 6.2 | 12.2 | 4.5 |
+| `onBgLink` on the top | 4.7 | 11.8 | 4.5 |
 
 **Text on the background.** Anything rendered directly on a screen's background, not inside a card, list group or sheet, uses the on-background tokens, washed or not, so there is one rule: secondary text, captions and footnotes are `onBg2`; links and text buttons are `onBgLink` (`Button` `tone="onBackground"`). The logo mark on Today takes the title's `ink`, so the two read as one. The `LargeTitle` overline and the `SectionHeading` action follow it. Inside a card nothing changes: `ink2` and `accent` are right there.
 
@@ -68,7 +68,7 @@ Each of the six metrics has one colour, used for its label, its dot, its chart l
 | Energy | `#0F7B5F` | `#5FD0A8` |
 | Anxiety | `#1D6FB8` | `#7DB8EE` |
 | Appetite | `#0E7490` | `#5CC8DC` |
-| Sleep | `#4F46A5` | `#A5A0F0` |
+| Sleep | `#4F46A5` | `#8A84FF` |
 
 Colour is never the only signal: every metric is also named in text, and chart lines for metrics shown together differ in lightness.
 
@@ -92,22 +92,25 @@ The achievement badges are illustrations, not interface, so they keep a palette 
 
 ### Measured contrast
 
-Computed with the WCAG formula. Body text needs 4.5; shapes and controls need 3.0.
+Computed with the WCAG formula. Text needs 4.5; the outline of a control needs 3.0. The full list is `contrastPairs` in `theme/tokens.js`; `.github/scripts/check-contrast.mjs` prints it for both schemes and fails, in CI too, when a pair drops below its minimum. The fix is always the token, never the component.
 
 | Pair | Light | Dark |
 |---|---|---|
-| `ink` on `bg` | 15.4 | 15.4 (on `card`) |
+| `ink` on `card` | 17.1 | 15.4 |
+| `ink` on `bg` | 15.4 | 17.1 |
 | `ink2` on `card` | 6.7 | 7.1 |
 | `ink2` on `bg` | 6.0 | 7.9 |
 | `accent` on `card` | 6.0 | 8.2 |
-| `accent` on `bg` | 5.4 | — |
+| `accent` on `bg` | 5.4 | 9.1 |
 | `onAccent` on `accent` | 6.0 | 8.3 |
 | `accent` on `accentSoft` | 5.0 | 7.0 |
 | `accentSoftInk` on `accentSoft` | 7.9 | 9.7 |
+| `ink` on `segment` | 13.3 | 10.5 |
 | `destructive` on `card` | 9.5 | 9.8 |
 | `caution` on `card` | 7.3 | 8.6 |
-| Lowest metric colour on `card` | 5.0 (pain) | 7.3 (sleep) |
-| `control` on `card` (shape) | 3.5 | — |
+| Lowest metric colour on `card` | 5.0 (pain) | 5.6 (sleep) |
+| `control` on `card` (outline) | 3.5 | 5.0 |
+| `control` on `bg` (outline) | 3.1 | 5.6 |
 
 ## Type
 
@@ -149,7 +152,7 @@ Each exists once per platform, in `client/src/ui/` and `mobile/components/ui/`.
 - **LargeTitle.** Optional overline above, optional trailing control (avatar or a round add button). On Today, the logo mark (42 by 44) sits to the left of the date and title, in the title's `ink`. The logo appears on no other in-app screen.
 - **Card.** `card` background, radius 20, padding 16. No border, no shadow.
 - **ListGroup and ListRow.** A card with zero vertical padding holding rows divided by hairlines. A row has a label, an optional value in `ink2`, and an optional chevron in `control`. The whole row is the tap target.
-- **Form rows.** What a form's ListGroup is made of, in `FormRows.jsx`: `InputRow` (a labelled field), `SwitchRow` (label, optional second line, a switch: `accent` on, `track` off) and `ActionRow` (a row that does something, in `accent`).
+- **Form rows.** What a form's ListGroup is made of, in `FormRows.jsx`: `InputRow` (a labelled field), `SwitchRow` (label, optional second line, a switch: `accent` on, `control` off) and `ActionRow` (a row that does something, in `accent`).
 - **BackButton.** A 44px round `card` button with a chevron, above the title of a pushed screen (Support, What's new).
 - **SectionHeading.** `heading` text on the background, with an optional text link at the right.
 - **Button.** Four kinds:
@@ -163,7 +166,7 @@ Each exists once per platform, in `client/src/ui/` and `mobile/components/ui/`.
 - **OptionList.** The check-in answer list: rows with a five-bar level glyph, a label, and a 24px radio. Selected: `accent` fill with a white tick, label 700. Unselected ring: 2px `control`. Rows expose radio role and checked state. An option may carry a `sublabel`, a second line under its label.
 - **MetricTile.** Coloured dot and label, value word in `metricValue`, and beside it at the right, bottom-aligned, a seven-bar sparkline where only today's bar takes the metric colour. Bars are 5 wide with a 3 gap (53 in all, never stretched), radius 2.5, `4 + value × 4` tall in a 24 area; a day with no value is 3 tall in `track`. If the word and the bars do not fit side by side, the word wraps above. An absent value shows "—" and no highlighted bar.
 - **ProgressBar and Pips.** `track` behind, `accent` in front. Always paired with the same information as text.
-- **Chip.** 32 tall, `accentSoft` fill, `accentSoftInk` text.
+- **Chip.** 32 tall, `accentSoft` fill, `accentSoftInk` text. The outlined kinds (a symptom, a chart series) have a 1px border: `control`, or `accent` when selected.
 - **Sheet.** Slides up over `scrim`. Background `bg`, top radius 24, grabber in `control`. Header row: Cancel (text) left, title centre, Save (text, 700) right. Body is ListGroups. Web shows the same content as a centred dialog 480 wide. `busyLabel` replaces "Saving…" where the action isn't a save.
 - **ConfirmDialog.** Card on `scrim`, title, one line, two buttons. Destructive confirm is plum. On the web it is `role="alertdialog"`, described by its message. `busy`, `busyLabel` and `error` keep it open while its action runs or when it fails.
 - **TabBar.** Five tabs: Today, Trends, Meds, Spoons, Visits. Outline icons at 24. Active: `accent` and 700. Inactive: `ink2`. Profile is not a tab; it opens from the initials button on Today.
@@ -225,4 +228,11 @@ These screens do not use the tokens above, and neither do the public web pages (
 
 ## Dark mode
 
-Every token has a dark value and components must read colours only through the theme, so dark mode is a switch, not a rewrite. It has not shipped yet: the app renders light only. When it does, it follows the system setting.
+Every token has a dark value and components read colours only through the theme, so the scheme is one switch: `mobile/theme/scheme.jsx` and `client/src/theme/scheme.js`.
+
+- **The choice.** Profile, Appearance, Theme: Match device (the default), Light or Dark. It applies at once and is kept on the device, never on the account, so it survives signing out and is separate on each device. It is read before the first screen is drawn, so nothing flashes.
+- **What never follows it.** The auth screens, the public web pages and the printed report look the same in both. On mobile the status bar and keyboard stay light around the auth screens as well.
+- **What the system draws.** Date wheels, keyboards and switches are given the scheme; alerts and Android's date dialogs follow the app's own appearance, set in `SystemChrome`. On the web, `color-scheme` on `.ui` covers scrollbars, selects and date fields, and the browser's bar takes `bg`.
+- **Depth.** Dark relies on `card` against `bg`, and on `line`. There are no shadows or glows.
+- **Reading a colour in JavaScript** on the web (a chart) needs `useScheme()`, so it redraws on a change. Everything else uses the CSS variables and needs nothing.
+

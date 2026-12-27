@@ -10,11 +10,12 @@ import ListRow from "./ListRow";
 
 /** A labelled text field. The label is visible, and is the field's name. */
 export function InputRow({ label, first, multiline = false, ...input }) {
-  const { c, radius, size, space } = useTheme();
+  const { c, radius, size, space, scheme } = useTheme();
   return (
     <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: c.line, paddingHorizontal: space[7], paddingVertical: space[3], gap: space[1] }}>
       <Text style={[textStyle("caption"), { color: c.ink2, fontWeight: "600" }]}>{label}</Text>
       <TextInput
+        keyboardAppearance={scheme}
         accessibilityLabel={label}
         placeholderTextColor={c.ink2}
         multiline={multiline}
@@ -25,7 +26,7 @@ export function InputRow({ label, first, multiline = false, ...input }) {
             paddingHorizontal: space[5],
             borderRadius: radius.button,
             borderWidth: 1,
-            borderColor: c.line,
+            borderColor: c.control,
             backgroundColor: c.bg,
             color: c.ink,
             fontSize: 16,
@@ -62,7 +63,8 @@ export function SwitchRow({ label, sublabel, value, onChange, disabled = false, 
         value={value}
         onValueChange={onChange}
         disabled={disabled}
-        trackColor={{ true: c.accent, false: c.track }}
+        trackColor={{ true: c.accent, false: c.control }}
+        ios_backgroundColor={c.control}
         thumbColor={c.card}
       />
     </View>
@@ -93,7 +95,7 @@ export function ActionRow({ label, onPress, first }) {
  * wheel left on its first position still counts as an answer.
  */
 export function PickerRow({ label, first, mode, value, display, placeholder, open, onToggle, onChange, min, max }) {
-  const { space } = useTheme();
+  const { scheme, space } = useTheme();
   const [start] = useState(() => new Date());
   const shown = value ?? start;
 
@@ -124,7 +126,7 @@ export function PickerRow({ label, first, mode, value, display, placeholder, ope
             value={shown}
             mode={mode}
             display="spinner"
-            themeVariant="light"
+            themeVariant={scheme}
             minimumDate={min}
             maximumDate={max}
             onChange={(e, d) => { if (d) onChange(d); }}

@@ -1,9 +1,11 @@
+import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { FiHome, FiTrendingUp, FiPackage, FiCalendar, FiRadio } from "react-icons/fi";
 import { GiSpoon } from "react-icons/gi";
 import { useAuth } from "../hooks/useAuth";
 import { c, textStyle } from "../theme/applyTheme";
-import { size, space } from "../theme/tokens";
+import { colors, size, space } from "../theme/tokens";
+import { useScheme } from "../theme/scheme";
 import BrandWordmark from "../components/BrandWordmark";
 import UserAvatar from "./UserAvatar";
 import { useMediaQuery } from "./useMediaQuery";
@@ -140,6 +142,18 @@ function TabBar({ pathname }) {
   );
 }
 
+/** The browser's own bar takes `bg` in the app. The public pages set no colour, so it goes with the shell. */
+function useThemeColor() {
+  const scheme = useScheme();
+  useEffect(() => {
+    const meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.content = colors[scheme].bg;
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, [scheme]);
+}
+
 /**
  * The frame around every signed-in page: a sidebar from 768px up, a bottom
  * tab bar below that. Pages render inside.
@@ -148,6 +162,7 @@ export default function AppShell({ children }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const wide = useMediaQuery("(min-width: 768px)");
+  useThemeColor();
   return (
     <>
       {wide ? <Sidebar pathname={pathname} user={user} /> : <TabBar pathname={pathname} />}

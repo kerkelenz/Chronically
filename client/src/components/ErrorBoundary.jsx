@@ -4,9 +4,11 @@ import { Card, Button } from "../ui";
 import { c, textStyle } from "../theme/applyTheme";
 import { colors, space } from "../theme/tokens";
 
-// The light tokens, set on this page itself. It may be what is left when the
-// theme failed to apply, so it doesn't count on the variables on <html>.
-const LIGHT = Object.fromEntries(Object.entries(colors.light).map(([name, value]) => [`--c-${name}`, value]));
+// The tokens, set on this page itself. It may be what is left when the theme
+// failed to apply, so it doesn't count on the variables on <html>.
+const tokens = () => Object.fromEntries(
+  Object.entries(colors[document.documentElement.dataset.scheme] ?? colors.light).map(([name, value]) => [`--c-${name}`, value]),
+);
 
 // App-wide safety net. If a render throws anywhere below it, we show a calm
 // page instead of a blank white page, and report the error to Sentry
@@ -40,7 +42,7 @@ class ErrorBoundary extends Component {
       <div
         className="ui"
         style={{
-          ...LIGHT, minHeight: "100dvh", boxSizing: "border-box", padding: space.screen, background: c("bg"),
+          ...tokens(), minHeight: "100dvh", boxSizing: "border-box", padding: space.screen, background: c("bg"),
           display: "flex", alignItems: "center", justifyContent: "center",
         }}
       >

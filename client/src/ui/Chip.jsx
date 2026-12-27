@@ -9,13 +9,13 @@ import { radius, size, space } from "../theme/tokens";
  *    as aria-pressed (accent fill when selected).
  *
  * `variant="outline"` is the check-in's symptom chip: 36 tall, `card` with a
- * 1px `line` border and `ink` text, or `accentSoft` with `accentSoftInk` and a
- * tick when selected; 4px above and below make the 44 target. With it,
+ * 1px `control` border and `ink` text, or `accentSoft` with an `accent` border,
+ * `accentSoftInk` and a tick when selected; 4px above and below make the 44 target. With it,
  * `onRemove` can sit beside a toggle, named by `removeLabel`.
  *
- * `variant="metric"` is a chart series toggle: selected, `accentSoft` with `ink`
- * text and a short line swatch in `swatchColor` (the metric's colour);
- * unselected, a 1px `line` border, `ink2` text and no swatch. 44 target.
+ * `variant="metric"` is a chart series toggle: selected, `accentSoft` with an `accent`
+ * border, `ink` text and a short line swatch in `swatchColor` (the metric's colour);
+ * unselected, a 1px `control` border, `ink2` text and no swatch. 44 target.
  * `accessibilityLabel` names a toggle whose visible label is short ("Mon" → "Monday").
  */
 export default function Chip({
@@ -57,7 +57,7 @@ export default function Chip({
             inset: `${(size.touch - H) / 2}px 0`,
             borderRadius: radius.chip,
             background: selected ? c("accentSoft") : "transparent",
-            border: `1px solid ${selected ? c("accentSoft") : c("line")}`,
+            border: `1px solid ${selected ? c("accent") : c("control")}`,
           }}
         />
         {selected ? (
@@ -81,7 +81,7 @@ export default function Chip({
             inset: `${slop}px 0`,
             borderRadius: H / 2,
             background: selected ? c("accentSoft") : c("card"),
-            border: `1px solid ${selected ? c("accentSoft") : c("line")}`,
+            border: `1px solid ${selected ? c("accent") : c("control")}`,
           }}
         />
         <button

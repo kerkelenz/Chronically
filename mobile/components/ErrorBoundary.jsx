@@ -1,18 +1,21 @@
 import { Component } from "react";
-import { Text, View, Pressable } from "react-native";
+import { Appearance, Text, View, Pressable } from "react-native";
 import * as Sentry from "@sentry/react-native";
 import { colors, radius, size, space } from "../theme/tokens";
 import { textStyle } from "../theme/useTheme";
+import { ThemeSettingContext, resolveScheme } from "../theme/scheme";
 
-// The light tokens, read directly. This screen may be what is left when the
-// theme itself failed, so it uses no hook and none of the kit's components.
-const c = colors.light;
+// This screen may be what is left when the theme itself failed, so it reads the
+// tokens directly and uses none of the kit's components. The setting comes from
+// the context, whose default (match the device) holds without a provider.
 
 // App-wide safety net. If a render throws anywhere below it, we show a calm
 // screen instead of a crash, and report the error to Sentry (a no-op
 // without a DSN). Class component because only class components can be error
 // boundaries in React.
 class ErrorBoundary extends Component {
+  static contextType = ThemeSettingContext;
+
   constructor(props) {
     super(props);
     this.state = { hasError: false };
@@ -34,6 +37,7 @@ class ErrorBoundary extends Component {
 
   render() {
     if (!this.state.hasError) return this.props.children;
+    const c = colors[resolveScheme(this.context?.setting, Appearance.getColorScheme())];
 
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: space.screen, backgroundColor: c.bg }}>

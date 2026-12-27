@@ -10,13 +10,14 @@ import { useTheme, textStyle } from "../../theme/useTheme";
  *    its state (accent fill when selected), reaching 44 with hit slop.
  *
  * `variant="outline"` is the check-in's symptom chip: 36 tall, unselected on
- * `card` with a 1px `line` border, selected on `accentSoft` with a tick; 4px
+ * `card` with a 1px `control` border, selected on `accentSoft` with an
+ * `accent` border and a tick; 4px
  * of vertical hit slop takes it to 44. It may carry `onRemove` too, as a
  * separate button named by `removeLabel` (default "Remove <label>").
  *
  * `variant="metric"` is a chart's series toggle: selected on `accentSoft` with
- * `ink` text and a short line swatch in `swatchColor`; unselected with a 1px
- * `line` border, `ink2` text and no swatch. Hit slop takes it to 44.
+ * `ink` text, an `accent` border and a short line swatch in `swatchColor`;
+ * unselected with a 1px `control` border, `ink2` text and no swatch. Hit slop takes it to 44.
  */
 export default function Chip({
   label, onRemove, onPress, selected = false, variant = "filled", removeLabel, swatchColor, accessibilityLabel,
@@ -40,7 +41,7 @@ export default function Chip({
           paddingHorizontal: space[5],
           borderRadius: 18,
           borderWidth: 1,
-          borderColor: selected ? c.accentSoft : c.line,
+          borderColor: selected ? c.accent : c.control,
           backgroundColor: selected ? c.accentSoft : "transparent",
           opacity: pressed ? 0.8 : 1,
         })}
@@ -62,7 +63,7 @@ export default function Chip({
           minHeight: 36,
           borderRadius: 18,
           borderWidth: 1,
-          borderColor: selected ? c.accentSoft : c.line,
+          borderColor: selected ? c.accent : c.control,
           backgroundColor: selected ? c.accentSoft : c.card,
         }}
       >

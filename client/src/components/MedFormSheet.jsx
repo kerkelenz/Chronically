@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Sheet, ListGroup, Card, SegmentedControl, OptionList, Chip, Button } from "../ui";
+import { Sheet, ListGroup, Card, SegmentedControl, OptionList, Chip, Button, SwitchRow } from "../ui";
 import { c, textStyle } from "../theme/applyTheme";
 import { radius, size, space } from "../theme/tokens";
 import { formatTime } from "../utils/medicationHelpers";
@@ -46,7 +46,7 @@ const fieldStyle = {
   minHeight: size.touch,
   padding: `0 ${space[5]}px`,
   borderRadius: radius.button,
-  border: `1px solid ${c("line")}`,
+  border: `1px solid ${c("control")}`,
   background: c("bg"),
   color: c("ink"),
   fontSize: 16,
@@ -102,35 +102,6 @@ function TextAreaField({ label, first, ...area }) {
         <textarea {...area} style={{ ...fieldStyle, padding: `${space[3]}px ${space[5]}px`, resize: "vertical" }} />
       </label>
     </FieldRow>
-  );
-}
-
-/** A switch row: the whole row toggles; a checkbox with role="switch" underneath. */
-function SwitchRow({ label, checked, onChange, first }) {
-  return (
-    <label
-      style={{
-        display: "flex", alignItems: "center", gap: space[5], minHeight: size.row,
-        padding: `${space[3]}px ${space[7]}px`, borderTop: first ? "none" : `1px solid ${c("line")}`, cursor: "pointer",
-      }}
-    >
-      <span style={{ ...textStyle("body"), color: c("ink"), flex: 1 }}>{label}</span>
-      <input type="checkbox" role="switch" className="ui-visually-hidden" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span
-        aria-hidden="true"
-        style={{
-          width: 51, height: 31, borderRadius: 16, flexShrink: 0, position: "relative",
-          background: checked ? c("accent") : c("track"), transition: "background 150ms",
-        }}
-      >
-        <span
-          style={{
-            position: "absolute", top: 2, left: checked ? 22 : 2, width: 27, height: 27, borderRadius: 14,
-            background: c("card"), transition: "left 150ms",
-          }}
-        />
-      </span>
-    </label>
   );
 }
 
@@ -278,7 +249,7 @@ export default function MedFormSheet({ form, setForm, onSave, onClose, saving, e
       )}
 
       <ListGroup label="Supply">
-        <SwitchRow label="Track supply" checked={supplyOpen} onChange={setTracking} first />
+        <SwitchRow label="Track supply" value={supplyOpen} onChange={setTracking} first />
         {supplyOpen ? (
           <>
             <InputField label="How many on hand" hint="Pills, patches, pens — whatever you count by."
@@ -286,7 +257,7 @@ export default function MedFormSheet({ form, setForm, onSave, onClose, saving, e
               onChange={(e) => setForm({ ...form, supplyCount: e.target.value, supplyDirty: true })} />
             {isPrnForm ? null : (
               <>
-                <SwitchRow label="Remind me before I run out" checked={form.remindRefill}
+                <SwitchRow label="Remind me before I run out" value={form.remindRefill}
                   onChange={(on) => setForm({ ...form, remindRefill: on })} />
                 {form.remindRefill ? (
                   <InputField label="Days left before reminding" type="number" min={1} max={60} value={form.refillReminderDays}

@@ -285,12 +285,12 @@ export default function MetricsLineChart({ data, width, win, bands = [], markers
           })}
 
           {/* Marker ticks up through the plot */}
-          {clusters.map((c) => (
+          {clusters.map((cl) => (
             <Line
-              key={`tick-${c.dayIdx}`}
-              x1={xFn(c.dayIdx)}
+              key={`tick-${cl.dayIdx}`}
+              x1={xFn(cl.dayIdx)}
               y1={PAD.top}
-              x2={xFn(c.dayIdx)}
+              x2={xFn(cl.dayIdx)}
               y2={PAD.top + plotH}
               stroke={c.control}
               strokeWidth={1}

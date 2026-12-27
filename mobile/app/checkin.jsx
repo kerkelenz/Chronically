@@ -77,7 +77,7 @@ function uniqByLower(arr) {
 // step-7 edit path (both route through step 6).
 
 function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCustom, onHide, trackingMode = "both" }) {
-  const { c, radius, size, space } = useTheme();
+  const { c, radius, size, space, scheme } = useTheme();
   const q = search.trim();
   const qLower = q.toLowerCase();
 
@@ -164,9 +164,12 @@ function SymptomPicker({ selected, onToggle, search, setSearch, recents, onAddCu
       <View style={{ gap: space[2] }}>
         <Text style={[textStyle("caption"), { color: c.onBg2 }]}>Search or add a symptom</Text>
         <TextInput
+          keyboardAppearance={scheme}
           style={{
             minHeight: size.button,
             borderRadius: radius.button,
+            borderWidth: 1,
+            borderColor: c.control,
             backgroundColor: c.card,
             paddingHorizontal: space[6],
             color: c.ink,
@@ -259,7 +262,7 @@ function TopBar({ showBack, onBack, progress, onClose }) {
 
 export default function CheckInScreen() {
   const router = useRouter();
-  const { c, m, radius, size, space } = useTheme();
+  const { c, m, radius, size, space, scheme } = useTheme();
 
   // Sleep is asked only on the first check-in of the day. The launcher passes
   // askSleep=false for a later same-day check-in; default true (skip is always
@@ -853,9 +856,12 @@ export default function CheckInScreen() {
             <View style={{ padding: space[7], gap: space[3] }}>
               <Text style={[textStyle("caption"), { color: c.ink2 }]}>Anything else about today?</Text>
               <TextInput
+                keyboardAppearance={scheme}
                 style={{
                   minHeight: 88,
                   borderRadius: radius.button,
+                  borderWidth: 1,
+                  borderColor: c.control,
                   backgroundColor: c.bg,
                   paddingHorizontal: space[6],
                   paddingVertical: space[5],

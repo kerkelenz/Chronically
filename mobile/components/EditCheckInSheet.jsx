@@ -52,7 +52,7 @@ function symptomOptions(saved, draft, mode) {
 export default function EditCheckInSheet({
   checkIn, setCheckIn, savedSymptoms, trackingMode = "both", onSave, onCancel, saving, error, onDelete,
 }) {
-  const { c, radius, size, space } = useTheme();
+  const { c, radius, size, space, scheme } = useTheme();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const note = checkIn?.note ?? "";
@@ -116,6 +116,7 @@ export default function EditCheckInSheet({
       <ListGroup label="Note">
         <View style={{ padding: space[7], gap: space[2] }}>
           <TextInput
+            keyboardAppearance={scheme}
             value={note}
             onChangeText={(v) => setCheckIn((prev) => ({ ...prev, note: v }))}
             multiline
@@ -132,7 +133,7 @@ export default function EditCheckInSheet({
                 padding: space[5],
                 borderRadius: radius.button,
                 borderWidth: 1,
-                borderColor: c.line,
+                borderColor: c.control,
                 backgroundColor: c.bg,
                 color: c.ink,
                 textAlignVertical: "top",

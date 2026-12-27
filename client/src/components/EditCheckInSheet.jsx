@@ -127,7 +127,7 @@ export default function EditCheckInSheet({ checkIn, trackingMode, onCancel, onSa
                 minHeight: size.touch * 2,
                 padding: space[5],
                 borderRadius: radius.button,
-                border: `1px solid ${c("line")}`,
+                border: `1px solid ${c("control")}`,
                 background: c("bg"),
                 color: c("ink"),
                 resize: "none",

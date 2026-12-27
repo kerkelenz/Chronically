@@ -18,7 +18,7 @@ function contrast(a, b) {
 describe("the palette stays honest (docs/DESIGN.md, Measured contrast)", () => {
   for (const scheme of ["light", "dark"]) {
     describe(scheme, () => {
-      for (const [fg, bg, min] of contrastPairs[scheme]) {
+      for (const [fg, bg, min] of contrastPairs) {
         it(`${fg} on ${bg} is at least ${min}:1`, () => {
           const samples = { washTop: wash.sample[scheme].top, washMid: wash.sample[scheme].mid };
           const f = colors[scheme][fg] ?? metricColors[scheme][fg];

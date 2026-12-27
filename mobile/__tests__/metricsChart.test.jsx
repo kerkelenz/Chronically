@@ -2,7 +2,7 @@ import { render } from "@testing-library/react-native";
 import MetricsLineChart from "../components/MetricsLineChart";
 import { rangeWindow, buildAnnotations } from "../theme/trendHelpers";
 import { formatFlareRange } from "../theme/flareHelpers";
-import { metricColors } from "../theme/tokens";
+import { colors, metricColors } from "../theme/tokens";
 
 // Draw the SVG as plain host elements that keep their props, so the geometry
 // can be read back. (The shared stub renders nothing.)
@@ -14,9 +14,9 @@ const win = rangeWindow("2026-10-09", 30); // Sep 10 … Oct 9
 const row = (date, x) => ({ date, x, energy: 3, mood: 4, pain: null, anxiety: null, appetite: null, sleep: null });
 const colLeft = (idx) => PAD_LEFT + (idx / 30) * PLOT_W;
 
-function draw({ rows, flares = [] }) {
+function draw({ rows, flares = [], appointments = [] }) {
   const { bands, markers } = buildAnnotations({
-    window: win, flares, changes: [], appointments: [], todayYmd: "2026-10-09",
+    window: win, flares, changes: [], appointments, todayYmd: "2026-10-09",
     describeChange: () => [], formatFlareRange,
   });
   return render(<MetricsLineChart data={rows} width={300} win={win} bands={bands} markers={markers} />);
@@ -58,4 +58,13 @@ test("x labels are calendar dates across the window, not row dates", () => {
   const { UNSAFE_root } = draw({ rows: [row("2026-10-01", 21), row("2026-10-09", 29)] });
   const labels = UNSAFE_root.findAll((n) => n.type === "svg-text" && n.props.textAnchor === "middle").map((n) => n.props.children);
   expect(labels).toEqual(["Sep 10", "Sep 17", "Sep 25", "Oct 2", "Oct 9"]);
+});
+
+test("a marker's dashed line is drawn in the control colour", () => {
+  const { UNSAFE_root } = draw({
+    rows: [row("2026-10-01", 21), row("2026-10-09", 29)],
+    appointments: [{ id: 1, doctorName: "Dr. Lee", status: "completed", date: "2026-10-04T17:00:00Z" }],
+  });
+  const ticks = UNSAFE_root.findAll((n) => n.type === "svg-line" && n.props.strokeDasharray === "3 3");
+  expect(ticks.map((t) => t.props.stroke)).toEqual([colors.light.control]);
 });

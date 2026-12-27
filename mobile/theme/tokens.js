@@ -28,7 +28,7 @@ export const colors = {
     caution: "#8A4208",
     scrim: "rgba(28,27,34,0.55)",
     onBg2: "#3B3846", // secondary text directly on the background, not in a card
-    onBgLink: "#4A3B85", // links and text buttons directly on the background
+    onBgLink: "#403275", // links and text buttons directly on the background
   },
   dark: {
     bg: "#100E15",
@@ -41,8 +41,8 @@ export const colors = {
     onAccent: "#1C1530",
     accentSoft: "#2A2440",
     accentSoftInk: "#D6CCF5",
-    track: "#2C2838",
-    segment: "#262233",
+    track: "#37324A",
+    segment: "#3A3450",
     control: "#8D879C",
     destructive: "#D9B8DE",
     success: "#5FD0A8",
@@ -70,7 +70,7 @@ export const metricColors = {
     energy: "#5FD0A8",
     anxiety: "#7DB8EE",
     appetite: "#5CC8DC",
-    sleep: "#A5A0F0",
+    sleep: "#8A84FF",
   },
 };
 
@@ -172,64 +172,34 @@ export const wash = {
   height: 430, // px from the top of the screen
   veil: { // how much of `bg` covers the gradient
     light: [{ at: 0, alpha: 0.42 }, { at: 170, alpha: 0.62 }, { at: 430, alpha: 1 }],
-    dark: [{ at: 0, alpha: 0.85 }, { at: 170, alpha: 0.93 }, { at: 430, alpha: 1 }],
+    dark: [{ at: 0, alpha: 0.92 }, { at: 170, alpha: 0.96 }, { at: 430, alpha: 1 }],
   },
   // The darkest and a mid point of the result, for the contrast test: stops[0]
-  // under the veil at 0 and at 170 (dark mid computed: blue 31.7 rounds to 0x20).
+  // under the veil at 0 and at 170.
   sample: {
     light: { top: "#AEA4CD", mid: "#C6BFDC" },
-    dark: { top: "#201C2C", mid: "#181520" },
+    dark: { top: "#191521", mid: "#14121B" },
   },
 };
 
-// "Measured contrast", as [foregroundToken, backgroundToken, minimum] per theme.
-// A token is looked up in colors, then in metricColors. The minimum is the WCAG
-// requirement the pair has to meet — 4.5 for text, 3.0 for a shape — not the
-// measured value, which the table records. Rows marked "—" for a theme are not
-// listed for it; "Lowest metric colour" is every metric colour on card. The
-// wash samples are named "washTop" and "washMid" (see wash.sample).
-const textPairs = (pairs) => pairs.map(([fg, bg]) => [fg, bg, 4.5]);
-const metricsOnCard = ["pain", "mood", "energy", "anxiety", "appetite", "sleep"].map((m) => [m, "card", 4.5]);
-// text on the wash: the title (and the logo mark beside it), secondary text and
-// links; onBgLink at 3.0 is for a link-coloured shape, such as an icon
-const washPairs = [
-  ["ink", "washTop", 4.5],
-  ["onBg2", "washTop", 4.5],
-  ["onBgLink", "washMid", 4.5],
-  ["onBgLink", "washTop", 3.0],
+// "Measured contrast", as [foregroundToken, backgroundToken, minimum]. A token is
+// looked up in colors, then in metricColors. The minimum is the WCAG
+// requirement the pair has to meet, 4.5 for text and 3.0 for the outline of a
+// control or a shape, not the measured value, which the table records. The wash
+// samples are named "washTop" and "washMid" (see wash.sample). Every pair holds
+// in both schemes; .github/scripts/check-contrast.mjs prints and checks them.
+const METRICS = ["pain", "mood", "energy", "anxiety", "appetite", "sleep"];
+const on = (bg, min, tokens) => tokens.map((fg) => [fg, bg, min]);
+export const contrastPairs = [
+  ...on("card", 4.5, ["ink", "ink2", "ink3", "accent", "accentSoftInk", "caution", "successInk", "destructive", ...METRICS]),
+  ...on("bg", 4.5, ["ink", "ink2", "onBg2", "onBgLink", "accent", "accentSoftInk", "caution", "destructive"]),
+  ...on("accent", 4.5, ["onAccent"]),
+  ...on("accentSoft", 4.5, ["accentSoftInk", "accent", "ink"]),
+  ...on("segment", 4.5, ["ink"]),
+  ...on("washTop", 4.5, ["ink", "onBg2", "onBgLink"]),
+  ...on("washMid", 4.5, ["ink", "onBg2", "onBgLink"]),
+  // outlines of controls, and a chart line's swatch in its chip
+  ...on("card", 3.0, ["control"]),
+  ...on("bg", 3.0, ["control"]),
+  ...on("accentSoft", 3.0, METRICS),
 ];
-
-export const contrastPairs = {
-  light: [
-    ...textPairs([
-      ["ink", "bg"],
-      ["ink2", "card"],
-      ["ink2", "bg"],
-      ["accent", "card"],
-      ["accent", "bg"],
-      ["onAccent", "accent"],
-      ["accent", "accentSoft"],
-      ["accentSoftInk", "accentSoft"],
-      ["destructive", "card"],
-      ["caution", "card"],
-    ]),
-    ...metricsOnCard,
-    ["control", "card", 3.0],
-    ...washPairs,
-  ],
-  dark: [
-    ...textPairs([
-      ["ink", "card"],
-      ["ink2", "card"],
-      ["ink2", "bg"],
-      ["accent", "card"],
-      ["onAccent", "accent"],
-      ["accent", "accentSoft"],
-      ["accentSoftInk", "accentSoft"],
-      ["destructive", "card"],
-      ["caution", "card"],
-    ]),
-    ...metricsOnCard,
-    ...washPairs,
-  ],
-};
