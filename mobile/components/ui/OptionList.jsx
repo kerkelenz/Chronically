@@ -19,7 +19,8 @@ export function LevelGlyph({ level }) {
 
 /**
  * The check-in answer list. Each row is a radio in a radiogroup with its
- * checked state, so a screen reader says "Okay, radio button, checked".
+ * checked state, so a screen reader says "Okay, radio button, checked". An
+ * option's `sublabel` is a second line, read after its label.
  */
 export default function OptionList({ options, value, onChange, label }) {
   const { c, radius, size, space } = useTheme();
@@ -35,7 +36,7 @@ export default function OptionList({ options, value, onChange, label }) {
           <Pressable
             key={String(o.value)}
             accessibilityRole="radio"
-            accessibilityLabel={o.label}
+            accessibilityLabel={o.sublabel ? `${o.label}. ${o.sublabel}` : o.label}
             accessibilityState={{ checked }}
             onPress={() => onChange?.(o.value)}
             style={({ pressed }) => ({
@@ -52,7 +53,10 @@ export default function OptionList({ options, value, onChange, label }) {
           >
             {/* the glyph is for levels; a plain choice list (a medication form) has none */}
             {o.level != null ? <LevelGlyph level={o.level} /> : null}
-            <Text style={[textStyle("body"), { color: c.ink, flex: 1, fontWeight: checked ? "700" : "500" }]}>{o.label}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[textStyle("body"), { color: c.ink, fontWeight: checked ? "700" : "500" }]}>{o.label}</Text>
+              {o.sublabel ? <Text style={[textStyle("caption"), { color: c.ink2 }]}>{o.sublabel}</Text> : null}
+            </View>
             <View
               style={{
                 width: size.radio,

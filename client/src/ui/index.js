@@ -5,6 +5,7 @@ export { default as LargeTitle } from "./LargeTitle";
 export { default as Card } from "./Card";
 export { default as ListGroup } from "./ListGroup";
 export { default as ListRow } from "./ListRow";
+export { InputRow, SwitchRow, ActionRow } from "./FormRows";
 export { default as SectionHeading } from "./SectionHeading";
 export { default as Button } from "./Button";
 export { default as PillButton } from "./PillButton";

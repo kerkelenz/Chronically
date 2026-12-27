@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { ListGroup, ListRow } from "../ui";
+import { ListGroup, ListRow, ActionRow } from "../ui";
 import { Chevron } from "../ui/ListRow";
-import { ActionRow } from "./FormRows";
 import { ApptRow } from "./ApptCards";
 import { c, textStyle } from "../theme/applyTheme";
 import { radius, size, space } from "../theme/tokens";

@@ -12,11 +12,12 @@ import { useRegisterOverlay } from "../../lib/overlayStack";
  * accessible, so a screen reader stays inside the card
  * (accessibilityViewIsModal). `error` is an alert above the body, in caution.
  * Without `onSave` there is no Save (a sheet that only lists); `cancelLabel`
- * renames the left action ("Close"); `canSave={false}` disables Save.
+ * renames the left action ("Close"); `canSave={false}` disables Save;
+ * `busyLabel` is what Save reads while busy ("Sending…").
  */
 export default function Sheet({
   visible, title, onCancel, onSave, saveLabel = "Save", busy = false, error, children,
-  cancelLabel = "Cancel", canSave = true,
+  cancelLabel = "Cancel", canSave = true, busyLabel = "Saving…",
 }) {
   const { c, radius, size, space } = useTheme();
   const insets = useSafeAreaInsets();
@@ -74,7 +75,7 @@ export default function Sheet({
                     style={[headerButton, { opacity: busy || !canSave ? 0.55 : 1 }]}
                   >
                     <Text style={{ color: c.accent, fontSize: 16, lineHeight: 21, fontWeight: "700" }}>
-                      {busy ? "Saving…" : saveLabel}
+                      {busy ? busyLabel : saveLabel}
                     </Text>
                   </Pressable>
                 ) : null}

@@ -20,11 +20,11 @@ export function Chevron() {
  * pressable, exposed as disabled, label and value in ink2. `sublabelTone`
  * "caution" draws the sublabel in caution at 600 (low supply); "default" is ink2.
  * `expanded` marks a row that opens something in place beneath it, and says
- * whether it is open.
+ * whether it is open. `newTab` opens an `href` in a new tab.
  */
 export default function ListRow({
   label, value, sublabel, onPress, href, chevron, trailing, destructive, first, accessibilityLabel, leading,
-  disabled = false, sublabelTone = "default", expanded,
+  disabled = false, sublabelTone = "default", expanded, newTab = false,
 }) {
   const labelColor = disabled ? c("ink2") : destructive ? c("destructive") : c("ink");
   const body = (
@@ -44,7 +44,7 @@ export default function ListRow({
         ) : null}
       </span>
       {value != null && value !== "" ? (
-        <span style={{ ...textStyle("secondary"), color: c("ink2"), textAlign: "right" }}>{value}</span>
+        <span style={{ ...textStyle("secondary"), color: c("ink2"), textAlign: "right", maxWidth: "60%" }}>{value}</span>
       ) : null}
       {trailing ?? null}
       {chevron ? <Chevron /> : null}
@@ -68,7 +68,13 @@ export default function ListRow({
     textDecoration: "none",
     boxSizing: "border-box",
   };
-  if (href && !disabled) return <a href={href} aria-label={accessibilityLabel} style={style}>{body}</a>;
+  if (href && !disabled) {
+    return (
+      <a href={href} aria-label={accessibilityLabel} style={style} {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : null)}>
+        {body}
+      </a>
+    );
+  }
   if (onPress) {
     return (
       <button

@@ -1,28 +1,38 @@
 import { MILESTONES, MILESTONE_META } from "../utils/milestones";
 import Badge from "./Badge";
+import { c, textStyle } from "../theme/applyTheme";
+import { radius, space } from "../theme/tokens";
 
+/**
+ * The milestones so far, as pills. One not reached yet keeps its lock and sits
+ * on the plain background, so the colour is never the only difference. The mobile
+ * twin is mobile/components/MilestoneBadges.jsx.
+ */
 export default function MilestoneBadges({ milestones }) {
   const earned = new Set(milestones || []);
   const firstSix = MILESTONES.slice(0, 6);
-  const allSixEarned = firstSix.every((m) => earned.has(m));
-  const visible = allSixEarned ? MILESTONES : firstSix;
+  const visible = firstSix.every((m) => earned.has(m)) ? MILESTONES : firstSix;
   return (
-    <div>
-      <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: space[5] }}>
+      <p style={{ ...textStyle("caption"), color: c("ink2"), margin: 0 }}>
         {earned.size} of {MILESTONES.length} earned
       </p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: space[3] }}>
         {visible.map((m) => {
           const got = earned.has(m);
+          const color = got ? c("accentSoftInk") : c("ink2");
           return (
-            <div key={m} className="flex flex-col items-center text-center gap-1">
-              <Badge days={m} earned={got} size={64} />
-              <span className="text-xs font-medium" style={{ color: got ? "white" : "var(--text-secondary)" }}>
-                {MILESTONE_META[m].name}
-              </span>
-              <span className="text-xs" style={{ color: got ? "var(--text-secondary)" : "var(--text-secondary)" }}>
-                {m} days
-              </span>
+            <div
+              key={m}
+              style={{
+                display: "flex", alignItems: "center", gap: space[2], minHeight: 36, boxSizing: "border-box",
+                padding: `${space[1]}px ${space[5]}px ${space[1]}px ${space[1]}px`,
+                borderRadius: radius.pill, background: got ? c("accentSoft") : c("bg"),
+              }}
+            >
+              <Badge days={m} earned={got} size={28} />
+              <span style={{ ...textStyle("caption"), color, fontWeight: 700 }}>{MILESTONE_META[m].name}</span>
+              <span style={{ ...textStyle("caption"), color }}>{m} days</span>
             </div>
           );
         })}

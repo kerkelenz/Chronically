@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Platform, Pressable, Switch, Text, TextInput, View } from "react-native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
-import { Button, ListRow } from "./ui";
-import { useTheme, textStyle } from "../theme/useTheme";
+import { useTheme, textStyle } from "../../theme/useTheme";
+import Button from "./Button";
+import ListRow from "./ListRow";
 
-// The rows a form's ListGroup is made of, for the appointment, doctor and
-// report sheets. The web twin is client/src/components/FormRows.jsx.
+// The rows a form's ListGroup is made of. The web twin is
+// client/src/ui/FormRows.jsx.
 
 /** A labelled text field. The label is visible, and is the field's name. */
 export function InputRow({ label, first, multiline = false, ...input }) {
@@ -36,22 +37,33 @@ export function InputRow({ label, first, multiline = false, ...input }) {
   );
 }
 
-export function SwitchRow({ label, value, onChange, disabled = false, first }) {
+/**
+ * A labelled switch, with an optional second line that is read as its hint.
+ * `onPress` makes the words tappable too, for a switch that can't be turned on
+ * from here (its row opens the system settings). The switch itself does the
+ * same, so the words stay a single stop for a screen reader.
+ */
+export function SwitchRow({ label, sublabel, value, onChange, disabled = false, first, onPress }) {
   const { c, size, space } = useTheme();
   return (
     <View
       style={{
-        flexDirection: "row", alignItems: "center", gap: space[5], minHeight: size.row,
+        flexDirection: "row", alignItems: "center", gap: space[5], minHeight: sublabel ? size.rowTwoLine : size.row,
         paddingHorizontal: space[7], paddingVertical: space[2], borderTopWidth: first ? 0 : 1, borderTopColor: c.line,
       }}
     >
-      <Text style={[textStyle("body"), { color: disabled ? c.ink2 : c.ink, flex: 1 }]}>{label}</Text>
+      <Pressable style={{ flex: 1 }} onPress={onPress} disabled={!onPress} accessible={false}>
+        <Text style={[textStyle("body"), { color: disabled ? c.ink2 : c.ink }]}>{label}</Text>
+        {sublabel ? <Text style={[textStyle("caption"), { color: c.ink2 }]}>{sublabel}</Text> : null}
+      </Pressable>
       <Switch
         accessibilityLabel={label}
+        accessibilityHint={sublabel}
         value={value}
         onValueChange={onChange}
         disabled={disabled}
         trackColor={{ true: c.accent, false: c.track }}
+        thumbColor={c.card}
       />
     </View>
   );

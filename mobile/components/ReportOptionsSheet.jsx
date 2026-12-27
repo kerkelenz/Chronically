@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { Sheet, OptionList, ListGroup, Button } from "./ui";
-import { PickerRow, SwitchRow } from "./FormRows";
+import { Sheet, OptionList, ListGroup, Button, PickerRow, SwitchRow } from "./ui";
 import { useTheme, textStyle } from "../theme/useTheme";
 import { localToday } from "../theme/flareHelpers";
 import {

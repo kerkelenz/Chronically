@@ -131,6 +131,7 @@ Each exists once per platform, in `client/src/ui/` and `mobile/components/ui/`.
 - **LargeTitle.** Optional overline above, optional trailing control (avatar or a round add button). On Today, the logo mark (42 by 44) sits to the left of the date and title, in the title's `ink`. The logo appears on no other in-app screen.
 - **Card.** `card` background, radius 20, padding 16. No border, no shadow.
 - **ListGroup and ListRow.** A card with zero vertical padding holding rows divided by hairlines. A row has a label, an optional value in `ink2`, and an optional chevron in `control`. The whole row is the tap target.
+- **Form rows.** What a form's ListGroup is made of, in `FormRows.jsx`: `InputRow` (a labelled field), `SwitchRow` (label, optional second line, a switch: `accent` on, `track` off) and `ActionRow` (a row that does something, in `accent`).
 - **SectionHeading.** `heading` text on the background, with an optional text link at the right.
 - **Button.** Four kinds:
   - `primary`: `accent` fill, `onAccent` text, 16/600. One per screen or card.
@@ -140,12 +141,12 @@ Each exists once per platform, in `client/src/ui/` and `mobile/components/ui/`.
   - Busy state: disabled, label changes to a present participle ("Saving…"). A busy Save reads "Saving…".
 - **PillButton.** 44 tall, radius 22, for row actions: Take, Log a dose, Open, Call.
 - **SegmentedControl.** Trough in `segment`, selected thumb in `card` with 700 text. Exposes pressed state to assistive tech.
-- **OptionList.** The check-in answer list: rows with a five-bar level glyph, a label, and a 24px radio. Selected: `accent` fill with a white tick, label 700. Unselected ring: 2px `control`. Rows expose radio role and checked state.
+- **OptionList.** The check-in answer list: rows with a five-bar level glyph, a label, and a 24px radio. Selected: `accent` fill with a white tick, label 700. Unselected ring: 2px `control`. Rows expose radio role and checked state. An option may carry a `sublabel`, a second line under its label.
 - **MetricTile.** Coloured dot and label, value word in `metricValue`, and beside it at the right, bottom-aligned, a seven-bar sparkline where only today's bar takes the metric colour. Bars are 5 wide with a 3 gap (53 in all, never stretched), radius 2.5, `4 + value × 4` tall in a 24 area; a day with no value is 3 tall in `track`. If the word and the bars do not fit side by side, the word wraps above. An absent value shows "—" and no highlighted bar.
 - **ProgressBar and Pips.** `track` behind, `accent` in front. Always paired with the same information as text.
 - **Chip.** 32 tall, `accentSoft` fill, `accentSoftInk` text.
-- **Sheet.** Slides up over `scrim`. Background `bg`, top radius 24, grabber in `control`. Header row: Cancel (text) left, title centre, Save (text, 700) right. Body is ListGroups. Web shows the same content as a centred dialog 480 wide.
-- **ConfirmDialog.** Card on `scrim`, title, one line, two buttons. Destructive confirm is plum. On the web it is `role="alertdialog"`, described by its message.
+- **Sheet.** Slides up over `scrim`. Background `bg`, top radius 24, grabber in `control`. Header row: Cancel (text) left, title centre, Save (text, 700) right. Body is ListGroups. Web shows the same content as a centred dialog 480 wide. `busyLabel` replaces "Saving…" where the action isn't a save.
+- **ConfirmDialog.** Card on `scrim`, title, one line, two buttons. Destructive confirm is plum. On the web it is `role="alertdialog"`, described by its message. `busy`, `busyLabel` and `error` keep it open while its action runs or when it fails.
 - **TabBar.** Five tabs: Today, Trends, Meds, Spoons, Visits. Outline icons at 24. Active: `accent` and 700. Inactive: `ink2`. Profile is not a tab; it opens from the initials button on Today.
 - **Sidebar (web).** Wordmark at top, the same five destinations with full names, the user at the bottom. Active row: `accentSoft` fill, `accentSoftInk` text.
 - **Status text.** "Taken" is a `success` tick plus `successInk` text. "Due now" and "Later" are `ink2`. Low supply is `caution` at 600.
@@ -161,7 +162,15 @@ deliberate exceptions, each because one platform has no equivalent:
   as a document and pins nothing.
 - `Button` (mobile): `accessibilityRole`, for a button that opens a link.
   The web renders a real `<a>` instead.
-- `ListRow` (web): `href`, a row that is a link. Mobile navigates with `onPress`.
+- `ListRow` (web): `href`, a row that is a link, and `newTab` to open it in a new
+  tab. Mobile navigates with `onPress`.
+- `PickerRow` (mobile): a date or time row. The web uses `InputRow` with
+  `type="date"` or `type="time"`.
+- `SwitchRow` (mobile): `onPress`, so the words open the system settings when the
+  switch can't be turned on from inside the app.
+- `ConfirmDialog` (mobile): `scrimCancels={false}`, for the notification question,
+  which is asked once: a stray tap must not answer it.
+- `Screen` (web): `maxWidth`, 640 on Profile and Support. A phone is narrower.
 - `ListRow`: `expanded`, for a row that opens content beneath it (Calendar on Visits). It tells a screen reader whether that content is showing.
 - `OptionList` (web): `onPreview`, so arrow keys move the choice without
   committing it. Mobile has no arrow keys.

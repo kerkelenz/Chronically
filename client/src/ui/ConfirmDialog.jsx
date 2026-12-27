@@ -7,13 +7,16 @@ import Button from "./Button";
 /**
  * A question that needs an answer before going on. Same modal rules as Sheet.
  * Cancel is soft; the confirm is plum when `destructive`, never red.
+ * `busy` locks both buttons and the ways out while the confirm runs, `error`
+ * is an alert above them, and `children` sit between the message and them.
  */
 export default function ConfirmDialog({
   visible, title, message, confirmLabel, destructive = false, onConfirm, onCancel, cancelLabel = "Cancel",
+  busy = false, busyLabel, error, children,
 }) {
   const titleId = useId();
   const messageId = useId();
-  const ref = useModal(visible, onCancel);
+  const ref = useModal(visible, () => { if (!busy) onCancel?.(); });
   if (!visible) return null;
   return (
     <div
@@ -50,9 +53,11 @@ export default function ConfirmDialog({
       >
         <h2 id={titleId} style={{ ...textStyle("cardTitle"), color: c("ink"), margin: 0 }}>{title}</h2>
         {message ? <p id={messageId} style={{ ...textStyle("secondary"), color: c("ink2"), margin: 0 }}>{message}</p> : null}
+        {children ?? null}
+        {error ? <p role="alert" style={{ ...textStyle("secondary"), fontWeight: 600, color: c("caution"), margin: 0 }}>{error}</p> : null}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: space[3], marginTop: space[3] }}>
-          <Button kind="soft" label={cancelLabel} onPress={onCancel} />
-          <Button kind={destructive ? "destructive" : "primary"} label={confirmLabel} onPress={onConfirm} />
+          <Button kind="soft" label={cancelLabel} onPress={onCancel} disabled={busy} />
+          <Button kind={destructive ? "destructive" : "primary"} label={confirmLabel} onPress={onConfirm} busy={busy} busyLabel={busyLabel} />
         </div>
       </div>
     </div>

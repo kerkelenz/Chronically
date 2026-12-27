@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Sheet, OptionList, ListGroup, Button } from "../ui";
-import { InputRow, SwitchRow } from "./FormRows";
+import { Sheet, OptionList, ListGroup, Button, InputRow, SwitchRow } from "../ui";
 import { c, textStyle } from "../theme/applyTheme";
 import { space } from "../theme/tokens";
 import { localToday } from "../utils/flareHelpers";

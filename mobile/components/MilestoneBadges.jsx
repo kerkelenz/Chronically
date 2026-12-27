@@ -1,30 +1,39 @@
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text } from "react-native";
 import { MILESTONES, MILESTONE_META } from "../lib/milestones";
 import Badge from "./Badge";
+import { useTheme, textStyle } from "../theme/useTheme";
 
-import { TEXT_SECONDARY } from "../theme/surfaces";
+/**
+ * The milestones so far, as pills. One not reached yet keeps its lock and sits
+ * on the plain background, so the colour is never the only difference. The web
+ * twin is client/src/components/MilestoneBadges.jsx.
+ */
 export default function MilestoneBadges({ milestones }) {
-  const earnedSet = new Set(milestones || []);
+  const { c, radius, space } = useTheme();
+  const earned = new Set(milestones || []);
   const firstSix = MILESTONES.slice(0, 6);
-  const allSixEarned = firstSix.every((m) => earnedSet.has(m));
-  const visible = allSixEarned ? MILESTONES : firstSix;
+  const visible = firstSix.every((m) => earned.has(m)) ? MILESTONES : firstSix;
   return (
-    <View>
-      <Text style={styles.count}>
-        {earnedSet.size} of {MILESTONES.length} earned
+    <View style={{ gap: space[5] }}>
+      <Text style={[textStyle("caption"), { color: c.ink2 }]}>
+        {earned.size} of {MILESTONES.length} earned
       </Text>
-      <View style={styles.grid}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3] }}>
         {visible.map((m) => {
-          const got = earnedSet.has(m);
+          const got = earned.has(m);
+          const color = got ? c.accentSoftInk : c.ink2;
           return (
-            <View key={m} style={styles.cell}>
-              <Badge days={m} earned={got} size={64} />
-              <Text style={[styles.name, !got && styles.dimText]}>
-                {MILESTONE_META[m].name}
-              </Text>
-              <Text style={[styles.days, !got && styles.dimDays]}>
-                {m} days
-              </Text>
+            <View
+              key={m}
+              style={{
+                flexDirection: "row", alignItems: "center", gap: space[2], minHeight: 36,
+                paddingLeft: space[1], paddingRight: space[5], paddingVertical: space[1],
+                borderRadius: radius.pill, backgroundColor: got ? c.accentSoft : c.bg,
+              }}
+            >
+              <Badge days={m} earned={got} size={28} />
+              <Text style={[textStyle("caption"), { color, fontWeight: "700" }]}>{MILESTONE_META[m].name}</Text>
+              <Text style={[textStyle("caption"), { color }]}>{m} days</Text>
             </View>
           );
         })}
@@ -32,42 +41,3 @@ export default function MilestoneBadges({ milestones }) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  count: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    marginBottom: 12,
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  cell: {
-    width: "33.33%",
-    alignItems: "center",
-    marginBottom: 16,
-    paddingHorizontal: 4,
-  },
-  name: {
-    fontFamily: "Lato_700Bold",
-    fontSize: 12,
-    color: "white",
-    textAlign: "center",
-    marginTop: 6,
-  },
-  days: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-    marginTop: 2,
-  },
-  dimText: {
-    color: TEXT_SECONDARY,
-  },
-  dimDays: {
-    color: "rgba(255,255,255,0.35)",
-  },
-});

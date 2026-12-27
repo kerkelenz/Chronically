@@ -22,11 +22,12 @@ const headerButton = {
  * cancels on Escape or a click on the scrim, and gives focus back to its opener.
  * `error` shows above the body as an alert, in caution (never an error red).
  * Without `onSave` there is no Save (a sheet that only lists); `cancelLabel`
- * renames the left action ("Close"); `canSave={false}` disables Save.
+ * renames the left action ("Close"); `canSave={false}` disables Save;
+ * `busyLabel` is what Save reads while busy ("Sending…").
  */
 export default function Sheet({
   visible, title, onCancel, onSave, saveLabel = "Save", busy = false, error, children,
-  cancelLabel = "Cancel", canSave = true,
+  cancelLabel = "Cancel", canSave = true, busyLabel = "Saving…",
 }) {
   const titleId = useId();
   const ref = useModal(visible, onCancel);
@@ -76,7 +77,7 @@ export default function Sheet({
               aria-busy={busy || undefined}
               style={{ ...headerButton, fontWeight: 700, justifySelf: "end", opacity: busy || !canSave ? 0.55 : 1 }}
             >
-              {busy ? "Saving…" : saveLabel}
+              {busy ? busyLabel : saveLabel}
             </button>
           ) : <span />}
         </div>

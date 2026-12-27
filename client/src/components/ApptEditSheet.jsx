@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Sheet, ListGroup, ListRow, OptionList, SegmentedControl } from "../ui";
-import { InputRow, SwitchRow } from "./FormRows";
+import { Sheet, ListGroup, ListRow, OptionList, SegmentedControl, InputRow, SwitchRow } from "../ui";
 import { c, textStyle } from "../theme/applyTheme";
 import { space } from "../theme/tokens";
 import { formComplete } from "../lib/appointments";

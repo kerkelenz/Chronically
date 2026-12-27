@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Text } from "react-native";
-import { Sheet, ConfirmDialog, ListGroup, ListRow, Card, Button } from "./ui";
-import { InputRow, ActionRow } from "./FormRows";
+import { Sheet, ConfirmDialog, ListGroup, ListRow, Card, Button, InputRow, ActionRow } from "./ui";
 import { useTheme, textStyle } from "../theme/useTheme";
 import { describeDoctor } from "../theme/doctorHelpers";
 import api from "../lib/api";

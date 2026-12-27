@@ -6,8 +6,9 @@ import { space } from "../theme/tokens";
  * `wash` puts the wash (docs/DESIGN.md, The wash) behind the top of the
  * content area — not the sidebar — from the CSS variables applyTheme writes.
  * It is a background, so it scrolls away with the page and is never announced.
+ * `maxWidth` narrows the column for a page of settings or reading (Profile, Support).
  */
-export default function Screen({ children, scroll = true, wash = false }) {
+export default function Screen({ children, scroll = true, wash = false, maxWidth = 980 }) {
   const washStyle = wash
     ? {
       backgroundImage: "var(--wash-veil), var(--wash-stops)",
@@ -29,7 +30,7 @@ export default function Screen({ children, scroll = true, wash = false }) {
     >
       <main
         style={{
-          maxWidth: 980,
+          maxWidth,
           margin: "0 auto",
           padding: space.screen,
           display: "flex",

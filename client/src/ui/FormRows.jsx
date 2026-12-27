@@ -1,8 +1,9 @@
+import { useId } from "react";
 import { c, textStyle } from "../theme/applyTheme";
 import { radius, size, space } from "../theme/tokens";
 
-// The rows a form's ListGroup is made of, for the appointment, doctor and
-// report sheets. The mobile twin is mobile/components/FormRows.jsx.
+// The rows a form's ListGroup is made of. The mobile twin is
+// mobile/components/ui/FormRows.jsx.
 
 const hairline = (first) => (first ? "none" : `1px solid ${c("line")}`);
 
@@ -26,23 +27,30 @@ export function InputRow({ label, first, multiline = false, inputRef, ...input }
 
 /**
  * The whole row toggles; a checkbox with role="switch" underneath. Disabled
- * stays focusable and says so, rather than vanishing from the tab order.
+ * stays focusable and says so, rather than vanishing from the tab order. An
+ * optional second line is the switch's description, not part of its name.
  */
-export function SwitchRow({ label, value, onChange, disabled = false, first }) {
+export function SwitchRow({ label, sublabel, value, onChange, disabled = false, first }) {
+  const hintId = useId();
   return (
     <label
       className="ui-option"
       style={{
-        display: "flex", alignItems: "center", gap: space[5], minHeight: size.row, position: "relative",
+        display: "flex", alignItems: "center", gap: space[5], minHeight: sublabel ? size.rowTwoLine : size.row, position: "relative",
         padding: `${space[2]}px ${space[7]}px`, boxSizing: "border-box", borderTop: hairline(first),
         cursor: disabled ? "default" : "pointer",
       }}
     >
-      <span style={{ ...textStyle("body"), color: disabled ? c("ink2") : c("ink"), flex: 1 }}>{label}</span>
+      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+        <span style={{ ...textStyle("body"), color: disabled ? c("ink2") : c("ink") }}>{label}</span>
+        {sublabel ? <span id={hintId} style={{ ...textStyle("caption"), color: c("ink2") }}>{sublabel}</span> : null}
+      </span>
       <input
         type="checkbox"
         role="switch"
         className="ui-visually-hidden"
+        aria-label={label}
+        aria-describedby={sublabel ? hintId : undefined}
         checked={value}
         aria-disabled={disabled || undefined}
         onChange={(e) => { if (!disabled) onChange(e.target.checked); }}

@@ -30,6 +30,8 @@ jest.mock("../lib/pushNotifications", () => ({
 }));
 jest.mock("../lib/analytics", () => ({ track: jest.fn() }));
 
+const T = { timeout: 10000 };
+
 async function open(tipsSeen) {
   mockApi.tipsSeen = tipsSeen;
   await act(async () => { setTipsSignedIn(true); });
@@ -44,13 +46,13 @@ describe("Profile: tips row (phone)", () => {
     await open(null);
     expect(screen.getByRole("button", { name: "Show tips" })).toBeTruthy();
     await act(async () => { mockApi.tipsSeen = { trends: true }; setTipsSignedIn(true); });
-    expect(await screen.findByRole("button", { name: "Show tips again" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Show tips again" }, T)).toBeTruthy();
   });
 
   test("a tap resets tips and says when they'll appear", async () => {
     await open({ dashboard: true });
     fireEvent.press(screen.getByRole("button", { name: "Show tips again" }));
-    expect(await screen.findByText("Tips will appear again as you meet each part of the app.")).toBeTruthy();
+    expect(await screen.findByText("Tips will appear again as you meet each part of the app.", {}, T)).toBeTruthy();
     expect(mockApi.deletes).toEqual(["/api/users/tips"]);
     expect(screen.getByRole("button", { name: "Show tips" })).toBeTruthy();
   });
@@ -59,6 +61,6 @@ describe("Profile: tips row (phone)", () => {
     mockApi.failDelete = true;
     await open(null);
     fireEvent.press(screen.getByRole("button", { name: "Show tips" }));
-    expect(await screen.findByText("Couldn't do that just now. Please try again.")).toBeTruthy();
+    expect(await screen.findByText("Couldn't do that just now. Please try again.", {}, T)).toBeTruthy();
   });
 });

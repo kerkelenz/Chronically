@@ -1,7 +1,6 @@
 import { useState } from "react";
 import axios from "axios";
-import { Sheet, ConfirmDialog, ListGroup, ListRow, Card, Button } from "../ui";
-import { InputRow, ActionRow } from "./FormRows";
+import { Sheet, ConfirmDialog, ListGroup, ListRow, Card, Button, InputRow, ActionRow } from "../ui";
 import { c, textStyle } from "../theme/applyTheme";
 import { space } from "../theme/tokens";
 import { describeDoctor } from "../utils/doctorHelpers";

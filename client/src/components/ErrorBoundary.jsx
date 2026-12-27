@@ -1,8 +1,15 @@
 import { Component } from "react";
 import * as Sentry from "@sentry/react";
+import { Card, Button } from "../ui";
+import { c, textStyle } from "../theme/applyTheme";
+import { colors, space } from "../theme/tokens";
+
+// The light tokens, set on this page itself. It may be what is left when the
+// theme failed to apply, so it doesn't count on the variables on <html>.
+const LIGHT = Object.fromEntries(Object.entries(colors.light).map(([name, value]) => [`--c-${name}`, value]));
 
 // App-wide safety net. If a render throws anywhere below it, we show a calm
-// branded screen instead of a blank white page, and report the error to Sentry
+// page instead of a blank white page, and report the error to Sentry
 // (a no-op without a DSN). Kept as a class because only class components can be
 // error boundaries in React.
 class ErrorBoundary extends Component {
@@ -31,33 +38,19 @@ class ErrorBoundary extends Component {
 
     return (
       <div
-        className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden px-6"
+        className="ui"
         style={{
-          background:
-            "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
+          ...LIGHT, minHeight: "100dvh", boxSizing: "border-box", padding: space.screen, background: c("bg"),
+          display: "flex", alignItems: "center", justifyContent: "center",
         }}
       >
-        <div
-          className="relative z-10 w-full max-w-sm flex flex-col items-center gap-4 p-7 rounded-2xl text-center backdrop-blur-md surface-panel"
-        >
-          <h1
-            className="text-2xl font-medium text-white"
-            style={{ fontFamily: "Playfair Display, Georgia, serif" }}
-          >
-            Something went wrong
-          </h1>
-          <p className="text-sm text-white/80">
+        <Card style={{ width: "100%", maxWidth: 384, boxSizing: "border-box", padding: space[9], textAlign: "center" }}>
+          <h1 style={{ ...textStyle("heading"), color: c("ink"), margin: 0 }}>Something went wrong</h1>
+          <p style={{ ...textStyle("secondary"), color: c("ink2"), margin: `${space[5]}px 0 ${space[7]}px` }}>
             The page hit an unexpected error — reloading usually fixes it.
           </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-1 px-6 py-2 rounded-full bg-white font-medium text-sm hover:scale-105 transition-all duration-200"
-            style={{ color: "#7C6BAE" }}
-          >
-            Reload
-          </button>
-        </div>
+          <Button label="Reload" onPress={() => window.location.reload()} />
+        </Card>
       </div>
     );
   }

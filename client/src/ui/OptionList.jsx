@@ -51,6 +51,8 @@ function Radio({ checked }) {
  * selection, reported through onPreview, so a keyboard user can look through
  * the answers without being carried past them; a click, Space or Enter
  * commits through onChange. Without it, every change is onChange, as before.
+ *
+ * An option's `sublabel` is a second line, read after its label.
  */
 export default function OptionList({ options, value, onChange, onPreview, label }) {
   const name = useId();
@@ -81,6 +83,7 @@ export default function OptionList({ options, value, onChange, onPreview, label 
                 type="radio"
                 className="ui-visually-hidden"
                 name={name}
+                aria-label={o.sublabel ? `${o.label}. ${o.sublabel}` : undefined}
                 value={String(o.value)}
                 checked={checked}
                 onKeyDown={(e) => {
@@ -98,7 +101,10 @@ export default function OptionList({ options, value, onChange, onPreview, label 
                 }}
               />
               {o.level != null ? <LevelGlyph level={o.level} /> : null}
-              <span style={{ ...textStyle("body"), fontWeight: checked ? 700 : 500, color: c("ink"), flex: 1 }}>{o.label}</span>
+              <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+                <span style={{ ...textStyle("body"), fontWeight: checked ? 700 : 500, color: c("ink") }}>{o.label}</span>
+                {o.sublabel ? <span style={{ ...textStyle("caption"), color: c("ink2") }}>{o.sublabel}</span> : null}
+              </span>
               <Radio checked={checked} />
             </label>
           );

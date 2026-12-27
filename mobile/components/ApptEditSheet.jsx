@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { Sheet, ListGroup, ListRow, OptionList, SegmentedControl } from "./ui";
-import { InputRow, PickerRow, SwitchRow } from "./FormRows";
+import { Sheet, ListGroup, ListRow, OptionList, SegmentedControl, InputRow, PickerRow, SwitchRow } from "./ui";
 import { useTheme, textStyle } from "../theme/useTheme";
 import { atNoon, formComplete, formatApptDate, formatApptTime, toDateOnly, toTimeOnly } from "../theme/appointments";
 import {

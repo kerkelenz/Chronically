@@ -38,7 +38,7 @@ export default function ListRow({
         ) : null}
       </View>
       {value != null && value !== "" ? (
-        <Text style={[textStyle("secondary"), { color: c.ink2, textAlign: "right" }]}>{value}</Text>
+        <Text style={[textStyle("secondary"), { color: c.ink2, textAlign: "right", maxWidth: "60%" }]}>{value}</Text>
       ) : null}
       {trailing ?? null}
       {chevron ? <Ionicons name="chevron-forward" size={18} color={c.control} /> : null}

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Sheet, ListGroup } from "../ui";
-import { InputRow } from "./FormRows";
+import { Sheet, ListGroup, InputRow } from "../ui";
 import { c, textStyle } from "../theme/applyTheme";
 import { space } from "../theme/tokens";
 import { joinParts, toDateOnly } from "../lib/appointments";
