@@ -1,5 +1,6 @@
 import { buildTrendChartSvg, formatApptDatePdf, DOW_LABELS } from "./reportData";
 import { resolveReportOptions } from "../theme/reportOptions";
+import { CHART_ABOVE, CHART_BELOW } from "../theme/reportChart";
 
 const FOOTER = `<div class="footer">Self-reported data recorded by the patient via Chronically (mychronically.app)</div>`;
 
@@ -16,6 +17,10 @@ const trows = (rows, centerCols = []) =>
     ).join("")}</tr>`
   ).join("\n    ");
 
+// Most of these are printed in black and white: words are never lighter than
+// #555555, nothing is smaller than 7pt, and rules are #BBBBBB so they survive a
+// photocopy. Headings and table heads are the brand's plum rather than its
+// lavender, which prints as a mid grey. The web report uses the same values.
 const css = `
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -32,11 +37,11 @@ const css = `
     font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
     font-weight: 500;
     font-size: 14pt;
-    color: #7C6BAE;
+    color: #5A3A60;
     margin-bottom: 5px;
   }
-  .report-meta { font-size: 8pt; color: #6B5F7A; margin-bottom: 2px; }
-  .report-subtitle { font-size: 8.5pt; font-style: italic; color: #6B5F7A; margin-bottom: 3px; }
+  .report-meta { font-size: 8pt; color: #555555; margin-bottom: 2px; }
+  .report-subtitle { font-size: 8.5pt; font-style: italic; color: #555555; margin-bottom: 3px; }
 
   /* Brand lockup: the C-and-sprig mark on a purple tile, as the app's own
      header shows it. The artwork is white, so on paper it needs the tile —
@@ -56,7 +61,7 @@ const css = `
   .section-title {
     font-size: 11pt;
     font-weight: 700;
-    color: #7C6BAE;
+    color: #5A3A60;
     margin: 14px 0 6px;
     /* a heading never strands alone at the bottom of a page */
     page-break-after: avoid;
@@ -65,7 +70,7 @@ const css = `
   .glance {
     background: rgb(240, 235, 248);
     border-radius: 6px;
-    border: 1px solid rgba(107,95,122,0.2);
+    border: 1px solid #BBBBBB;
     display: grid;
     grid-template-columns: 1fr 1fr;
     margin: 8px 0 12px;
@@ -75,36 +80,38 @@ const css = `
   }
   .glance-cell { padding: 10px 14px; }
   .glance-cell:nth-child(1),
-  .glance-cell:nth-child(2) { border-bottom: 1px solid rgba(107,95,122,0.2); }
-  .glance-cell:nth-child(odd) { border-right: 1px solid rgba(107,95,122,0.2); }
+  .glance-cell:nth-child(2) { border-bottom: 1px solid #BBBBBB; }
+  .glance-cell:nth-child(odd) { border-right: 1px solid #BBBBBB; }
   /* a full-width cell closes the block, so it draws its own top rule rather
      than relying on the 2-up cells above it */
   .glance-cell.full {
     grid-column: 1 / -1;
     border-right: none;
-    border-top: 1px solid rgba(107,95,122,0.2);
+    border-top: 1px solid #BBBBBB;
   }
-  .glance-label { font-size: 7pt; color: #6B5F7A; margin-bottom: 3px; }
+  .glance-label { font-size: 7pt; color: #555555; margin-bottom: 3px; }
   .glance-value { font-size: 10pt; font-weight: 700; color: #2D2540; }
 
-  .chart-wrap { margin: 6px 0 10px; }
-  .no-data { font-size: 8pt; color: #6B5F7A; margin: 6px 0 12px; }
+  /* the panels share one date axis, so they stay on one page */
+  .chart-wrap { margin: 6px 0 10px; page-break-inside: avoid; }
+  .chart-wrap .framing { margin-bottom: 2px; }
+  .no-data { font-size: 8pt; color: #555555; margin: 6px 0 12px; }
 
   /* tables split across pages, with the header row repeating and no row torn */
   table { width: 100%; border-collapse: collapse; font-size: 8pt; margin-bottom: 10px; page-break-inside: auto; }
   tr { page-break-inside: avoid; }
   thead { display: table-header-group; }
   thead th {
-    background: rgb(124, 107, 174);
+    background: #5A3A60;
     color: #fff;
     font-weight: 700;
     font-size: 9pt;
     padding: 4px 6px;
-    border: 1px solid rgb(100, 85, 150);
+    border: 1px solid #5A3A60;
   }
-  tbody td { color: #2D2540; padding: 3px 6px; border: 1px solid #ddd; }
+  tbody td { color: #2D2540; padding: 3px 6px; border: 1px solid #BBBBBB; }
   .center { text-align: center; }
-  .muted   { color: #6B5F7A; }
+  .muted   { color: #555555; }
 
   /* small atomic strip — keep the averages row on one page */
   .averages-table { page-break-inside: avoid; }
@@ -123,21 +130,23 @@ const css = `
   tbody.day-group { page-break-inside: avoid; }
 
   .flare-summary { font-size: 9pt; color: #2D2540; margin-bottom: 4px; }
+  /* heading, summary and list together: iOS ignores page-break-after */
+  .flares { page-break-inside: avoid; }
 
   /* Observed Patterns — borderless cards, one per row so none is torn */
-  .framing { font-size: 7.5pt; font-style: italic; color: #6B5F7A; margin-bottom: 6px; }
+  .framing { font-size: 7.5pt; font-style: italic; color: #555555; margin-bottom: 6px; }
   .patterns-table { border: none; }
   .patterns-table td { border: none; }
   .pattern-cell { padding: 4px 0 6px; }
   .pattern-headline { font-size: 9pt; font-weight: 700; color: #2D2540; }
   .pattern-body { font-size: 8pt; color: #2D2540; margin-top: 1px; }
-  .pattern-evidence { font-size: 7pt; color: #6B5F7A; margin-top: 1px; }
+  .pattern-evidence { font-size: 7pt; color: #555555; margin-top: 1px; }
 
   /* medication notes sit under their row, full width, so nothing is truncated */
   .note-row td {
     font-size: 7.5pt;
     font-style: italic;
-    color: #6B5F7A;
+    color: #555555;
     border-top: none;
     padding: 2px 6px 4px 10px;
   }
@@ -153,10 +162,10 @@ const css = `
 
   .footer {
     margin-top: 24px;
-    font-size: 6pt;
-    color: #6B5F7A;
+    font-size: 7pt;
+    color: #555555;
     text-align: center;
-    border-top: 1px solid rgba(107,95,122,0.2);
+    border-top: 1px solid #BBBBBB;
     padding-top: 8px;
   }
 `;
@@ -175,7 +184,7 @@ export function buildReportHtml(data, username, insights = null, logoUri = null,
     ? resolveReportOptions({ heading: options.heading }, data.todayStr).heading
     : range.heading;
   const {
-    periodCheckIns, totalDaysTracked, dailyData,
+    periodCheckIns, totalDaysTracked, dailyData, chartFlares,
     avgPain, avgMood, avgEnergy, avgAnxiety, avgAppetite, avgSleep,
     symptomStats, notableLines,
     glanceAdherenceText, glanceSevereText, glanceMostFreqSymptom,
@@ -193,7 +202,9 @@ export function buildReportHtml(data, username, insights = null, logoUri = null,
   );
   const chartHtml = daysWithAnyData.length < 2
     ? `<p class="no-data">Not enough data to display a trend chart.</p>`
-    : buildTrendChartSvg(dailyData);
+    : `<p class="framing">${CHART_ABOVE}</p>
+    ${buildTrendChartSvg(dailyData, chartFlares)}
+    <p class="framing">${CHART_BELOW}</p>`;
 
   const notableRowsHtml = notableLines.length > 0
     ? notableLines.map((line) => `<tr><td class="notable-cell">${line}</td></tr>`).join("\n    ")
@@ -308,6 +319,7 @@ export function buildReportHtml(data, username, insights = null, logoUri = null,
   // ── The three optional sections — absent when there's nothing to show ──────
 
   const flaresHtml = !has("flares") || flareRows.length === 0 ? "" : `
+  <div class="flares">
   <div class="section-title">Flares</div>
   <p class="flare-summary">${esc(flareSummary)}</p>
   <table class="notable-table">
@@ -315,6 +327,7 @@ export function buildReportHtml(data, username, insights = null, logoUri = null,
       f.note ? `<tr class="note-row"><td>${esc(f.note)}</td></tr>` : ""
     }</tbody>`).join("\n    ")}
   </table>
+  </div>
 `;
 
   const medChangesHtml = !has("medChanges") || medChangeRows.length === 0 ? "" : `

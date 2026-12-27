@@ -1,5 +1,5 @@
 import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+import drawTable from "jspdf-autotable";
 import {
   formatTime, describeSchedule, adherenceStats, resolvePattern, describeChange, describeChangeDate,
 } from "./medicationHelpers";
@@ -7,15 +7,26 @@ import {
 import logoMark from "../assets/logo-mark.png?inline";
 import { formatWeatherLine } from "./weatherFormat";
 import { localToday } from "./flareHelpers";
+import { METRIC_LABELS } from "./metricLabels";
+import { buildReportChart, CHART_ABOVE, CHART_BELOW } from "./reportChart";
 import {
   resolveReportOptions, rangeTitles, eachDay, chartLabelStep, flaresInRange, flareSummaryLine,
   flareReportLine, medChangesInRange, helpedRows, helpedReportLine, truncationNote,
 } from "./reportOptions";
 
-const PURPLE        = [124, 107, 174];
+// Most of these are printed in black and white: words are never lighter than
+// GRAY, nothing is smaller than 7pt, and rules are RULE so they survive a
+// photocopy. Headings and table heads are the brand's plum rather than its
+// lavender, which prints as a mid grey; only the logo's tile stays lavender.
+// The phone's report uses the same values (mobile/lib/reportHtml.js).
+const PLUM          = [90,  58,  96];
+const LOGO_TILE     = [124, 107, 174];
 const DARK          = [45,  37,  64];
-const GRAY          = [107, 95,  122];
+const GRAY          = [85,  85,  85];
+const RULE          = [187, 187, 187];
 const LAVENDER_FILL = [240, 235, 248];
+
+const autoTable = (doc, table) => drawTable(doc, { ...table, styles: { lineColor: RULE, ...table.styles } });
 
 const METRIC_KEYS  = ["painLevel", "moodLevel", "energyLevel", "anxietyLevel", "appetiteLevel", "sleepLevel"];
 const METRIC_NAMES = { painLevel: "Pain", moodLevel: "Mood", energyLevel: "Energy", anxietyLevel: "Anxiety", appetiteLevel: "Appetite", sleepLevel: "Sleep" };
@@ -32,7 +43,7 @@ const formatApptDatePdf = (dateStr) => {
 
 const sectionTitle = (doc, text, y, margin) => {
   doc.setFontSize(11);
-  doc.setTextColor(...PURPLE);
+  doc.setTextColor(...PLUM);
   doc.setFont(undefined, "bold");
   doc.text(text, margin, y);
 };
@@ -68,119 +79,57 @@ const buildDailyAverages = (periodCheckIns, range) => {
   return result;
 };
 
-const CHART_METRICS = [
-  { key: "pain",     color: "#7C6BAE", label: "Pain"     },
-  { key: "mood",     color: "#C4A8C0", label: "Mood"     },
-  { key: "energy",   color: "#8FAF9B", label: "Energy"   },
-  { key: "anxiety",  color: "#9BAFC4", label: "Anxiety"  },
-  { key: "appetite", color: "#C4A882", label: "Appetite" },
-  { key: "sleep",    color: "#9AD0C8", label: "Sleep"    },
-];
+// Canvas pixels per point: about 290 to the inch, so a 1.25pt line is a solid
+// black core five pixels wide rather than a grey blur.
+const CHART_SCALE = 4;
 
-// Draws a 1200×360 trend chart on an off-screen canvas and returns a PNG data URL.
-const drawTrendChart = (dailyData) => {
+/**
+ * Draws what buildReportChart (reportChart.js) decided on an off-screen canvas,
+ * and decides nothing itself; the phone's report draws the same data as SVG.
+ * The canvas is left transparent: the paper is the background. `flares` is
+ * undefined when they weren't fetched. Exported for its test.
+ */
+export const drawTrendChart = (dailyData, flares) => {
+  const { width, height, panels, rules, texts, line } = buildReportChart(dailyData, {
+    labels: METRIC_LABELS, labelStep: chartLabelStep(dailyData.length), flares,
+  });
   const canvas = document.createElement("canvas");
-  canvas.width  = 1200;
-  canvas.height = 360;
+  canvas.width  = Math.round(width * CHART_SCALE);
+  canvas.height = Math.round(height * CHART_SCALE);
   const ctx = canvas.getContext("2d");
+  ctx.scale(CHART_SCALE, CHART_SCALE);
 
-  const plotLeft   = 70;
-  const plotRight  = 1180;
-  const plotTop    = 20;
-  const plotBottom = 310;
-  const plotW = plotRight - plotLeft;
-  const plotH = plotBottom - plotTop;
-
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillRect(0, 0, 1200, 360);
-
-  const n   = dailyData.length;
-  const toX = (i) => plotLeft + (i / Math.max(1, n - 1)) * plotW;
-  const toY = (v) => plotBottom - ((v - 1) / 4) * plotH;
-
-  // A metric nobody answered in this period gets no line and no legend entry.
-  // Sleep has always been optional and pain now is too, and a legend swatch
-  // with nothing drawn beside it reads as a flatline rather than an absence.
-  const activeMetrics = CHART_METRICS.filter(
-    (m) => dailyData.some((d) => d[m.key] != null),
-  );
-
-  // Gridlines at 1, 3, 5
-  ctx.strokeStyle = "#EEEAF5";
-  ctx.lineWidth = 1;
-  [1, 3, 5].forEach((v) => {
-    const yp = toY(v);
-    ctx.beginPath();
-    ctx.moveTo(plotLeft, yp);
-    ctx.lineTo(plotRight, yp);
-    ctx.stroke();
-  });
-
-  // Y axis labels
-  ctx.fillStyle = "#6B5F7A";
-  ctx.font = "16px sans-serif";
-  ctx.textAlign = "right";
-  ctx.textBaseline = "middle";
-  ctx.fillText("Bad",  plotLeft - 8, toY(1));
-  ctx.fillText("Mid",  plotLeft - 8, toY(3));
-  ctx.fillText("Good", plotLeft - 8, toY(5));
-
-  // X axis labels: about seven of them, whatever the range (every 5th of 31 days)
-  ctx.font = "14px sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  for (let i = 0; i < n; i += chartLabelStep(n)) {
-    if (dailyData[i]) ctx.fillText(dailyData[i].label, toX(i), plotBottom + 8);
-  }
-
-  // Lines + dots per metric (break line at gaps — never interpolate)
-  activeMetrics.forEach(({ key, color }) => {
+  const stroke = (points, color, lineWidth) => {
     ctx.strokeStyle = color;
-    ctx.lineWidth   = 3;
-    ctx.lineJoin    = "round";
-    ctx.lineCap     = "round";
-
-    let prevHadValue = false;
+    ctx.lineWidth   = lineWidth;
     ctx.beginPath();
-    for (let i = 0; i < n; i++) {
-      const val = dailyData[i]?.[key];
-      if (val == null) { prevHadValue = false; continue; }
-      if (!prevHadValue) ctx.moveTo(toX(i), toY(val));
-      else               ctx.lineTo(toX(i), toY(val));
-      prevHadValue = true;
-    }
+    points.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
     ctx.stroke();
+  };
 
-    ctx.fillStyle = color;
-    for (let i = 0; i < n; i++) {
-      const val = dailyData[i]?.[key];
-      if (val == null) continue;
+  rules.forEach((r) => stroke([{ x: r.x1, y: r.y1 }, { x: r.x2, y: r.y2 }], r.color, r.width));
+
+  ctx.lineJoin = "round";
+  ctx.lineCap  = "round";
+  panels.forEach((p) => {
+    p.segments.forEach((points) => stroke(points, line.color, line.width));
+    ctx.fillStyle = line.color;
+    [...p.segments.flat(), ...p.loneDots].forEach((pt) => {
       ctx.beginPath();
-      ctx.arc(toX(i), toY(val), 3, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, line.dot, 0, Math.PI * 2);
       ctx.fill();
-    }
+    });
   });
 
-  // Centered legend row below plot
-  const legendItemW  = 160;
-  const legendStartX = (1200 - activeMetrics.length * legendItemW) / 2;
-  const legendY      = plotBottom + 28;
-  ctx.textBaseline = "middle";
-  ctx.font         = "16px sans-serif";
-  ctx.textAlign    = "left";
-  activeMetrics.forEach(({ color, label }, i) => {
-    const x = legendStartX + i * legendItemW;
-    ctx.strokeStyle = color;
-    ctx.lineWidth   = 3;
-    ctx.beginPath();
-    ctx.moveTo(x, legendY);
-    ctx.lineTo(x + 24, legendY);
-    ctx.stroke();
-    ctx.fillStyle = "#2D2540";
-    ctx.fillText(label, x + 30, legendY);
+  ctx.textBaseline = "alphabetic";
+  texts.forEach((t) => {
+    ctx.fillStyle = t.color;
+    ctx.font      = `${t.bold ? "bold " : ""}${t.size}px Helvetica, Arial, sans-serif`;
+    ctx.textAlign = t.anchor === "middle" ? "center" : t.anchor;
+    ctx.fillText(t.text, t.x, t.y);
   });
 
-  return canvas.toDataURL("image/png");
+  return { dataUrl: canvas.toDataURL("image/png"), ratio: height / width };
 };
 
 /**
@@ -391,13 +340,13 @@ export function generateReport(checkIns, username, medications = [], medicationL
   // header uses. The mark artwork is white, so on paper it needs the tile
   // behind it; without the tile it would print as nothing.
   const MARK = 13;
-  doc.setFillColor(...PURPLE);
+  doc.setFillColor(...LOGO_TILE);
   doc.roundedRect(margin, 11.5, MARK, MARK, 2.5, 2.5, "F");
   doc.addImage(logoMark, "PNG", margin + 2.2, 13.7, MARK - 4.4, MARK - 4.4, "brandmark", "FAST");
   const headX = margin + MARK + 4;
 
   doc.setFontSize(14);
-  doc.setTextColor(...PURPLE);
+  doc.setTextColor(...PLUM);
   doc.setFont(undefined, "bold");
   doc.text("Chronically Health Report", headX, y);
   y += 6;
@@ -435,15 +384,16 @@ export function generateReport(checkIns, username, medications = [], medicationL
     const row1Y = y + 5;
     const row2Y = y + 17;
     const row3Y = y + 29;
-    const div1Y = y + 15;
-    const div2Y = y + 27;
+    const div1Y = y + 13;
+    const div2Y = y + 25;
 
     doc.setFillColor(...LAVENDER_FILL);
-    doc.roundedRect(margin, y, pageWidth - 2 * margin, boxH, 3, 3, "F");
+    doc.setDrawColor(...RULE);
+    doc.setLineWidth(0.2);
+    // outlined, since the tint all but disappears without colour
+    doc.roundedRect(margin, y, pageWidth - 2 * margin, boxH, 3, 3, "FD");
 
     // Subtle dividers — the column rule stops where the full-width row starts
-    doc.setDrawColor(...GRAY);
-    doc.setLineWidth(0.2);
     doc.line(margin + 4,    div1Y, margin + pageWidth - 2 * margin - 4, div1Y);
     if (hasSleep) doc.line(margin + 4, div2Y, margin + pageWidth - 2 * margin - 4, div2Y);
     doc.line(margin + colW, y + 4,  margin + colW, hasSleep ? div2Y : y + boxH - 4);
@@ -488,11 +438,19 @@ export function generateReport(checkIns, username, medications = [], medicationL
       doc.text("Not enough data to display a trend chart.", margin, y + 4);
       y += 12;
     } else {
-      const dataUrl      = drawTrendChart(dailyData);
+      const { dataUrl, ratio } = drawTrendChart(dailyData, options.flares === undefined ? undefined : flareList);
       const contentWidth = pageWidth - 2 * margin;
-      const chartH       = contentWidth * (330 / 1200);
-      doc.addImage(dataUrl, "PNG", margin, y, contentWidth, chartH);
-      y += chartH + gap;
+      const chartH       = contentWidth * ratio;
+      doc.setFontSize(7.5);
+      doc.setTextColor(...GRAY);
+      doc.setFont(undefined, "italic");
+      doc.text(CHART_ABOVE, margin, y);
+      y += 1.5;
+      doc.addImage(dataUrl, "PNG", margin, y, contentWidth, chartH, "trendchart", "FAST");
+      y += chartH + 3;
+      doc.text(CHART_BELOW, margin, y);
+      doc.setFont(undefined, "normal");
+      y += gap + 2;
     }
     pageUsed = true;
   }
@@ -511,7 +469,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
       startY: y,
       head: [avgHead],
       body: [avgBody],
-      headStyles: { fillColor: PURPLE, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, halign: "center", cellPadding: 2 },
+      headStyles: { fillColor: PLUM, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, halign: "center", cellPadding: 2 },
       bodyStyles: { textColor: DARK, fontSize: 13, fontStyle: "bold", halign: "center", cellPadding: 2 },
       columnStyles: avgColStyles,
       margin: { left: margin, right: margin },
@@ -532,6 +490,8 @@ export function generateReport(checkIns, username, medications = [], medicationL
 
   // ── Notable Events ──
   if (has("notable")) {
+    // don't strand the heading at the foot of the page
+    if (y > pageHeight - 45) { doc.addPage(); y = 15; }
     sectionTitle(doc, "Notable Events", y, margin);
     y += 3;
     autoTable(doc, {
@@ -580,6 +540,8 @@ export function generateReport(checkIns, username, medications = [], medicationL
 
   // ── Symptom Frequency ──
   if (has("symptoms")) {
+    // don't strand the heading at the foot of the page
+    if (y > pageHeight - 45) { doc.addPage(); y = 15; }
     sectionTitle(doc, "Symptom Frequency", y, margin);
     y += 3;
     autoTable(doc, {
@@ -588,7 +550,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
       body: symptomStats.length > 0
         ? symptomStats.map((s) => [s.name, s.days, `${s.percentage}%`])
         : [["No symptoms logged in this period", "", ""]],
-      headStyles: { fillColor: PURPLE, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
+      headStyles: { fillColor: PLUM, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
       bodyStyles: { textColor: DARK, fontSize: 9, cellPadding: 2 },
       columnStyles: { 0: { cellWidth: 90 }, 1: { cellWidth: 25 }, 2: { cellWidth: 75 } },
       margin: { left: margin, right: margin },
@@ -665,7 +627,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
       cy = 15;
     }
     doc.setFontSize(12);
-    doc.setTextColor(...PURPLE);
+    doc.setTextColor(...PLUM);
     doc.setFont(undefined, "bold");
     doc.text(title, margin, cy);
     if (pageUsed) {
@@ -723,7 +685,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
         });
         autoTable(doc, {
           startY: y2, head: [medListHead], body: medListBody,
-          headStyles: { fillColor: PURPLE, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
+          headStyles: { fillColor: PLUM, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
           bodyStyles: { textColor: DARK, fontSize: 8, cellPadding: 2 },
           columnStyles: medListColStyles, styles: { overflow: "linebreak" },
           margin: { left: margin, right: margin, top: 14 }, theme: "grid",
@@ -754,7 +716,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
         body: medChangeRows.map((r) => [
           describeChangeDate(r.changedAt), r.medName, describeChange(r.entry).join("\n").replace(/→/g, "->"),
         ]),
-        headStyles: { fillColor: PURPLE, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
+        headStyles: { fillColor: PLUM, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
         bodyStyles: { textColor: DARK, fontSize: 8, cellPadding: 2 },
         columnStyles: { 0: { cellWidth: 28 }, 1: { cellWidth: 50 }, 2: { cellWidth: "auto" } },
         styles: { overflow: "linebreak" },
@@ -777,7 +739,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
         startY: y2,
         head: [["Name", "Scheduled", "Taken", "Skipped", "Missed", "Adherence %"]],
         body: adherenceBody,
-        headStyles: { fillColor: PURPLE, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
+        headStyles: { fillColor: PLUM, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
         bodyStyles: { textColor: DARK, fontSize: 8, cellPadding: 2 },
         columnStyles: {
           0: { cellWidth: 55 }, 1: { cellWidth: 25, halign: "center" }, 2: { cellWidth: 25, halign: "center" },
@@ -803,7 +765,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
       y2 += 3;
       autoTable(doc, {
         startY: y2, head: [DOW_LABELS], body: [adherenceByDay.map((p) => p ?? "—")],
-        headStyles: { fillColor: PURPLE, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2, halign: "center" },
+        headStyles: { fillColor: PLUM, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2, halign: "center" },
         bodyStyles: { textColor: DARK, fontSize: 11, fontStyle: "bold", halign: "center", cellPadding: 3 },
         columnStyles: { 0: { cellWidth: 27 }, 1: { cellWidth: 27 }, 2: { cellWidth: 27 }, 3: { cellWidth: 27 }, 4: { cellWidth: 27 }, 5: { cellWidth: 28 }, 6: { cellWidth: 27 } },
         margin: { left: margin, right: margin, top: 14 }, theme: "grid",
@@ -829,7 +791,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
         startY: y2,
         head: [["Medication", "Taken", "Ratings"]],
         body: helpedList.map((r) => [r.name, r.taken, helpedReportLine(r.counts)]),
-        headStyles: { fillColor: PURPLE, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
+        headStyles: { fillColor: PLUM, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
         bodyStyles: { textColor: DARK, fontSize: 8, cellPadding: 2 },
         columnStyles: { 0: { cellWidth: 55 }, 1: { cellWidth: 25, halign: "center" }, 2: { cellWidth: "auto" } },
         styles: { overflow: "linebreak" },
@@ -851,7 +813,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
         startY: y2,
         head: [["Reason", "Times"]],
         body: skipReasonRows.length > 0 ? skipReasonRows : [["No doses were skipped in this period", ""]],
-        headStyles: { fillColor: PURPLE, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
+        headStyles: { fillColor: PLUM, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
         bodyStyles: { textColor: DARK, fontSize: 8, cellPadding: 2 },
         columnStyles: { 0: { cellWidth: 155 }, 1: { cellWidth: 35, halign: "center" } },
         margin: { left: margin, right: margin, top: 14 }, theme: "grid",
@@ -876,7 +838,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
         body: recentAppts.length > 0
           ? recentAppts.map((a) => [formatApptDatePdf(a.date), a.doctorName || "—", a.specialty || "—", a.reason || "—", a.notesAfter || "—"])
           : [["No appointments in this period", "", "", "", ""]],
-        headStyles: { fillColor: PURPLE, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
+        headStyles: { fillColor: PLUM, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
         bodyStyles: { textColor: DARK, fontSize: 8, cellPadding: 2 },
         columnStyles: { 0: { cellWidth: 36 }, 1: { cellWidth: 35 }, 2: { cellWidth: 28 }, 3: { cellWidth: 30 }, 4: { cellWidth: "auto" } },
         styles: { overflow: "linebreak" }, margin: { left: margin, right: margin, top: 14 }, theme: "grid",
@@ -895,7 +857,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
         body: upcomingAppts.length > 0
           ? upcomingAppts.map((a) => [formatApptDatePdf(a.date), a.doctorName || "—", a.specialty || "—", a.reason || "—", a.notesBefore || "—"])
           : [["No upcoming appointments", "", "", "", ""]],
-        headStyles: { fillColor: PURPLE, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
+        headStyles: { fillColor: PLUM, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9, cellPadding: 2 },
         bodyStyles: { textColor: DARK, fontSize: 8, cellPadding: 2 },
         columnStyles: { 0: { cellWidth: 36 }, 1: { cellWidth: 35 }, 2: { cellWidth: 28 }, 3: { cellWidth: 30 }, 4: { cellWidth: "auto" } },
         styles: { overflow: "linebreak" }, margin: { left: margin, right: margin, top: 14 }, theme: "grid",
@@ -949,7 +911,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
           }]];
         }),
         headStyles: {
-          fillColor: PURPLE, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9,
+          fillColor: PLUM, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9,
           cellPadding: { top: 2, bottom: 2, left: 1, right: 1 },
         },
         bodyStyles: {
@@ -999,7 +961,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
         head: [["Date", "Medication", "Type", "Scheduled", "Status", "Time Taken", "Skip Reason"]],
         body: medLogBody,
         headStyles: {
-          fillColor: PURPLE, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9,
+          fillColor: PLUM, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9,
           cellPadding: { top: 2, bottom: 2, left: 1, right: 1 },
         },
         bodyStyles: {
@@ -1040,7 +1002,7 @@ export function generateReport(checkIns, username, medications = [], medicationL
     }
 
     // Footer: disclaimer + page number
-    doc.setFontSize(6);
+    doc.setFontSize(7);
     doc.setTextColor(...GRAY);
     doc.setFont(undefined, "normal");
     doc.text(

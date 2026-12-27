@@ -31,6 +31,7 @@ const PAIRS = [
   ["mobile/theme/todayHelpers.js", "client/src/utils/todayHelpers.js"],
   ["mobile/theme/doseDisplay.js", "client/src/utils/doseDisplay.js"],
   ["mobile/theme/checkinCopy.js", "client/src/utils/checkinCopy.js"],
+  ["mobile/theme/reportChart.js", "client/src/utils/reportChart.js"],
 ];
 
 let failures = 0;

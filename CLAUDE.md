@@ -61,6 +61,7 @@ that has run anywhere but your machine — write a new one.
   - `mobile/theme/doctorHelpers.js` ↔ `client/src/utils/doctorHelpers.js`
   - `mobile/theme/flareHelpers.js` ↔ `client/src/utils/flareHelpers.js`
   - `mobile/theme/reportOptions.js` ↔ `client/src/utils/reportOptions.js`
+  - `mobile/theme/reportChart.js` ↔ `client/src/utils/reportChart.js`
   - `mobile/theme/trendHelpers.js` ↔ `client/src/utils/trendHelpers.js`
   - `mobile/theme/tips.js` ↔ `client/src/utils/tips.js`
   - `mobile/theme/checkinCopy.js` ↔ `client/src/utils/checkinCopy.js`
