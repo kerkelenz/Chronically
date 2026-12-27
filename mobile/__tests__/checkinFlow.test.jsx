@@ -1,6 +1,7 @@
-import { AccessibilityInfo, BackHandler } from "react-native";
+import { AccessibilityInfo, BackHandler, StyleSheet } from "react-native";
 import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react-native";
-import { useLocalSearchParams } from "expo-router";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { router, useLocalSearchParams } from "expo-router";
 import CheckInScreen from "../app/checkin";
 import { TOAST_MESSAGES, COMBINED_TOAST_MESSAGES } from "../theme/checkinCopy";
 
@@ -444,5 +445,44 @@ describe("check-in: the celebration (phone)", () => {
     await press("Save check-in");
     expect(await screen.findByRole("button", { name: "Done" }, T)).toBeTruthy();
     expect(screen.queryByText("Back to Dashboard")).toBeNull();
+  });
+});
+
+describe("check-in: the header (phone)", () => {
+  test("sits below the status bar, and the footer above the home indicator", async () => {
+    render(
+      <SafeAreaProvider
+        initialMetrics={{ frame: { x: 0, y: 0, width: 440, height: 956 }, insets: { top: 62, left: 0, right: 0, bottom: 34 } }}
+      >
+        <CheckInScreen />
+      </SafeAreaProvider>,
+    );
+    const holdsBoth = (n) => {
+      for (let p = n; p; p = p.parent) if (p.props.testID === "screen-safe-area") return StyleSheet.flatten(p.props.style);
+      return null;
+    };
+    const close = holdsBoth(await screen.findByRole("button", { name: "Close" }, T));
+    const footer = holdsBoth(await screen.findByRole("button", { name: "No pain" }, T));
+    expect(close.paddingTop).toBe(62);
+    expect(footer.paddingBottom).toBe(34);
+  });
+
+  test("Close is 44 tall and leaves on the first press, from the first question and a later one", async () => {
+    router.canGoBack = () => true;
+    await open();
+    const leaves = async () => {
+      router.back.mockClear();
+      const close = await screen.findByRole("button", { name: "Close" }, T);
+      expect(StyleSheet.flatten(close.props.style).minHeight).toBeGreaterThanOrEqual(44);
+      fireEvent.press(close);
+      expect(router.back).toHaveBeenCalledTimes(1);
+    };
+    await question("How is your pain right now?");
+    await leaves();
+    await noPain();
+    await pick("Good");
+    await question("How is your energy right now?");
+    await leaves();
+    expect(mockApi.posts).toHaveLength(0);
   });
 });

@@ -2,6 +2,7 @@
 // what can be checked without a device is checked here.
 import { StyleSheet, ScrollView, Text, useWindowDimensions } from "react-native";
 import { render, screen, fireEvent, act, within } from "@testing-library/react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
   ActionRow, BackButton, Button, Chip, ConfirmDialog, ListRow, MetricTile, OptionList, PillButton, Screen,
   SectionHeading, SegmentedControl, Sheet, SwitchRow,
@@ -164,6 +165,22 @@ describe("MetricTile: the word and the bars share one row", () => {
 });
 
 describe("Screen and Sheet", () => {
+  // the hook's values, so a screen inside a full-screen modal gets them too
+  test.each([["with a footer", <Text key="f">Save</Text>, 34], ["without one", undefined, 0]])(
+    "a screen %s keeps clear of the safe areas", async (_, footer, bottom) => {
+      const insets = { top: 62, left: 3, right: 5, bottom: 34 };
+      render(
+        <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 440, height: 956 }, insets }}>
+          <Screen footer={footer}><Text>Content</Text></Screen>
+        </SafeAreaProvider>,
+      );
+      await screen.findByText("Content", {}, T);
+      expect(flat(screen.getByTestId("screen-safe-area"))).toEqual(expect.objectContaining({
+        paddingTop: 62, paddingLeft: 3, paddingRight: 5, paddingBottom: bottom,
+      }));
+    },
+  );
+
   test("the wash is behind the scrolling content, not in it", async () => {
     render(<Screen wash><Text>Content</Text></Screen>);
     await screen.findByText("Content", {}, T);
