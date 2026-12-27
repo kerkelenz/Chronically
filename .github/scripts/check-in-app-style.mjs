@@ -17,6 +17,9 @@
  * kit is styled, so on a device buttons lose their fill and height. Jest never
  * loads it, so no test can see that.
  *
+ * And it keeps the dark purple panels off the signed-out screens: content there
+ * sits directly on the gradient. That one holds for every file, allowed or not.
+ *
  *   node .github/scripts/check-in-app-style.mjs
  */
 import { readFileSync, readdirSync } from "node:fs";
@@ -32,6 +35,7 @@ const ALLOWED = [
   "mobile/app/(auth)/login.jsx",
   "mobile/app/(auth)/register.jsx",
   "mobile/app/(auth)/forgot-password.jsx",
+  "mobile/components/AuthField.jsx",
   "mobile/components/ScreenBackground.jsx",
   "mobile/components/FloatingPetals.jsx",
   "mobile/components/BrandWordmark.jsx",
@@ -46,6 +50,7 @@ const ALLOWED = [
   "client/src/pages/TermsPage.jsx",
   "client/src/pages/DeleteAccountPage.jsx",
   "client/src/components/BrandWordmark.jsx",
+  "client/src/components/PublicDocument.jsx",
   "client/src/components/ResendVerification.jsx",
 ];
 
@@ -55,14 +60,18 @@ const RULES = [
   ["fontFamily", /fontFamily|font-family/],
   // the CSS function; mobile's expo-linear-gradient package draws the wash
   ["linear-gradient", /(?<!expo-)linear-gradient/],
-  ["surface-panel", /surface-panel/],
   ["text-white", /text-white/],
 ];
 
-const files = FOLDERS.flatMap((folder) =>
+// the old frosted panel, by colour, constant and class
+const PANEL = /rgba\(\s*52\s*,\s*38\s*,\s*86|PANEL_BG|surface-panel/;
+const PANEL_FOLDERS = ["mobile/app", "mobile/components", "mobile/context", "mobile/lib", "mobile/theme", "mobile/__tests__", "client/src"];
+
+const filesIn = (folders) => folders.flatMap((folder) =>
   readdirSync(resolve(REPO, folder), { recursive: true })
     .map((f) => `${folder}/${String(f).replaceAll("\\", "/")}`)
     .filter((f) => /\.(jsx?|tsx?|css)$/.test(f))).sort();
+const files = filesIn(FOLDERS);
 
 const found = [];
 for (const file of files) {
@@ -71,6 +80,11 @@ for (const file of files) {
     for (const [name, pattern] of RULES) {
       if (pattern.test(line)) found.push(`${file}:${i + 1}  ${name}  ${line.trim().slice(0, 90)}`);
     }
+  });
+}
+for (const file of filesIn(PANEL_FOLDERS)) {
+  readFileSync(resolve(REPO, file), "utf8").split("\n").forEach((line, i) => {
+    if (PANEL.test(line)) found.push(`${file}:${i + 1}  dark panel  ${line.trim().slice(0, 90)}`);
   });
 }
 // the config that would load NativeWind, and the prop only it reads (on every
@@ -95,4 +109,4 @@ if (found.length || stale.length) {
   console.log("\n  use the tokens in theme/tokens.js and the ui/ kits, and plain style objects on the phone (docs/DESIGN.md)");
   process.exit(1);
 }
-console.log("  no in-app file sets its own colours or fonts, and the phone app has no NativeWind");
+console.log("  no in-app file sets its own colours or fonts, no file has the old dark panel, and the phone app has no NativeWind");

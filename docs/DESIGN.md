@@ -223,8 +223,10 @@ Log in, register, forgot password, reset password and verify email keep the desi
 - Lavender gradient `#7C6BAE` → `#9B8EC4` → `#C4A8C0`.
 - The Chronically wordmark: the logo mark as the C, then "hronically" in Playfair Display 500.
 - The tagline "your daily companion for the chronic life."
-- A translucent card, white inputs, a white button with `#7C6BAE` bold text.
+- White inputs, a white button with `#7C6BAE` bold text.
 - Lato for body text.
+
+No panels: on the signed-out screens, content sits directly on the gradient, with nothing behind it. All text there is ink `#1C1B22`, because small white text is unreadable on this gradient almost everywhere; only the wordmark stays white. High on the form screens small ink fails too, so the tagline is 18px bold there, and so are the form titles on the web. Links are always underlined. Fields are solid white with a `#5E5A6B` placeholder. Privacy, terms and delete account hold long text, so there the gradient and wordmark are a page header and the text is ink on plain white, with links in `#4A3B85`. `.github/scripts/check-contrast.mjs` holds each text to its place on the gradient.
 
 These screens do not use the tokens above, and neither do the public web pages (landing, privacy, terms, delete account) or the printed report: they keep the original brand permanently. `.github/scripts/check-in-app-style.mjs` lists the files and fails if the original style appears in any other.
 

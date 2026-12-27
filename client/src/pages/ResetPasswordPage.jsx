@@ -48,7 +48,7 @@ function ResetPasswordPage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden"
+      className="front min-h-screen py-10 flex flex-col items-center justify-center relative overflow-hidden"
       style={{
         background: "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
       }}
@@ -67,25 +67,23 @@ function ResetPasswordPage() {
         <h1 className="text-3xl font-medium text-white" style={{ fontFamily: "Playfair Display, Georgia, serif" }}>
           Chronically
         </h1>
-        <p className="text-xs text-white/80 surface-panel rounded-full px-3 py-1">your daily companion for the chronic life.</p>
+        <p className="front-tagline">your daily companion for the chronic life.</p>
 
-        <div
-          className="w-full flex flex-col gap-3 p-5 rounded-2xl surface-panel"
-        >
+        <div className="w-full flex flex-col gap-3 mt-2">
           {validating ? (
             <div className="flex items-center gap-3">
-              <div className="w-4 h-4 rounded-full border-2 animate-spin flex-shrink-0" style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }} />
-              <p className="text-white text-sm">Checking link...</p>
+              <div className="w-4 h-4 rounded-full border-2 animate-spin flex-shrink-0" style={{ borderColor: "rgba(28,27,34,0.3)", borderTopColor: "#1C1B22" }} />
+              <p className="text-sm">Checking link...</p>
             </div>
           ) : !token || tokenError ? (
             <>
-              <p className="text-white font-medium text-sm">Link expired</p>
-              <p className="text-white/80 text-xs">
+              <p className="front-title">Link expired</p>
+              <p className="text-xs">
                 {tokenError || "This reset link is missing or malformed."}
               </p>
               <button
                 onClick={() => navigate("/login")}
-                className="w-full py-2 rounded-full bg-white font-medium text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
+                className="w-full py-2 rounded-full bg-white font-bold text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
                 style={{ color: "#7C6BAE" }}
               >
                 Back to log in
@@ -93,11 +91,11 @@ function ResetPasswordPage() {
             </>
           ) : success ? (
             <>
-              <p className="text-white font-medium text-sm">Password updated</p>
-              <p className="text-white/80 text-xs leading-relaxed">Your password has been reset.</p>
+              <p className="front-title">Password updated</p>
+              <p className="text-xs leading-relaxed">Your password has been reset.</p>
               <button
                 onClick={() => navigate("/login")}
-                className="w-full py-2 rounded-full bg-white font-medium text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
+                className="w-full py-2 rounded-full bg-white font-bold text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
                 style={{ color: "#7C6BAE" }}
               >
                 Log in
@@ -105,28 +103,26 @@ function ResetPasswordPage() {
             </>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-              <p className="text-white font-medium text-sm">Choose a new password</p>
+              <p className="front-title">Choose a new password</p>
               <input
                 type="password"
                 placeholder="New password" aria-label="New password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm text-white placeholder-white/60 outline-none glass-input transition-all duration-300"
-                style={{ background: "rgba(255,255,255,0.16)", border: "1px solid rgba(255,255,255,0.32)" }}
+                className="front-field w-full rounded-lg text-sm"
               />
               <input
                 type="password"
                 placeholder="Confirm new password" aria-label="Confirm new password"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm text-white placeholder-white/60 outline-none glass-input transition-all duration-300"
-                style={{ background: "rgba(255,255,255,0.16)", border: "1px solid rgba(255,255,255,0.32)" }}
+                className="front-field w-full rounded-lg text-sm"
               />
-              {error && <p className="text-white/85 text-xs">{error}</p>}
+              {error && <p className="text-xs">{error}</p>}
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2 rounded-full bg-white font-medium text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
+                className="w-full py-2 rounded-full bg-white font-bold text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
                 style={{ color: "#7C6BAE", opacity: loading ? 0.7 : 1 }}
               >
                 {loading ? (

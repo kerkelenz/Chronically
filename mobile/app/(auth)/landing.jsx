@@ -4,8 +4,8 @@ import ScreenBackground from "../../components/ScreenBackground";
 import FloatingPetals from "../../components/FloatingPetals";
 import BrandWordmark from "../../components/BrandWordmark";
 import { openLink } from "../../lib/openLink";
+import { frontText } from "../../theme/surfaces";
 
-import { PANEL_BG, PANEL_BORDER, TEXT_SECONDARY } from "../../theme/surfaces";
 /**
  * First screen for an unauthenticated launch — the mobile twin of the web
  * LandingPage. Greets first-time visitors instead of dropping them on the
@@ -75,21 +75,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 36,
   },
-  tagline: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: TEXT_SECONDARY,
-    textAlign: "center",
-    marginTop: 10,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    alignSelf: "center",
-    overflow: "hidden",
-  },
+  // lower on this screen than on the forms, where small ink passes
+  tagline: { ...frontText.body, textAlign: "center", marginTop: 10 },
   buttons: {
     width: 192,
     gap: 12,
@@ -123,22 +110,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: PANEL_BG,
-    borderWidth: 1,
-    borderColor: PANEL_BORDER,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    alignSelf: "center",
-    marginBottom: 16,
+    marginBottom: 24,
   },
-  footerLink: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-  },
-  footerDot: {
-    fontSize: 12,
-    color: TEXT_SECONDARY,
-  },
+  footerLink: { ...frontText.legal, textDecorationLine: "underline" },
+  footerDot: frontText.legal,
 });

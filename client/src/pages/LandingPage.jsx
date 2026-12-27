@@ -14,7 +14,7 @@ function LandingPage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden"
+      className="front min-h-screen flex flex-col items-center justify-center relative overflow-hidden"
       style={{
         background:
           "linear-gradient(160deg, #7C6BAE 0%, #9B8EC4 55%, #C4A8C0 100%)",
@@ -117,12 +117,12 @@ function LandingPage() {
         >
           <BrandWordmark />
         </h1>
-        <p className="text-sm text-white/80 surface-panel rounded-full px-3 py-1 text-center">
+        <p className="text-sm text-center">
           your daily companion for the chronic life.
         </p>
         <div className="flex flex-col gap-3 w-48 mt-4">
           <button
-            className="w-full py-3 rounded-full bg-white font-medium text-sm hover:bg-opacity-90 hover:scale-105
+            className="w-full py-3 rounded-full bg-white font-bold text-sm hover:bg-opacity-90 hover:scale-105
             transition-all duration-200 shockwave-btn"
             style={{ color: "#7C6BAE" }}
             onClick={() => navigate("/register")}
@@ -143,14 +143,14 @@ function LandingPage() {
         </div>
       </div>
       <div className="absolute bottom-4 left-0 right-0 flex justify-center px-4 z-10">
-        <div className="text-center text-xs text-white/80 surface-panel rounded-2xl px-4 py-2">
-          <a href="/privacy" className="hover:underline">Privacy Policy</a>
+        <div className="text-center text-xs">
+          <a href="/privacy" className="underline">Privacy Policy</a>
           <span className="mx-2">·</span>
-          <a href="/terms" className="hover:underline">Terms of Service</a>
+          <a href="/terms" className="underline">Terms of Service</a>
           <span className="mx-2">·</span>
-          <a href="/delete-account" className="hover:underline">Delete Account</a>
+          <a href="/delete-account" className="underline">Delete Account</a>
           <span className="mx-2">·</span>
-          <a href="/support" className="hover:underline">{SUPPORT_ROW_LABEL}</a>
+          <a href="/support" className="underline">{SUPPORT_ROW_LABEL}</a>
         </div>
       </div>
     </div>

@@ -1,5 +1,7 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { router } from "expo-router";
+import LandingScreen from "../app/(auth)/landing";
 import LoginScreen from "../app/(auth)/login";
 import RegisterScreen from "../app/(auth)/register";
 import ForgotPasswordScreen from "../app/(auth)/forgot-password";
@@ -55,6 +57,61 @@ describe("text links are announced as links, are big enough to hit, and go somew
     fireEvent.press(link);
     if (target) expect(router[method]).toHaveBeenCalledWith(target);
     else expect(router[method]).toHaveBeenCalled();
+  });
+});
+
+describe("no panels: content sits directly on the gradient", () => {
+  const PANEL = /52,\s*38,\s*86/; // the old panel's colour at any opacity
+  const drawn = () => JSON.stringify(screen.toJSON());
+  const look = (node) => StyleSheet.flatten(node.props.style);
+
+  it.each([
+    ["landing", LandingScreen], ["login", LoginScreen], ["register", RegisterScreen], ["forgot password", ForgotPasswordScreen],
+  ])("%s", (_, Screen) => {
+    render(<Screen />);
+    expect(drawn()).toContain("#1C1B22");
+    expect(drawn()).not.toMatch(PANEL);
+  });
+
+  it("a failed log in still shows its message, with nothing drawn behind it", async () => {
+    mockAuth.signIn.mockRejectedValue(new Error("Invalid credentials"));
+    render(<LoginScreen />);
+    fireEvent.changeText(screen.getByLabelText("Email"), "a@b.co");
+    fireEvent.changeText(screen.getByLabelText("Password"), "x");
+    fireEvent.press(screen.getByText("Log in"));
+    const message = await screen.findByText("Invalid credentials", {}, { timeout: 10000 });
+    expect(look(message)).toMatchObject({ color: "#1C1B22" });
+    for (let node = message; node; node = node.parent) {
+      if (node.props.colors) break; // the gradient itself
+      expect(look(node)?.backgroundColor).toBeUndefined();
+    }
+    expect(drawn()).not.toMatch(PANEL);
+  });
+
+  it("the sent screens have none either", async () => {
+    mockAuth.signUp.mockResolvedValue({});
+    const first = render(<RegisterScreen />);
+    for (const name of ["Username", "Email", "Password", "Confirm password"]) fireEvent.changeText(screen.getByLabelText(name), "12345678");
+    fireEvent.press(screen.getByText("Create Account"));
+    await screen.findByText("Almost there!", {}, { timeout: 10000 });
+    expect(drawn()).not.toMatch(PANEL);
+    first.unmount();
+
+    render(<ForgotPasswordScreen />);
+    fireEvent.changeText(screen.getByLabelText("Email"), "a@b.co");
+    fireEvent.press(screen.getByText("Send Reset Link"));
+    await screen.findByText("Check your inbox", {}, { timeout: 10000 });
+    expect(drawn()).not.toMatch(PANEL);
+  });
+
+  it("a field is solid white, and its edge turns lavender while it has focus", () => {
+    render(<LoginScreen />);
+    const email = () => look(screen.getByLabelText("Email"));
+    expect(email()).toMatchObject({ backgroundColor: "#FFFFFF", color: "#1C1B22", borderColor: "#FFFFFF", borderWidth: 2 });
+    fireEvent(screen.getByLabelText("Email"), "focus");
+    expect(email()).toMatchObject({ borderColor: "#7C6BAE", boxShadow: "0 0 0 2px #FFFFFF" });
+    fireEvent(screen.getByLabelText("Email"), "blur");
+    expect(email().borderColor).toBe("#FFFFFF");
   });
 });
 

@@ -127,7 +127,7 @@ The app follows `docs/DESIGN.md`.
 ## Brand (auth screens, public web pages and the report only)
 
 - Lavender gradient `#7C6BAE` → `#9B8EC4` → `#C4A8C0`
-- Frosted cards `rgba(52,38,86,0.98)` with `rgba(255,255,255,0.18)` borders
+- No panels: on the signed-out screens, content sits directly on the gradient.
 - Playfair Display for headings, Lato for body
 - Primary action: white pill, `#7C6BAE` bold text
 - **Never red.** Destructive actions use plum `#5A3A60` on a white pill

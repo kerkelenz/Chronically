@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { resendVerification } from "../lib/api";
+import { frontText } from "../theme/surfaces";
 
 const COOLDOWN_SECONDS = 60;
 const FAILED = "We couldn't send the email just now. Please try again in a minute.";
@@ -53,10 +54,10 @@ export default function ResendVerification({ email }) {
         disabled={disabled}
         accessibilityRole="button"
         accessibilityState={{ disabled }}
-        style={[styles.button, disabled && styles.disabled]}
+        style={styles.button}
         activeOpacity={0.7}
       >
-        <Text style={styles.link}>
+        <Text style={[styles.link, disabled && styles.waiting]}>
           {sending ? "Sending…" : sent && wait > 0 ? `Send again in ${clock(wait)}` : "Send the email again"}
         </Text>
       </TouchableOpacity>
@@ -66,19 +67,9 @@ export default function ResendVerification({ email }) {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: "center", marginTop: 12 },
-  text: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.85)",
-    textAlign: "center",
-    lineHeight: 19,
-  },
+  text: { ...frontText.body, textAlign: "center", lineHeight: 19 },
   button: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12 },
-  disabled: { opacity: 0.6 },
-  link: {
-    fontFamily: "Lato_400Regular",
-    fontSize: 14,
-    color: "rgba(255,255,255,0.8)",
-    textDecorationLine: "underline",
-  },
+  // while it waits it is plain text to read, not a link
+  waiting: { textDecorationLine: "none" },
+  link: frontText.link,
 });

@@ -6,6 +6,11 @@ import LoginPage from "./LoginPage";
 import RegisterPage from "./RegisterPage";
 import ForgotPasswordPage from "./ForgotPasswordPage";
 import ResetPasswordPage from "./ResetPasswordPage";
+import LandingPage from "./LandingPage";
+import VerifyEmailPage from "./VerifyEmailPage";
+import PrivacyPolicyPage from "./PrivacyPolicyPage";
+import TermsPage from "./TermsPage";
+import DeleteAccountPage from "./DeleteAccountPage";
 import axios from "axios";
 
 vi.mock("axios", () => ({ default: { post: vi.fn(async () => ({ data: {} })), get: vi.fn() } }));
@@ -67,6 +72,57 @@ describe("every field announces its name", () => {
     // and nothing on the page is a field without one
     const fields = document.querySelectorAll("input:not([type=hidden]):not([aria-hidden=true]), select, textarea");
     expect(fields.length).toBe(names.length);
+  });
+});
+
+describe("no panels: content sits directly on the gradient", () => {
+  // the old panel's colour, constant and class, however they are spelled
+  const PANEL = /52,\s*38,\s*86|surface.panel/i;
+
+  it.each([
+    ["/", <LandingPage key="a" />],
+    ["/login", <LoginPage key="l" />],
+    ["/register", <RegisterPage key="r" />],
+    ["/forgot-password", <ForgotPasswordPage key="f" />],
+    ["/reset-password?token=t", <ResetPasswordPage key="p" />],
+    ["/verify-email", <VerifyEmailPage key="v" />],
+    ["/privacy", <PrivacyPolicyPage key="pp" />],
+    ["/terms", <TermsPage key="t" />],
+    ["/delete-account", <DeleteAccountPage key="d" />],
+  ])("%s", async (path, page) => {
+    renderAt(path, page);
+    if (path.startsWith("/reset")) await screen.findByLabelText("New password");
+    expect(document.body.innerHTML).toContain("gradient(160deg");
+    expect(document.body.innerHTML).not.toMatch(PANEL);
+    // fields are the solid white ones, never the old see-through ones
+    for (const field of document.querySelectorAll("input:not([aria-hidden=true]), textarea")) {
+      expect(field.className).toContain("front-field");
+      expect(field.style.background).toBe("");
+    }
+    // every text link can be told apart without colour
+    for (const link of screen.queryAllByRole("link")) expect(link.className).toMatch(/(^|\s)underline/);
+  });
+
+  it("a failed log in still shows its message, as plain text in the form", async () => {
+    const user = userEvent.setup();
+    vi.mocked(axios.post).mockRejectedValueOnce({ response: { data: { error: "Invalid credentials" } } });
+    renderAt("/login", <LoginPage />);
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    const message = await screen.findByText("Invalid credentials");
+    expect(message.parentElement.tagName).toBe("FORM");
+    expect(document.body.innerHTML).not.toMatch(PANEL);
+  });
+
+  it("delete account: the message and the confirmation are plain text too", async () => {
+    const user = userEvent.setup();
+    renderAt("/delete-account", <DeleteAccountPage />);
+    await user.click(screen.getByRole("button", { name: "Request deletion" }));
+    expect(screen.getByText("Please enter your account email.")).toBeTruthy();
+    await user.type(screen.getByLabelText("Your account email"), "a@b.co");
+    vi.mocked(axios.post).mockResolvedValueOnce({ data: {} });
+    await user.click(screen.getByRole("button", { name: "Request deletion" }));
+    expect(await screen.findByText(/Request received/)).toBeTruthy();
+    expect(document.body.innerHTML).not.toMatch(PANEL);
   });
 });
 

@@ -5,7 +5,15 @@ import { MemoryRouter } from "react-router-dom";
 import { colors } from "./tokens";
 import { initScheme, setThemeSetting, useScheme } from "./scheme";
 import ProfilePage from "../pages/ProfilePage";
+import LandingPage from "../pages/LandingPage";
 import LoginPage from "../pages/LoginPage";
+import RegisterPage from "../pages/RegisterPage";
+import ForgotPasswordPage from "../pages/ForgotPasswordPage";
+import ResetPasswordPage from "../pages/ResetPasswordPage";
+import VerifyEmailPage from "../pages/VerifyEmailPage";
+import PrivacyPolicyPage from "../pages/PrivacyPolicyPage";
+import TermsPage from "../pages/TermsPage";
+import DeleteAccountPage from "../pages/DeleteAccountPage";
 import AppShell from "../ui/AppShell";
 import {
   Screen, LargeTitle, BackButton, Card, ListGroup, ListRow, InputRow, SwitchRow, ActionRow, SectionHeading, Button,
@@ -15,9 +23,11 @@ import {
 vi.mock("axios", () => ({
   default: { get: vi.fn(async () => ({ data: {} })), put: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
-vi.mock("../hooks/useAuth", () => ({
-  useAuth: () => ({ user: { id: 1, username: "Megan", email: "m@x.test", celebratedMilestones: [], trackingMode: "both" }, token: "t" }),
-}));
+vi.mock("../hooks/useAuth", () => {
+  // one object, as the real context gives: the landing page redirects when it changes
+  const auth = { user: { id: 1, username: "Megan", email: "m@x.test", celebratedMilestones: [], trackingMode: "both" }, token: "t" };
+  return { useAuth: () => auth };
+});
 vi.mock("../lib/analytics", () => ({ track: vi.fn() }));
 // main.jsx renders the whole app; here it only has to say what it found
 vi.mock("../App.jsx", () => ({
@@ -141,10 +151,14 @@ it("the browser's own bar takes bg inside the app only", () => {
   expect(meta()).toBeUndefined();
 });
 
-it("the login page is the same in light and dark, and uses none of the variables that change", () => {
+it.each([
+  ["landing", LandingPage], ["login", LoginPage], ["register", RegisterPage], ["forgot password", ForgotPasswordPage],
+  ["reset password", ResetPasswordPage], ["verify email", VerifyEmailPage], ["privacy", PrivacyPolicyPage],
+  ["terms", TermsPage], ["delete account", DeleteAccountPage],
+])("the %s page is the same in light and dark, and uses none of the variables that change", (_, Page) => {
   const seen = ["light", "dark"].map((scheme) => {
     act(() => setThemeSetting(scheme));
-    const { container, unmount } = render(<MemoryRouter><LoginPage /></MemoryRouter>);
+    const { container, unmount } = render(<MemoryRouter><Page /></MemoryRouter>);
     const html = container.innerHTML;
     unmount();
     return html;

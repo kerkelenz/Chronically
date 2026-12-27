@@ -1,15 +1,65 @@
 @import "tailwindcss";
 
-/* Panel surface and text floor for the auth screens and public pages, which keep
-   the original brand. In-app screens take every colour from the tokens. */
-:root {
-  --surface-panel: rgba(52, 38, 86, 0.6);
-  --surface-panel-border: rgba(255, 255, 255, 0.18);
-  --text-secondary: rgba(255, 255, 255, 0.8);
+/* The auth screens and public pages, which keep the original brand
+   (docs/DESIGN.md). In-app screens take every colour from the tokens.
+   No panels: text sits directly on the gradient, so its colour depends on where
+   it sits. .github/scripts/check-contrast.mjs reads these rules and holds each
+   to its place on the gradient. */
+.front {
+  color: #1c1b22;
 }
-.surface-panel {
-  background: var(--surface-panel);
-  border: 1px solid var(--surface-panel-border);
+
+/* high on the page, where small text passes in neither colour and white fails
+   even when large, once the light blob behind it is counted */
+.front-tagline {
+  color: #1c1b22;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* a form's own heading, just below the tagline */
+.front-title {
+  color: #1c1b22;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.front-field {
+  padding: 7px 11px;
+  background: #ffffff;
+  color: #1c1b22;
+  border: 2px solid #ffffff;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.front-field::placeholder {
+  color: #5e5a6b;
+  opacity: 1;
+}
+/* the edge turns from white to lavender, with a white ring outside it, so it
+   shows against both the field and the gradient */
+.front-field:focus {
+  outline: none;
+  border-color: #7c6bae;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+/* the long public pages: gradient header, plain white below */
+.front-document {
+  background: #ffffff;
+  color: #1c1b22;
+}
+.front-document a {
+  color: #4a3b85;
+}
+.front-document .front-field {
+  border-color: #8d879c;
+}
+.front-document .front-field:focus {
+  border-color: #7c6bae;
+  box-shadow: 0 0 0 2px #7c6bae;
 }
 
 /* One visible focus ring for every keyboard-focusable thing; inputs that set
@@ -17,6 +67,12 @@
 :focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 2px;
+}
+
+/* white is too faint low on the gradient, and invisible on a white page */
+.front :focus-visible,
+.front-document :focus-visible {
+  outline-color: #1c1b22;
 }
 
 @keyframes ripple {
@@ -73,13 +129,6 @@
 
 .shockwave-btn:active {
   animation: shockwave 0.5s ease-out forwards;
-}
-
-.glass-input:focus {
-  background: rgba(255, 255, 255, 0.25) !important;
-  border-color: rgba(255, 255, 255, 0.7) !important;
-  box-shadow: 0 0 12px rgba(255, 255, 255, 0.3);
-  outline: none;
 }
 
 @keyframes floatUp {
@@ -143,8 +192,7 @@ html[data-scheme="dark"]:has(.ui) {
   background: var(--c-bg);
 }
 
-/* the white focus ring above is for the gradient; on the light surfaces it
-   would vanish, so inside .ui it takes the accent */
+/* inside .ui the focus ring takes the accent */
 .ui :focus-visible {
   outline-color: var(--c-accent);
 }

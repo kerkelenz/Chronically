@@ -11,7 +11,10 @@ import {
 } from "../components/ui";
 import ErrorBoundary from "../components/ErrorBoundary";
 import ProfileScreen from "../app/(tabs)/profile";
+import LandingScreen from "../app/(auth)/landing";
 import LoginScreen from "../app/(auth)/login";
+import RegisterScreen from "../app/(auth)/register";
+import ForgotPasswordScreen from "../app/(auth)/forgot-password";
 
 const mockAuth = {
   user: { id: 1, username: "Megan", email: "m@x.test", celebratedMilestones: [], trackingMode: "both" },
@@ -136,19 +139,24 @@ describe("what the system draws", () => {
   });
 });
 
-test("the login screen is the same in light and dark", async () => {
+test.each([
+  ["landing", LandingScreen, "Get Started"],
+  ["login", LoginScreen, "Welcome back"],
+  ["register", RegisterScreen, "Welcome to Chronically"],
+  ["forgot password", ForgotPasswordScreen, "Forgot password?"],
+])("the %s screen is the same in light and dark", async (_, AuthScreen, words) => {
   const seen = {};
   for (const scheme of ["light", "dark"]) {
     useColorScheme.mockReturnValue(scheme);
     await AsyncStorage.setItem(KEY, scheme);
-    const view = render(<ThemeProvider><LoginScreen /></ThemeProvider>);
-    await screen.findByLabelText("Email", {}, T);
+    const view = render(<ThemeProvider><AuthScreen /></ThemeProvider>);
+    await screen.findByText(words, {}, T);
     seen[scheme] = JSON.stringify(view.toJSON());
     view.unmount();
   }
   expect(seen.dark).toBe(seen.light);
-  // and the colours are the brand's own
-  expect(seen.dark).toContain("rgba(52,38,86,0.60)");
+  // in the front door's own ink, not a token that dark mode would change
+  expect(seen.dark).toContain("#1C1B22");
 });
 
 describe("the kit in dark", () => {
