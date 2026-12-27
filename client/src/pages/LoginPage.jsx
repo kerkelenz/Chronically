@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import AuthError from "../components/AuthError";
 import { useAuth } from "../hooks/useAuth";
 import BrandWordmark from "../components/BrandWordmark";
 import ResendVerification from "../components/ResendVerification";
@@ -161,7 +162,7 @@ function LoginPage() {
             className="front-field w-full rounded-lg text-sm"
           />
 
-          {error && <p className="text-xs">{error}</p>}
+          <AuthError message={error} />
           {error && error.toLowerCase().includes("verify") && <ResendVerification email={email} />}
 
           <button
@@ -187,18 +188,18 @@ function LoginPage() {
           </button>
         </form>
         <div className="flex flex-col gap-2">
-          <p className="text-xs text-center">
+          <p className="front-text text-center">
             Don't have an account?{" "}
             <Link to="/register" className="underline">
               Sign up
             </Link>
           </p>
-          <p className="text-xs text-center">
+          <p className="front-text text-center">
             <Link to="/forgot-password" className="underline">
               Forgot your password?
             </Link>
           </p>
-          <p className="text-xs text-center">
+          <p className="front-text text-center">
             <a href="/privacy" className="underline">Privacy Policy</a>
             <span className="mx-2">·</span>
             <a href="/terms" className="underline">Terms of Service</a>

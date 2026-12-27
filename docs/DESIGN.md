@@ -226,7 +226,24 @@ Log in, register, forgot password, reset password and verify email keep the desi
 - White inputs, a white button with `#7C6BAE` bold text.
 - Lato for body text.
 
-No panels: on the signed-out screens, content sits directly on the gradient, with nothing behind it. All text there is ink `#1C1B22`, because small white text is unreadable on this gradient almost everywhere; only the wordmark stays white. High on the form screens small ink fails too, so the tagline is 18px bold there, and so are the form titles on the web. Links are always underlined. Fields are solid white with a `#5E5A6B` placeholder. Privacy, terms and delete account hold long text, so there the gradient and wordmark are a page header and the text is ink on plain white, with links in `#4A3B85`. `.github/scripts/check-contrast.mjs` holds each text to its place on the gradient.
+No panels: on the signed-out screens, content sits directly on the gradient, with nothing behind it. Fields are solid white with a `#5E5A6B` placeholder. Links are always underlined. Privacy, terms and delete account hold long text, so there the gradient and wordmark are a page header and the text is ink `#1C1B22` on plain white, with links in `#4A3B85`.
+
+**Text on the gradient is white by the owner's decision.** It does not meet 4.5:1 everywhere, so keep it large, 600 or heavier, and never smaller than 15, with the soft shadow `rgba(40,28,72,0.35)` 0/1/3. Errors are white too, so a warning glyph marks them. This exception is for these screens only. The contrast of each text at the furthest, lightest point it reaches, on the smallest and largest screens:
+
+| Text | Phone size | 320×568 | 440×956 | Web size | 320×568 | 2560×1440 |
+|---|---|---|---|---|---|---|
+| Landing tagline | 18 | 3.08 | 3.11 | 18 | 3.05 | 3.05 |
+| Landing legal line | 15 | 2.19 | 2.24 | 15 | 2.22 | 2.43 |
+| Tagline | 18 | 3.15 | 3.11 | 18 | 3.08 | 3.08 |
+| Form title | 20 | 3.19 | 3.16 | 20 | 2.94 | 3.05 |
+| Helper text | 15 | 2.72 | 2.87 | 15 | 2.80 | 3.01 |
+| Confirmation title | 28 | 2.93 | 3.00 | – | – | – |
+| Error | 15 | 2.38 | 2.76 | 15 | 2.60 | 2.93 |
+| Resend line | 15 | 2.50 | 2.79 | 15 | 2.76 | 2.97 |
+| Links | 15 | 2.22 | 2.44 | 15 | 2.38 | 2.83 |
+| Legal line | 15 | 2.33 | 2.50 | 15 | 2.29 | 2.80 |
+
+`.github/scripts/check-contrast.mjs` fails if any of these gets worse. It knows where text sits only from the places written in it, so measure again when text moves.
 
 These screens do not use the tokens above, and neither do the public web pages (landing, privacy, terms, delete account) or the printed report: they keep the original brand permanently. `.github/scripts/check-in-app-style.mjs` lists the files and fails if the original style appears in any other.
 

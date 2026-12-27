@@ -117,7 +117,7 @@ function LandingPage() {
         >
           <BrandWordmark />
         </h1>
-        <p className="text-sm text-center">
+        <p className="front-tagline">
           your daily companion for the chronic life.
         </p>
         <div className="flex flex-col gap-3 w-48 mt-4">
@@ -130,11 +130,10 @@ function LandingPage() {
             Get Started
           </button>
           <button
-            className="w-full py-3 rounded-full font-medium text-sm text-white hover:bg-white hover:bg-opacity-20
-            hover:scale-105 transition-all duration-200 hover:bg-white/30 ripple-btn"
+            className="w-full py-3 rounded-full font-bold text-[17px] text-white hover:scale-105 transition-all duration-200 ripple-btn"
             style={{
-              background: "rgba(255,255,255,0.18)",
-              border: "1px solid rgba(255,255,255,0.4)",
+              background: "rgba(255,255,255,0.22)",
+              border: "1.5px solid white",
             }}
             onClick={() => navigate("/login")}
           >
@@ -143,14 +142,14 @@ function LandingPage() {
         </div>
       </div>
       <div className="absolute bottom-4 left-0 right-0 flex justify-center px-4 z-10">
-        <div className="text-center text-xs">
-          <a href="/privacy" className="underline">Privacy Policy</a>
-          <span className="mx-2">·</span>
-          <a href="/terms" className="underline">Terms of Service</a>
-          <span className="mx-2">·</span>
-          <a href="/delete-account" className="underline">Delete Account</a>
-          <span className="mx-2">·</span>
-          <a href="/support" className="underline">{SUPPORT_ROW_LABEL}</a>
+        <div className="front-text flex flex-wrap justify-center">
+          {/* in pairs, so a phone breaks the line between them */}
+          <span className="whitespace-nowrap">
+            <a href="/privacy" className="underline">Privacy Policy</a><span className="mx-2">·</span><a href="/terms" className="underline">Terms of Service</a><span className="mx-2">·</span>
+          </span>
+          <span className="whitespace-nowrap">
+            <a href="/delete-account" className="underline">Delete Account</a><span className="mx-2">·</span><a href="/support" className="underline">{SUPPORT_ROW_LABEL}</a>
+          </span>
         </div>
       </div>
     </div>

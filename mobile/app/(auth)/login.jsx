@@ -13,6 +13,7 @@ import { useRouter } from "expo-router";
 import ScreenBackground from "../../components/ScreenBackground";
 import FloatingPetals from "../../components/FloatingPetals";
 import BrandWordmark from "../../components/BrandWordmark";
+import AuthError from "../../components/AuthError";
 import AuthField from "../../components/AuthField";
 import { useAuth } from "../../context/AuthContext";
 import ResendVerification from "../../components/ResendVerification";
@@ -92,7 +93,7 @@ export default function LoginScreen() {
               onSubmitEditing={handleLogin}
             />
 
-            {!!error && <Text style={styles.error}>{error}</Text>}
+            <AuthError message={error} />
             {needsVerify && <ResendVerification email={email} />}
 
             <TouchableOpacity
@@ -145,7 +146,6 @@ const styles = StyleSheet.create({
   tagline: { ...frontText.tagline, marginTop: 6 },
   title: { ...frontText.title, marginBottom: 14 },
   fieldSpaced: { marginTop: 12 },
-  error: { ...frontText.error, marginTop: 14 },
   button: {
     backgroundColor: "white",
     borderRadius: 12,

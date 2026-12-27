@@ -13,6 +13,7 @@ import { useRouter } from "expo-router";
 import ScreenBackground from "../../components/ScreenBackground";
 import FloatingPetals from "../../components/FloatingPetals";
 import BrandWordmark from "../../components/BrandWordmark";
+import AuthError from "../../components/AuthError";
 import AuthField from "../../components/AuthField";
 import api from "../../lib/api";
 import { frontText } from "../../theme/surfaces";
@@ -108,7 +109,7 @@ export default function ForgotPasswordScreen() {
               onSubmitEditing={handleSubmit}
             />
 
-            {!!error && <Text style={styles.error}>{error}</Text>}
+            <AuthError message={error} />
 
             <TouchableOpacity
               style={[styles.button, isSubmitting && styles.buttonDisabled]}
@@ -158,7 +159,6 @@ const styles = StyleSheet.create({
   tagline: { ...frontText.tagline, marginTop: 6 },
   title: { ...frontText.title, marginBottom: 6 },
   subtitle: { ...frontText.body, marginBottom: 14 },
-  error: { ...frontText.error, marginTop: 14 },
   button: {
     backgroundColor: "white",
     borderRadius: 12,
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   successTitle: { ...frontText.successTitle, marginBottom: 16 },
-  successBody: { ...frontText.successBody, marginBottom: 8 },
+  successBody: { ...frontText.body, textAlign: "center", marginBottom: 8 },
   footer: {
     alignItems: "center",
     marginTop: 24,

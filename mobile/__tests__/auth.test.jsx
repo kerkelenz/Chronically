@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { AccessibilityInfo, StyleSheet, Text } from "react-native";
 import { router } from "expo-router";
 import LandingScreen from "../app/(auth)/landing";
 import LoginScreen from "../app/(auth)/login";
@@ -69,18 +69,25 @@ describe("no panels: content sits directly on the gradient", () => {
     ["landing", LandingScreen], ["login", LoginScreen], ["register", RegisterScreen], ["forgot password", ForgotPasswordScreen],
   ])("%s", (_, Screen) => {
     render(<Screen />);
-    expect(drawn()).toContain("#1C1B22");
+    expect(drawn()).toContain('"color":"#FFFFFF"');
     expect(drawn()).not.toMatch(PANEL);
   });
 
   it("a failed log in still shows its message, with nothing drawn behind it", async () => {
+    const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
     mockAuth.signIn.mockRejectedValue(new Error("Invalid credentials"));
     render(<LoginScreen />);
     fireEvent.changeText(screen.getByLabelText("Email"), "a@b.co");
     fireEvent.changeText(screen.getByLabelText("Password"), "x");
     fireEvent.press(screen.getByText("Log in"));
     const message = await screen.findByText("Invalid credentials", {}, { timeout: 10000 });
-    expect(look(message)).toMatchObject({ color: "#1C1B22" });
+    expect(look(message)).toMatchObject({ color: "#FFFFFF" });
+    // read out when it appears, and marked by a glyph only sighted people get
+    expect(message.props.accessibilityRole).toBe("alert");
+    expect(message.props.accessibilityLiveRegion).toBe("polite"); // Android
+    expect(announce).toHaveBeenCalledWith("Invalid credentials"); // iOS
+    expect(screen.queryByTestId("warning-glyph")).toBeNull(); // hidden from assistive tech
+    expect(screen.getByTestId("warning-glyph", { includeHiddenElements: true })).toBeTruthy();
     for (let node = message; node; node = node.parent) {
       if (node.props.colors) break; // the gradient itself
       expect(look(node)?.backgroundColor).toBeUndefined();
@@ -112,6 +119,58 @@ describe("no panels: content sits directly on the gradient", () => {
     expect(email()).toMatchObject({ borderColor: "#7C6BAE", boxShadow: "0 0 0 2px #FFFFFF" });
     fireEvent(screen.getByLabelText("Email"), "blur");
     expect(email().borderColor).toBe("#FFFFFF");
+  });
+});
+
+describe("text on the gradient is white, heavy and never small", () => {
+  const T = { timeout: 10000 };
+  const type = (values) => {
+    for (const [name, value] of Object.entries(values)) fireEvent.changeText(screen.getByLabelText(name), value);
+  };
+  const account = { Username: "megan", Email: "a@b.co", Password: "12345678", "Confirm password": "12345678" };
+
+  it.each([
+    ["landing", LandingScreen, async () => {}],
+    ["login", LoginScreen, async () => {}],
+    ["login, unverified", LoginScreen, async () => {
+      mockAuth.signIn.mockRejectedValue(new Error("Please verify your email before logging in."));
+      type({ Email: "a@b.co", Password: "x" });
+      fireEvent.press(screen.getByText("Log in"));
+      await screen.findByText("Send the email again", {}, T);
+    }],
+    ["register", RegisterScreen, async () => {}],
+    ["register, an error", RegisterScreen, async () => {
+      fireEvent.press(screen.getByText("Create Account"));
+      await screen.findByText("All fields are required.", {}, T);
+    }],
+    ["register, sent", RegisterScreen, async () => {
+      mockAuth.signUp.mockResolvedValue({});
+      type(account);
+      fireEvent.press(screen.getByText("Create Account"));
+      await screen.findByText("Almost there!", {}, T);
+    }],
+    ["forgot password", ForgotPasswordScreen, async () => {}],
+    ["forgot password, sent", ForgotPasswordScreen, async () => {
+      type({ Email: "a@b.co" });
+      fireEvent.press(screen.getByText("Send Reset Link"));
+      await screen.findByText("Check your inbox", {}, T);
+    }],
+  ])("%s", async (_, Screen, reach) => {
+    render(<Screen />);
+    await reach();
+    let seen = 0;
+    for (const node of screen.UNSAFE_getAllByType(Text)) {
+      // a Text inside a Text takes what it doesn't set from the one around it
+      const chain = [];
+      for (let n = node; n; n = n.parent) if (n.type === Text) chain.unshift(StyleSheet.flatten(n.props.style));
+      const style = Object.assign({}, ...chain);
+      if (style.color === "#7C6BAE") continue; // the white buttons' own text
+      expect(style.color).toMatch(/^(#FFFFFF|white)$/);
+      expect(style.fontFamily).toMatch(/_(600SemiBold|700Bold)$/);
+      expect(style.fontSize).toBeGreaterThanOrEqual(15);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(1);
   });
 });
 

@@ -2,29 +2,29 @@
 
 /* The auth screens and public pages, which keep the original brand
    (docs/DESIGN.md). In-app screens take every colour from the tokens.
-   No panels: text sits directly on the gradient, so its colour depends on where
-   it sits. .github/scripts/check-contrast.mjs reads these rules and holds each
-   to its place on the gradient. */
-.front {
-  color: #1c1b22;
+   No panels: text sits directly on the gradient. It is white by the owner's
+   decision and does not meet 4.5:1 everywhere, so it is always heavy, never
+   smaller than 15px, and has a soft shadow. .github/scripts/check-contrast.mjs
+   reads these rules. */
+.front-tagline,
+.front-title,
+.front-text {
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-wrap: pretty;
+  text-shadow: 0 1px 3px rgba(40, 28, 72, 0.35);
 }
 
-/* high on the page, where small text passes in neither colour and white fails
-   even when large, once the light blob behind it is counted */
 .front-tagline {
-  color: #1c1b22;
   font-size: 18px;
-  font-weight: 700;
-  line-height: 1.35;
   text-align: center;
   text-wrap: balance;
 }
 
-/* a form's own heading, just below the tagline */
 .front-title {
-  color: #1c1b22;
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 20px;
 }
 
 .front-field {

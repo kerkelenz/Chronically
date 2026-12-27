@@ -155,8 +155,9 @@ test.each([
     view.unmount();
   }
   expect(seen.dark).toBe(seen.light);
-  // in the front door's own ink, not a token that dark mode would change
-  expect(seen.dark).toContain("#1C1B22");
+  // in the front door's own white and its shadow, not a token that dark mode would change
+  expect(seen.dark).toContain('"color":"#FFFFFF"');
+  expect(seen.dark).toContain("rgba(40,28,72,0.35)");
 });
 
 describe("the kit in dark", () => {

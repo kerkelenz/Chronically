@@ -75,8 +75,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 36,
   },
-  // lower on this screen than on the forms, where small ink passes
-  tagline: { ...frontText.body, textAlign: "center", marginTop: 10 },
+  tagline: { ...frontText.tagline, marginTop: 10 },
   buttons: {
     width: 192,
     gap: 12,
@@ -93,16 +92,16 @@ const styles = StyleSheet.create({
     color: "#7C6BAE",
   },
   logIn: {
-    backgroundColor: "rgba(255,255,255,0.18)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.4)",
+    backgroundColor: "rgba(255,255,255,0.22)",
+    borderWidth: 1.5,
+    borderColor: "white",
     borderRadius: 999,
     paddingVertical: 14,
     alignItems: "center",
   },
   logInText: {
     fontFamily: "Lato_700Bold",
-    fontSize: 14,
+    fontSize: 17,
     color: "white",
   },
   footer: {
@@ -112,6 +111,6 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 24,
   },
-  footerLink: { ...frontText.legal, textDecorationLine: "underline" },
-  footerDot: frontText.legal,
+  footerLink: frontText.link,
+  footerDot: frontText.body,
 });

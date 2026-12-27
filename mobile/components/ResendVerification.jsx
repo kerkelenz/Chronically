@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { resendVerification } from "../lib/api";
+import { WarningGlyph } from "./AuthError";
 import { frontText } from "../theme/surfaces";
 
 const COOLDOWN_SECONDS = 60;
@@ -46,9 +47,12 @@ export default function ResendVerification({ email }) {
   const disabled = sending || wait > 0;
   return (
     <View style={styles.wrap}>
-      <Text style={styles.text} accessibilityLiveRegion="polite">
-        {message || "Didn't get the email? Check spam, or we can send it again."}
-      </Text>
+      <View style={styles.message}>
+        {failed && <WarningGlyph />}
+        <Text style={styles.text} accessibilityLiveRegion="polite">
+          {message || "Didn't get the email? Check spam, or we can send it again."}
+        </Text>
+      </View>
       <TouchableOpacity
         onPress={send}
         disabled={disabled}
@@ -67,7 +71,8 @@ export default function ResendVerification({ email }) {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: "center", marginTop: 12 },
-  text: { ...frontText.body, textAlign: "center", lineHeight: 19 },
+  message: { flexDirection: "row", justifyContent: "center" },
+  text: { ...frontText.body, textAlign: "center", flexShrink: 1 },
   button: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12 },
   // while it waits it is plain text to read, not a link
   waiting: { textDecorationLine: "none" },

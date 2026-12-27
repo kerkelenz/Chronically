@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import AuthError from "../components/AuthError";
 
 function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -50,7 +51,7 @@ function ForgotPasswordPage() {
           {submitted ? (
             <>
               <p className="front-title">Check your email</p>
-              <p className="text-xs leading-relaxed">
+              <p className="front-text">
                 If that email is registered, we've sent a reset link. It expires in 1 hour.
               </p>
               <button
@@ -64,7 +65,7 @@ function ForgotPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-3">
               <p className="front-title">Reset your password</p>
-              <p className="text-xs">Enter your email and we'll send you a reset link.</p>
+              <p className="front-text">Enter your email and we'll send you a reset link.</p>
               <input
                 type="email"
                 placeholder="Email" aria-label="Email"
@@ -72,7 +73,7 @@ function ForgotPasswordPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 className="front-field w-full rounded-lg text-sm"
               />
-              {error && <p className="text-xs">{error}</p>}
+              <AuthError message={error} />
               <button
                 type="submit"
                 disabled={loading}
@@ -92,7 +93,7 @@ function ForgotPasswordPage() {
           )}
         </div>
 
-        <p className="text-xs text-center">
+        <p className="front-text text-center">
           Remember your password?{" "}
           <Link to="/login" className="underline">
             Log in

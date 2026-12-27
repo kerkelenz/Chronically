@@ -13,6 +13,7 @@ import { useRouter } from "expo-router";
 import ScreenBackground from "../../components/ScreenBackground";
 import FloatingPetals from "../../components/FloatingPetals";
 import BrandWordmark from "../../components/BrandWordmark";
+import AuthError from "../../components/AuthError";
 import AuthField from "../../components/AuthField";
 import { useAuth } from "../../context/AuthContext";
 import ResendVerification from "../../components/ResendVerification";
@@ -150,7 +151,7 @@ export default function RegisterScreen() {
               onSubmitEditing={handleRegister}
             />
 
-            {!!error && <Text style={styles.error}>{error}</Text>}
+            <AuthError message={error} />
 
             <TouchableOpacity
               style={[styles.button, isSubmitting && styles.buttonDisabled]}
@@ -217,7 +218,6 @@ const styles = StyleSheet.create({
   tagline: { ...frontText.tagline, marginTop: 6 },
   title: { ...frontText.title, marginBottom: 14 },
   fieldSpaced: { marginTop: 12 },
-  error: { ...frontText.error, marginTop: 14 },
   button: {
     backgroundColor: "white",
     borderRadius: 12,
@@ -235,12 +235,12 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   successTitle: { ...frontText.successTitle, marginBottom: 16 },
-  successBody: { ...frontText.successBody, marginBottom: 8 },
+  successBody: { ...frontText.body, textAlign: "center", marginBottom: 8 },
   footer: {
     alignItems: "center",
     marginTop: 24,
   },
   link: frontText.link,
-  agreementText: { ...frontText.legal, textAlign: "center", marginTop: 16, lineHeight: 17 },
-  agreementLink: { fontFamily: "Lato_700Bold", textDecorationLine: "underline" },
+  agreementText: { ...frontText.body, textAlign: "center", marginTop: 16 },
+  agreementLink: { textDecorationLine: "underline" },
 });

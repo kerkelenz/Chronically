@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { WarningGlyph } from "./AuthError";
 
 const COOLDOWN_SECONDS = 60;
 const FAILED = "We couldn't send the email just now. Please try again in a minute.";
@@ -46,7 +47,8 @@ function ResendVerification({ email }) {
   const sent = !!message && !failed;
   return (
     <div className="flex flex-col gap-1">
-      <p role="status" className="text-xs leading-relaxed">
+      <p role="status" className="front-text flex">
+        {failed && <WarningGlyph />}
         {message || "Didn't get the email? Check spam, or we can send it again."}
       </p>
       <button
@@ -54,7 +56,7 @@ function ResendVerification({ email }) {
         onClick={send}
         disabled={sending || wait > 0}
         // while it waits it is plain text to read, not a link
-        className={`self-start text-xs py-3 -my-1${sending || wait > 0 ? "" : " underline"}`}
+        className={`front-text self-start py-3 -my-1${sending || wait > 0 ? "" : " underline"}`}
         style={{ minHeight: 44 }}
       >
         {sending ? "Sending…" : sent && wait > 0 ? `Send again in ${clock(wait)}` : "Send the email again"}

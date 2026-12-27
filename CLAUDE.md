@@ -128,6 +128,7 @@ The app follows `docs/DESIGN.md`.
 
 - Lavender gradient `#7C6BAE` → `#9B8EC4` → `#C4A8C0`
 - No panels: on the signed-out screens, content sits directly on the gradient.
+- Text on the gradient is white by the owner's decision; it does not meet 4.5:1 everywhere, so keep it large, 600 or heavier, and never smaller than 15.
 - Playfair Display for headings, Lato for body
 - Primary action: white pill, `#7C6BAE` bold text
 - **Never red.** Destructive actions use plum `#5A3A60` on a white pill

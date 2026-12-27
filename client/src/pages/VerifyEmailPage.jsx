@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
+import AuthError from "../components/AuthError";
 import { useAuth } from "../hooks/useAuth";
 
 function VerifyEmailPage() {
@@ -55,22 +56,22 @@ function VerifyEmailPage() {
         <div className="w-full flex flex-col gap-3">
           {status === "verifying" && (
             <div className="flex items-center gap-3">
-              <div className="w-4 h-4 rounded-full border-2 animate-spin flex-shrink-0" style={{ borderColor: "rgba(28,27,34,0.3)", borderTopColor: "#1C1B22" }} />
-              <p className="text-sm">Verifying your email...</p>
+              <div className="w-4 h-4 rounded-full border-2 animate-spin flex-shrink-0" style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }} />
+              <p className="front-text">Verifying your email...</p>
             </div>
           )}
 
           {status === "success" && (
             <>
               <p className="front-title">Email verified!</p>
-              <p className="text-xs">Taking you to your dashboard...</p>
+              <p className="front-text">Taking you to your dashboard...</p>
             </>
           )}
 
           {(status === "error" || status === "invalid") && (
             <>
               <p className="front-title">Verification failed</p>
-              <p className="text-xs">{error || "This link is missing or invalid."}</p>
+              <AuthError message={error || "This link is missing or invalid."} />
               <button
                 onClick={() => navigate("/login")}
                 className="w-full py-2 rounded-full bg-white font-bold text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"

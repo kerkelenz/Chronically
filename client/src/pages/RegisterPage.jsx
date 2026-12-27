@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import AuthError from "../components/AuthError";
 import ResendVerification from "../components/ResendVerification";
 
 function RegisterPage() {
@@ -155,7 +156,7 @@ function RegisterPage() {
           {submitted ? (
             <>
               <p className="front-title">Check your email</p>
-              <p className="text-xs leading-relaxed">
+              <p className="front-text">
                 {emailFailedMessage || (
                   <>We sent a verification link to <span className="font-bold">{email.trim().toLowerCase()}</span>. Click it to activate your account.</>
                 )}
@@ -193,7 +194,7 @@ function RegisterPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 className="front-field w-full rounded-lg text-sm"
               />
-              {error && <p className="text-xs">{error}</p>}
+              <AuthError message={error} />
               <button
                 type="submit"
                 disabled={loading}
@@ -220,13 +221,13 @@ function RegisterPage() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <p className="text-xs text-center">
+          <p className="front-text text-center">
             Already have an account?{" "}
             <Link to="/login" className="underline">
               Log in
             </Link>
           </p>
-          <p className="text-xs text-center">
+          <p className="front-text text-center">
             <a href="/privacy" className="underline">Privacy Policy</a>
             <span className="mx-2">·</span>
             <a href="/terms" className="underline">Terms of Service</a>

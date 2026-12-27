@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
+import AuthError from "../components/AuthError";
 
 function ResetPasswordPage() {
   const navigate = useNavigate();
@@ -72,15 +73,13 @@ function ResetPasswordPage() {
         <div className="w-full flex flex-col gap-3 mt-2">
           {validating ? (
             <div className="flex items-center gap-3">
-              <div className="w-4 h-4 rounded-full border-2 animate-spin flex-shrink-0" style={{ borderColor: "rgba(28,27,34,0.3)", borderTopColor: "#1C1B22" }} />
-              <p className="text-sm">Checking link...</p>
+              <div className="w-4 h-4 rounded-full border-2 animate-spin flex-shrink-0" style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "white" }} />
+              <p className="front-text">Checking link...</p>
             </div>
           ) : !token || tokenError ? (
             <>
               <p className="front-title">Link expired</p>
-              <p className="text-xs">
-                {tokenError || "This reset link is missing or malformed."}
-              </p>
+              <AuthError message={tokenError || "This reset link is missing or malformed."} />
               <button
                 onClick={() => navigate("/login")}
                 className="w-full py-2 rounded-full bg-white font-bold text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
@@ -92,7 +91,7 @@ function ResetPasswordPage() {
           ) : success ? (
             <>
               <p className="front-title">Password updated</p>
-              <p className="text-xs leading-relaxed">Your password has been reset.</p>
+              <p className="front-text">Your password has been reset.</p>
               <button
                 onClick={() => navigate("/login")}
                 className="w-full py-2 rounded-full bg-white font-bold text-sm mt-1 hover:scale-105 transition-all duration-200 shockwave-btn"
@@ -118,7 +117,7 @@ function ResetPasswordPage() {
                 onChange={(e) => setConfirm(e.target.value)}
                 className="front-field w-full rounded-lg text-sm"
               />
-              {error && <p className="text-xs">{error}</p>}
+              <AuthError message={error} />
               <button
                 type="submit"
                 disabled={loading}
