@@ -148,6 +148,8 @@ Mobile respects the system text size. Never disable font scaling; let rows grow.
 
 Each exists once per platform, in `client/src/ui/` and `mobile/components/ui/`.
 
+Mobile styles are plain React Native style objects. NativeWind is not used and must not be reintroduced: it drops function styles on `Pressable`, so on a device buttons lose their fill and height. `check-in-app-style.mjs` fails if it comes back.
+
 - **Screen.** `bg` background, safe areas, 16 padding, 14 gap. Scrolls.
 - **LargeTitle.** Optional overline above, optional trailing control (avatar or a round add button). On Today, the logo mark (42 by 44) sits to the left of the date and title, in the title's `ink`. The logo appears on no other in-app screen.
 - **Card.** `card` background, radius 20, padding 16. No border, no shadow.

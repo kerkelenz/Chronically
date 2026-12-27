@@ -12,6 +12,11 @@
  * of files, not of folders, so a new screen is checked unless someone decides
  * otherwise here.
  *
+ * It also keeps NativeWind out of the phone app. NativeWind replaces Pressable
+ * and drops a `style` given as a function, which is how every pressable in the
+ * kit is styled, so on a device buttons lose their fill and height. Jest never
+ * loads it, so no test can see that.
+ *
  *   node .github/scripts/check-in-app-style.mjs
  */
 import { readFileSync, readdirSync } from "node:fs";
@@ -68,6 +73,18 @@ for (const file of files) {
     }
   });
 }
+// the config that would load NativeWind, and the prop only it reads (on every
+// phone file: the auth screens are not excused from this one)
+for (const file of ["mobile/babel.config.js", "mobile/metro.config.js"]) {
+  readFileSync(resolve(REPO, file), "utf8").split("\n").forEach((line, i) => {
+    if (/nativewind/i.test(line)) found.push(`${file}:${i + 1}  nativewind  ${line.trim().slice(0, 90)}`);
+  });
+}
+for (const file of files.filter((f) => f.startsWith("mobile/"))) {
+  readFileSync(resolve(REPO, file), "utf8").split("\n").forEach((line, i) => {
+    if (/\bclassName\s*=/.test(line)) found.push(`${file}:${i + 1}  className  ${line.trim().slice(0, 90)}`);
+  });
+}
 // an entry for a file that is gone would quietly excuse the next one of that name
 const stale = ALLOWED.filter((f) => !files.includes(f));
 
@@ -75,7 +92,7 @@ console.log(`  ${files.length} files checked, ${ALLOWED.length} allowed to keep 
 for (const f of found) console.log(`  FAIL  ${f}`);
 for (const f of stale) console.log(`  FAIL  ${f} is on the allow-list but does not exist`);
 if (found.length || stale.length) {
-  console.log("\n  use the tokens in theme/tokens.js and the ui/ kits (docs/DESIGN.md)");
+  console.log("\n  use the tokens in theme/tokens.js and the ui/ kits, and plain style objects on the phone (docs/DESIGN.md)");
   process.exit(1);
 }
-console.log("  no in-app file sets its own colours or fonts");
+console.log("  no in-app file sets its own colours or fonts, and the phone app has no NativeWind");
