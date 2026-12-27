@@ -33,7 +33,7 @@ const QUESTIONS = {
   anxiety: "How is your anxiety right now?",
   appetite: "How is your appetite right now?",
 };
-const MOOD_NOTE = "Mood is the one question every check-in needs. Everything after it can be skipped.";
+const MOOD_NOTE = "Mood needs an answer. Everything after it can be skipped.";
 
 // best (5) first; the level drives the five-bar glyph
 const optionsFor = (metric) =>

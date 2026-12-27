@@ -93,7 +93,7 @@ describe("check-in: skipping the optional answers", () => {
     await noPain();
     await question("How is your mood right now?");
     expect(screen.queryByRole("button", { name: /^Skip/ })).toBeNull();
-    expect(screen.getByText("Mood is the one question every check-in needs. Everything after it can be skipped.")).toBeTruthy();
+    expect(screen.getByText("Mood needs an answer. Everything after it can be skipped.")).toBeTruthy();
   });
 });
 
