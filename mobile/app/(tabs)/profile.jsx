@@ -17,6 +17,7 @@ import TipsOverlay from "../../components/TipsOverlay";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../lib/api";
 import { openLink } from "../../lib/openLink";
+import { openOverlay } from "../../lib/overlayStack";
 import { registerForPushNotifications, getPermissionState } from "../../lib/pushNotifications";
 import { setPushDeclined } from "../../lib/storage";
 import { useScreenTips, useTipsState, resetTips } from "../../lib/tipsStore";
@@ -174,6 +175,13 @@ export default function ProfileScreen() {
 
   // ── First-visit tips ──────────────────────────────────────────────────────
   const tipScroll = useTipScroll();
+  // a tab keeps its scroll position; Profile always opens at its top
+  useFocusEffect(
+    useCallback(() => {
+      tipScroll.scrollRef.current?.scrollTo({ y: 0, animated: false });
+      tipScroll.offsetRef.current = 0;
+    }, [tipScroll]),
+  );
   const [showWelcome, setShowWelcome] = useState(false);
   const tips = useScreenTips("profile", {
     blocked: showTracking || showWeather || showDeleteModal || showFeedback || showWelcome,
@@ -200,17 +208,24 @@ export default function ProfileScreen() {
 
   async function handlePickPhoto() {
     setAvatarError("");
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      setAvatarError("Photo access is needed to choose a picture.");
-      return;
+    // the permission question and the photo library are the system's own
+    const closed = openOverlay();
+    let result;
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setAvatarError("Photo access is needed to choose a picture.");
+        return;
+      }
+      result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: "images",
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 1,
+      });
+    } finally {
+      closed();
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: "images",
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1,
-    });
     if (result.canceled) return;
 
     setSavingAvatar(true);

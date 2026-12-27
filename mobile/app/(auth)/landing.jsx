@@ -48,12 +48,14 @@ export default function LandingScreen() {
       <View style={styles.footer}>
         <TouchableOpacity
           onPress={() => openLink("https://mychronically.app/privacy")}
+          hitSlop={{ top: 14, bottom: 14 }}
         >
           <Text style={styles.footerLink}>Privacy Policy</Text>
         </TouchableOpacity>
         <Text style={styles.footerDot}>·</Text>
         <TouchableOpacity
           onPress={() => openLink("https://mychronically.app/terms")}
+          hitSlop={{ top: 14, bottom: 14 }}
         >
           <Text style={styles.footerLink}>Terms of Service</Text>
         </TouchableOpacity>

@@ -100,6 +100,8 @@ function DayCell({ date, initial, summary, isSelected, isToday, isFuture, onSele
   return (
     <Pressable
       onPress={() => onSelect(date)}
+      // seven to a row: on a 375 phone a day is 43 wide, and this takes in the gaps
+      hitSlop={{ left: 1, right: 1 }}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: isSelected }}

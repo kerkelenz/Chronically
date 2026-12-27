@@ -876,17 +876,16 @@ export default function SpoonCenterScreen() {
                   {isToday ? "How did today actually go?" : "How did this day actually go?"}
                 </Text>
                 <Text style={[textStyle("caption"), { color: c.ink2, marginTop: space[1] }]}>One tap is enough. Only you see this.</Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3], marginTop: space[5] }}>
+                <View style={{ gap: space[3], marginTop: space[5] }}>
                   {REFLECTION_CHOICES.map((choice) => (
-                    <View key={choice.value} style={{ flexGrow: 1, flexBasis: 0, minWidth: 96 }}>
-                      <Button
-                        kind="soft"
-                        fill
-                        label={choice.label}
-                        pressed={day.reflection === choice.value}
-                        onPress={() => pickReflection(choice.value)}
-                      />
-                    </View>
+                    <Button
+                      key={choice.value}
+                      kind="soft"
+                      fill
+                      label={choice.label}
+                      pressed={day.reflection === choice.value}
+                      onPress={() => pickReflection(choice.value)}
+                    />
                   ))}
                 </View>
                 {day.reflection ? (

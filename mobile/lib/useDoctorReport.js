@@ -5,6 +5,7 @@ import * as Sharing from "expo-sharing";
 import { prepareDoctorReport } from "./exportReport";
 import { loadReportPrefs, prefsToOptions } from "./reportPrefs";
 import { track } from "./analytics";
+import { openOverlay, openSystemOverlay } from "./overlayStack";
 import { localToday } from "../theme/flareHelpers";
 
 // The doctor-report export, in one place: the busy flag, the quiet failure
@@ -40,6 +41,9 @@ export function useDoctorReport({ username }) {
       busy.current = true;
       setExporting(true);
       setExportError(null);
+      // the share sheet can come up on whichever screen is open by then, so no
+      // first-visit tip starts from here until it has gone
+      const prepared = openOverlay();
       try {
         const opts = options ?? prefsToOptions(await loadReportPrefs(), localToday());
         // fetch → compute → build → print, in lib/exportReport.js
@@ -55,6 +59,8 @@ export function useDoctorReport({ username }) {
         track("report_exported");
 
         if (await Sharing.isAvailableAsync()) {
+          const shared = openSystemOverlay();
+          prepared();
           try {
             await Sharing.shareAsync(shareUri, {
               mimeType: "application/pdf",
@@ -65,14 +71,18 @@ export function useDoctorReport({ username }) {
             // a genuine share failure (not a user cancel) — surface it quietly
             console.error("Share failed:", shareErr);
             setExportError("Could not open the share sheet. Please try again.");
+          } finally {
+            shared();
           }
         } else {
-          Alert.alert("Report ready", "Sharing isn't available on this device.");
+          const read = openSystemOverlay();
+          Alert.alert("Report ready", "Sharing isn't available on this device.", [{ text: "OK", onPress: read }]);
         }
       } catch (err) {
         console.error("Export failed:", err);
         setExportError("Could not generate report. Please try again.");
       } finally {
+        prepared();
         // harmless backstop — already cleared after generation on the happy path
         setExporting(false);
         busy.current = false;

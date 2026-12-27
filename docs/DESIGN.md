@@ -44,7 +44,7 @@ Unchanged from before: copy is warm, brief, never salesy, never guilt-driven; no
 
 ### The wash
 
-The brand gradient `#7C6BAE` → `#9B8EC4` → `#C4A8C0` (left to right, at 0, 55% and 100%, angled 105°) across the top 430px of a main screen, under a veil of `bg` that thickens until the gradient is gone: 42% at the top, 62% at 170px, 100% at 430px in light; 92%, 96% and 100% in dark, so a card stays lighter than the wash behind it. It scrolls away with the content and is decorative only. Main destinations have it; the check-in, sheets and dialogs do not. Every value is `wash` in `theme/tokens.js`.
+The brand gradient `#7C6BAE` → `#9B8EC4` → `#C4A8C0` (left to right, at 0, 55% and 100%, angled 105°) across the top 430px of a main screen, under a veil of `bg` that thickens until the gradient is gone: 42% at the top, 62% at 170px, 100% at 430px in light; 92%, 96% and 100% in dark, so a card stays lighter than the wash behind it. It is decorative only. On mobile it belongs to the screen, not the content: it stays still while content scrolls over it. On the web it scrolls away with the page. Main destinations have it; the check-in, sheets and dialogs do not. Every value is `wash` in `theme/tokens.js`.
 
 Measured against the darkest point (`#AEA4CD` light, `#191521` dark) and the 170px point (`#C6BFDC`, `#14121B`):
 
@@ -150,7 +150,7 @@ Each exists once per platform, in `client/src/ui/` and `mobile/components/ui/`.
 
 Mobile styles are plain React Native style objects. NativeWind is not used and must not be reintroduced: it drops function styles on `Pressable`, so on a device buttons lose their fill and height. `check-in-app-style.mjs` fails if it comes back.
 
-- **Screen.** `bg` background, safe areas, 16 padding, 14 gap. Scrolls.
+- **Screen.** `bg` background, safe areas, 16 padding, 14 gap. Scrolls. On mobile the scrolling area starts below the top safe area, so nothing passes behind the clock.
 - **LargeTitle.** Optional overline above, optional trailing control (avatar or a round add button). On Today, the logo mark (42 by 44) sits to the left of the date and title, in the title's `ink`. The logo appears on no other in-app screen.
 - **Card.** `card` background, radius 20, padding 16. No border, no shadow.
 - **ListGroup and ListRow.** A card with zero vertical padding holding rows divided by hairlines. A row has a label, an optional value in `ink2`, and an optional chevron in `control`. The whole row is the tap target.
@@ -166,7 +166,7 @@ Mobile styles are plain React Native style objects. NativeWind is not used and m
 - **PillButton.** 44 tall, radius 22, for row actions: Take, Log a dose, Open, Call.
 - **SegmentedControl.** Trough in `segment`, selected thumb in `card` with 700 text. Exposes pressed state to assistive tech.
 - **OptionList.** The check-in answer list: rows with a five-bar level glyph, a label, and a 24px radio. Selected: `accent` fill with a white tick, label 700. Unselected ring: 2px `control`. Rows expose radio role and checked state. An option may carry a `sublabel`, a second line under its label.
-- **MetricTile.** Coloured dot and label, value word in `metricValue`, and beside it at the right, bottom-aligned, a seven-bar sparkline where only today's bar takes the metric colour. Bars are 5 wide with a 3 gap (53 in all, never stretched), radius 2.5, `4 + value × 4` tall in a 24 area; a day with no value is 3 tall in `track`. If the word and the bars do not fit side by side, the word wraps above. An absent value shows "—" and no highlighted bar.
+- **MetricTile.** Coloured dot and label, value word in `metricValue`, and beside it at the right, bottom-aligned, a seven-bar sparkline where only today's bar takes the metric colour. Bars are 5 wide with a 3 gap (53 in all, never stretched), radius 2.5, `4 + value × 4` tall in a 24 area; a day with no value is 3 tall in `track`. The word and the bars always share one row: a long word shrinks to fit, to 60% at the least (13px on a 375 phone). Only at accessibility text sizes do the bars go below it. Tiles in a row are the same height, with the value at the bottom. An absent value shows "—" and no highlighted bar.
 - **ProgressBar and Pips.** `track` behind, `accent` in front. Always paired with the same information as text.
 - **Chip.** 32 tall, `accentSoft` fill, `accentSoftInk` text. The outlined kinds (a symptom, a chart series) have a 1px border: `control`, or `accent` when selected.
 - **Sheet.** Slides up over `scrim`. Background `bg`, top radius 24, grabber in `control`. Header row: Cancel (text) left, title centre, Save (text, 700) right. Body is ListGroups. Web shows the same content as a centred dialog 480 wide. `busyLabel` replaces "Saving…" where the action isn't a save.

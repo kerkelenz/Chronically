@@ -56,7 +56,7 @@ test("an ongoing flare runs to today's column; one begun before the window is cl
 
 test("x labels are calendar dates across the window, not row dates", () => {
   const { UNSAFE_root } = draw({ rows: [row("2026-10-01", 21), row("2026-10-09", 29)] });
-  const labels = UNSAFE_root.findAll((n) => n.type === "svg-text" && n.props.textAnchor === "middle").map((n) => n.props.children);
+  const labels = UNSAFE_root.findAll((n) => n.type === "svg-text" && /^[A-Z][a-z]{2} \d/.test(String(n.props.children))).map((n) => n.props.children);
   expect(labels).toEqual(["Sep 10", "Sep 17", "Sep 25", "Oct 2", "Oct 9"]);
 });
 

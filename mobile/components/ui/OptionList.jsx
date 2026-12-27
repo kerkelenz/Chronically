@@ -35,6 +35,7 @@ export default function OptionList({ options, value, onChange, label }) {
         return (
           <Pressable
             key={String(o.value)}
+            accessible
             accessibilityRole="radio"
             accessibilityLabel={o.sublabel ? `${o.label}. ${o.sublabel}` : o.label}
             accessibilityState={{ checked }}

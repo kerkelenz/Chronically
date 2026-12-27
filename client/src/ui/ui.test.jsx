@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,6 +6,7 @@ import {
   Button, SegmentedControl, OptionList, MetricTile, Sheet, ConfirmDialog, Chip, ListRow,
   Screen, LargeTitle, SectionHeading,
 } from ".";
+import { METRIC_LABELS } from "../utils/metricLabels";
 
 describe("Button", () => {
   it("busy disables it and changes its label", () => {
@@ -112,6 +113,37 @@ describe("MetricTile", () => {
     expect(bars).toHaveLength(7);
     expect(bars.every((b) => b.style.background === "var(--c-track)")).toBe(true);
     expect(bars[6].style.height).toBe("3px");
+  });
+
+  // jsdom has no layout: every word is given the width it has in San Francisco
+  // at 20/700 (the longest is "Wonderfully"), in a tile 163 wide
+  describe("the word and the bars share one row", () => {
+    const LONG = { "Very Severe": 111, "Very Light": 94, Moderate: 89, Exhausted: 98, "Barely slept": 109, Wonderfully: 113 };
+    let inner;
+    beforeEach(() => {
+      inner = 163 - 28;
+      vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(() => inner);
+      vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(function () { return LONG[this.textContent] ?? 60; });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const every = Object.entries(METRIC_LABELS).flatMap(([m, l]) => Object.keys(l).map((v) => [l[v], m, Number(v)]));
+    it.each(every)("%s (%s)", (label, metric, value) => {
+      render(<MetricTile metric={metric} value={value} />);
+      expect(screen.getByTestId("metric-value").style.flexWrap).toBe("nowrap");
+      expect(screen.getByRole("img").style.minWidth).toBe("0px"); // or its grid column grows past the screen
+      const word = screen.getByText(label);
+      const drawn = ((LONG[label] ?? 60) * parseFloat(word.style.fontSize)) / 20;
+      expect(drawn).toBeLessThanOrEqual(inner - 53 - 8);
+      if (!LONG[label]) expect(word.style.fontSize).toBe("20px");
+    });
+
+    it("only a tile too narrow for the smallest size puts the bars below", () => {
+      inner = 100;
+      render(<MetricTile metric="sleep" value={5} />);
+      expect(screen.getByTestId("metric-value").style.flexWrap).toBe("wrap");
+      expect(screen.getByText("Wonderfully").style.fontSize).toBe("20px");
+    });
   });
 });
 

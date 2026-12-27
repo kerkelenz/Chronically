@@ -16,13 +16,18 @@ const GAP = 12;
 const GUTTER = 16;
 const CARD_EST_H = 210; // enough to decide above or below before the card lays out
 const TAB_BAR = 64;
+// A Modal is still a child of its screen in React, so its touches would bubble
+// up and count as using the screen.
+const HOLD_TOUCHES = { onStartShouldSetResponder: () => true, onTouchStart: (e) => e.stopPropagation() };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * The first-visit tips for one screen: a scrim with a ringed cut-out around the
  * thing being described, and a small card beside it. It sits in its own
  * Modal, so every tap — the cut-out included — lands on the overlay, never
- * the screen: a tip can't press a button or answer a question. Each tip is
+ * the screen: a tip can't press a button or answer a question. The Modal is up
+ * from the first moment, clear while a tip's place is being measured, so there
+ * is no gap in which the screen underneath still answers. Each tip is
  * marked seen as it shows; "Skip tips" marks the rest of this sequence too.
  * `scroll` is the screen's useTipScroll(), used to bring an anchor into view.
  * `onDone(outcome, unshown)` gets "completed", "skipped", or "empty" when none
@@ -133,7 +138,14 @@ export default function TipsOverlay({ screen, tipsSeen, onDone, scroll, bottomIn
     return () => loop.stop();
   }, [rect, reduced, index, ring, fade]);
 
-  if (!tip || !rect) return null;
+  // nothing drawn yet, or between two tips: still in front, still taking touches
+  if (!tip || !rect) {
+    return (
+      <Modal transparent visible statusBarTranslucent animationType="none" onRequestClose={() => finish("skipped")}>
+        <View testID="tips-waiting" style={StyleSheet.absoluteFill} {...HOLD_TOUCHES} />
+      </Modal>
+    );
+  }
 
   const hole = { x: rect.x - PAD, y: rect.y - PAD, w: rect.width + 2 * PAD, h: rect.height + 2 * PAD };
   const cardW = Math.min(320, W - 2 * GUTTER);
@@ -152,7 +164,7 @@ export default function TipsOverlay({ screen, tipsSeen, onDone, scroll, bottomIn
   return (
     <Modal transparent visible statusBarTranslucent animationType="none" onRequestClose={() => finish("skipped")}>
       {/* full screen and touchable everywhere, so nothing reaches the app */}
-      <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true}>
+      <View style={StyleSheet.absoluteFill} {...HOLD_TOUCHES}>
         <View style={[scrim, { left: 0, top: 0, width: W, height: Math.max(0, hole.y) }]} />
         <View style={[scrim, { left: 0, top: hole.y + hole.h, width: W, height: Math.max(0, H - hole.y - hole.h) }]} />
         <View style={[scrim, { left: 0, top: hole.y, width: Math.max(0, hole.x), height: hole.h }]} />

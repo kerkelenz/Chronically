@@ -53,7 +53,12 @@ export function SwitchRow({ label, sublabel, value, onChange, disabled = false, 
         paddingHorizontal: space[7], paddingVertical: space[2], borderTopWidth: first ? 0 : 1, borderTopColor: c.line,
       }}
     >
-      <Pressable style={{ flex: 1 }} onPress={onPress} disabled={!onPress} accessible={false}>
+      <Pressable
+        style={{ flex: 1, minHeight: size.touch, justifyContent: "center" }}
+        onPress={onPress}
+        disabled={!onPress}
+        accessible={false}
+      >
         <Text style={[textStyle("body"), { color: disabled ? c.ink2 : c.ink }]}>{label}</Text>
         {sublabel ? <Text style={[textStyle("caption"), { color: c.ink2 }]}>{sublabel}</Text> : null}
       </Pressable>

@@ -38,6 +38,7 @@ export default function Chip({
           alignSelf: "flex-start",
           gap: space[2],
           minHeight: 36,
+          minWidth: size.touch,
           paddingHorizontal: space[5],
           borderRadius: 18,
           borderWidth: 1,
@@ -75,8 +76,10 @@ export default function Chip({
           hitSlop={{ top: 4, bottom: 4 }}
           style={({ pressed }) => ({
             minHeight: 36,
+            minWidth: size.touch,
             flexDirection: "row",
             alignItems: "center",
+            justifyContent: "center",
             gap: space[1],
             paddingLeft: space[5],
             paddingRight: onRemove ? space[1] : space[5],
@@ -91,7 +94,7 @@ export default function Chip({
             accessibilityRole="button"
             accessibilityLabel={removeLabel ?? `Remove ${label}`}
             onPress={onRemove}
-            hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 12 }}
             style={{ width: 28, height: 36, alignItems: "center", justifyContent: "center", paddingRight: space[2] }}
           >
             <Ionicons name="close" size={13} color={selected ? c.accentSoftInk : c.ink2} />
@@ -111,6 +114,8 @@ export default function Chip({
         hitSlop={{ top: (size.touch - size.chip) / 2, bottom: (size.touch - size.chip) / 2 }}
         style={({ pressed }) => ({
           minHeight: size.chip,
+          minWidth: size.touch,
+          alignItems: "center",
           justifyContent: "center",
           alignSelf: "flex-start",
           paddingHorizontal: space[5],

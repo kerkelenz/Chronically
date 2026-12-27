@@ -2,6 +2,7 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Path, Circle, Line, Text as SvgText } from "react-native-svg";
 import { catmullRomPath } from "../lib/curve";
+import { dateLabelPlace } from "../lib/chartLabels";
 import { useTheme } from "../theme/useTheme";
 
 const CHART_HEIGHT = 200;
@@ -110,11 +111,10 @@ export default function AdherenceLineChart({ data, width }) {
         {labelIndices.map((i) => (
           <SvgText
             key={i}
-            x={xFn(i)}
+            {...dateLabelPlace(xFn(i), formatShortDate(data[i].date), width)}
             y={height - 4}
             fontSize={11}
             fill={c.ink2}
-            textAnchor="middle"
           >
             {formatShortDate(data[i].date)}
           </SvgText>

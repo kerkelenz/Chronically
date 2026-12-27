@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { View, Text, StyleSheet, PanResponder, Pressable, ScrollView } from "react-native";
 import Svg, { Path, Circle, Line, Rect, Text as SvgText } from "react-native-svg";
 import { catmullRomPath } from "../lib/curve";
+import { dateLabelPlace } from "../lib/chartLabels";
 import { METRIC_LABELS } from "../theme/metrics";
 import { flareDay } from "../theme/flareHelpers";
 import { axisTicks, clusterMarkers, annotationSummary } from "../theme/trendHelpers";
@@ -302,11 +303,10 @@ export default function MetricsLineChart({ data, width, win, bands = [], markers
           {xLabels.map((t) => (
             <SvgText
               key={t.idx}
-              x={t.x}
+              {...dateLabelPlace(t.x, t.label, width)}
               y={height - 4}
               fontSize={11}
               fill={c.ink2}
-              textAnchor="middle"
             >
               {t.label}
             </SvgText>

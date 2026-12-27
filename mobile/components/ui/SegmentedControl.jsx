@@ -29,6 +29,8 @@ export default function SegmentedControl({ options, value, onChange, label }) {
             accessibilityHint={label}
             accessibilityState={{ selected }}
             onPress={() => onChange?.(o.value)}
+            // the trough's padding is part of the target: 38 drawn, 44 to touch
+            hitSlop={{ top: 3, bottom: 3 }}
             style={{
               flex: 1,
               borderRadius: radius.segmentThumb,

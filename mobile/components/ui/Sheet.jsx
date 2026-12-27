@@ -34,19 +34,27 @@ export default function Sheet({
       statusBarTranslucent
       onRequestClose={onCancel}
     >
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+      <View style={{ flex: 1 }}>
         <Pressable
           accessible={false}
           importantForAccessibility="no"
           onPress={onCancel}
           style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}
         />
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} pointerEvents="box-none">
+        {/* fills the screen below the status bar, so what the keyboard takes
+            comes off the card and its body scrolls, instead of pushing the
+            header off the top */}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          pointerEvents="box-none"
+          style={{ flex: 1, marginTop: insets.top, justifyContent: "flex-end" }}
+        >
           <View
             accessibilityViewIsModal
             style={{
               // a share of the window, so the header (and Save) never leaves the screen
               maxHeight: height * 0.92 - insets.top,
+              flexShrink: 1,
               backgroundColor: c.bg,
               borderTopLeftRadius: radius.sheet,
               borderTopRightRadius: radius.sheet,
@@ -92,7 +100,7 @@ export default function Sheet({
             ) : null}
             <ScrollView
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ paddingHorizontal: space[7], paddingBottom: insets.bottom + space[7], gap: space.gap }}
+              contentContainerStyle={{ paddingHorizontal: space[7], paddingBottom: insets.bottom + space[8], gap: space.gap }}
             >
               {children}
             </ScrollView>

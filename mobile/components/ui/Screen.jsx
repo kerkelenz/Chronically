@@ -2,11 +2,13 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "re
 import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme, washLayers } from "../../theme/useTheme";
+import { noteScreenTouch } from "../../lib/overlayStack";
 
 /**
  * The brand gradient across the top of a main screen, under a veil of `bg`
  * that thickens until it is gone (docs/DESIGN.md, The wash). Decorative: hidden
- * from assistive tech, takes no touches. It runs up under the status bar.
+ * from assistive tech, takes no touches. It belongs to the screen, not to the
+ * scrolling content: it runs up under the status bar and never moves.
  */
 function Wash() {
   const { scheme } = useTheme();
@@ -38,16 +40,22 @@ function Wash() {
  * avoids the keyboard, so a field near the bottom and the footer stay in view:
  * iOS needs padding, Android resizes the window itself.
  *
- * `wash` puts the wash behind the top of the content, scrolling away with it.
- * The screen then pads its own top inset, so the wash can reach the very top.
+ * `wash` draws the wash behind everything, fixed.
+ *
+ * The scrolling area starts below the top safe area and is clipped there, so
+ * content never passes behind the clock. The strip above it shows what the
+ * screen has at that point: the top of the wash, or `bg`.
+ *
+ * Any touch on the screen is noted, so a first-visit tip never arrives after
+ * someone has started using it (lib/tipsStore.js).
  */
 export default function Screen({ children, scroll = true, scrollRef, onScroll, refreshControl, footer, wash = false }) {
   const { c, space } = useTheme();
-  const insets = useSafeAreaInsets();
-  const content = { padding: space.screen, gap: space.gap, ...(wash ? { paddingTop: space.screen + insets.top } : null) };
+  const content = { padding: space.screen, gap: space.gap };
   const body = scroll ? (
     <ScrollView
       ref={scrollRef}
+      style={{ overflow: "hidden" }}
       onScroll={onScroll}
       scrollEventThrottle={onScroll ? 16 : undefined}
       refreshControl={refreshControl}
@@ -55,33 +63,25 @@ export default function Screen({ children, scroll = true, scrollRef, onScroll, r
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={footer ? "interactive" : undefined}
     >
-      {wash ? <Wash /> : null}
       {children}
     </ScrollView>
   ) : (
-    <View style={[{ flex: 1 }, content]}>
-      {wash ? <Wash /> : null}
-      {children}
-    </View>
+    <View style={[{ flex: 1 }, content]}>{children}</View>
   );
-  // with the wash the content pads the top inset itself (above), so the wash can run under the status bar
-  const top = wash ? [] : ["top"];
 
-  if (!footer) {
-    return (
-      <SafeAreaView edges={[...top, "left", "right"]} style={{ flex: 1, backgroundColor: c.bg }}>
-        {body}
-      </SafeAreaView>
-    );
-  }
   return (
-    <SafeAreaView edges={[...top, "left", "right", "bottom"]} style={{ flex: 1, backgroundColor: c.bg }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        {body}
-        <View style={{ paddingHorizontal: space.screen, paddingTop: space[3], paddingBottom: space[5], gap: space[2] }}>
-          {footer}
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <View testID="screen" style={{ flex: 1, backgroundColor: c.bg, overflow: "hidden" }} onTouchStart={noteScreenTouch}>
+      {wash ? <Wash /> : null}
+      <SafeAreaView edges={footer ? ["top", "left", "right", "bottom"] : ["top", "left", "right"]} style={{ flex: 1 }}>
+        {footer ? (
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+            {body}
+            <View style={{ paddingHorizontal: space.screen, paddingTop: space[3], paddingBottom: space[5], gap: space[2] }}>
+              {footer}
+            </View>
+          </KeyboardAvoidingView>
+        ) : body}
+      </SafeAreaView>
+    </View>
   );
 }

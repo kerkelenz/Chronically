@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 import api from "./api";
-import { useOverlayCount } from "./overlayStack";
+import { subscribeScreenTouch, useOverlayCount } from "./overlayStack";
 import { useMountedAnchors } from "./tipAnchors";
 import { tipsToShow, withTipsMarked } from "../theme/tips";
 
@@ -77,7 +77,9 @@ const SETTLE_MS = 600;
  * Whether a screen's tips should be on screen now. A sequence starts when the
  * store is ready, the account is enrolled, at least one unseen tip's anchor is
  * mounted, the screen is focused, nothing on it is `blocked`, no kit sheet is
- * open, and 600 ms have passed with all of that true. Each tip is marked as it
+ * open, and 600 ms have passed with all of that true. A touch on the screen
+ * before then means someone has started using it, so no tip starts for the rest
+ * of that visit: one never lands on top of what they were doing. Each tip is marked as it
  * shows, so an interrupted sequence picks up later with whatever wasn't shown.
  * Tips whose feature appears later (the dials after a first check-in) start a
  * new, shorter sequence then. Tips that couldn't be shown on this screen size
@@ -91,13 +93,16 @@ export function useScreenTips(screen, { blocked = false } = {}) {
   const [showing, setShowing] = useState(false);
   const [held, setHeld] = useState(() => new Set());
   const offered = useRef([]);
+  const touched = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
       setShowing(false);
       setHeld(new Set());
-      return () => setFocused(false);
+      touched.current = false;
+      const unsubscribe = subscribeScreenTouch(() => { touched.current = true; });
+      return () => { unsubscribe(); setFocused(false); };
     }, []),
   );
 
@@ -110,6 +115,7 @@ export function useScreenTips(screen, { blocked = false } = {}) {
   useEffect(() => {
     if (showing || !clear || !pendingKey) return undefined;
     const t = setTimeout(() => {
+      if (touched.current) return;
       offered.current = pendingKey.split(",");
       setShowing(true);
     }, SETTLE_MS);
