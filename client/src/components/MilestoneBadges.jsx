@@ -5,8 +5,9 @@ import { radius, space } from "../theme/tokens";
 
 /**
  * The milestones so far, as pills. One not reached yet keeps its lock and sits
- * on the plain background, so the colour is never the only difference. The mobile
- * twin is mobile/components/MilestoneBadges.jsx.
+ * on the plain background, so the colour is never the only difference. The name
+ * sits over the days, which keeps a pill narrow enough for two to share a row
+ * on a phone. The mobile twin is mobile/components/MilestoneBadges.jsx.
  */
 export default function MilestoneBadges({ milestones }) {
   const earned = new Set(milestones || []);
@@ -25,14 +26,16 @@ export default function MilestoneBadges({ milestones }) {
             <div
               key={m}
               style={{
-                display: "flex", alignItems: "center", gap: space[2], minHeight: 36, boxSizing: "border-box",
+                display: "flex", alignItems: "center", gap: space[2], minHeight: 44, boxSizing: "border-box",
                 padding: `${space[1]}px ${space[5]}px ${space[1]}px ${space[1]}px`,
                 borderRadius: radius.pill, background: got ? c("accentSoft") : c("bg"),
               }}
             >
               <Badge days={m} earned={got} size={28} />
-              <span style={{ ...textStyle("caption"), color, fontWeight: 700 }}>{MILESTONE_META[m].name}</span>
-              <span style={{ ...textStyle("caption"), color }}>{m} days</span>
+              <span style={{ display: "flex", flexDirection: "column" }}>
+                <span style={{ ...textStyle("caption"), color, fontWeight: 700 }}>{MILESTONE_META[m].name}</span>
+                <span style={{ ...textStyle("caption"), color }}>{m} days</span>
+              </span>
             </div>
           );
         })}

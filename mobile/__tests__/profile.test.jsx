@@ -1,5 +1,5 @@
 import { render, renderHook, screen, fireEvent, waitFor, act } from "@testing-library/react-native";
-import { Linking, StyleSheet } from "react-native";
+import { AppState, Linking, StyleSheet } from "react-native";
 import ProfileScreen from "../app/(tabs)/profile";
 import NotificationPrimer from "../components/NotificationPrimer";
 import api from "../lib/api";
@@ -136,6 +136,18 @@ describe("Profile: notifications", () => {
     press("Open system settings");
     expect(Linking.openSettings).toHaveBeenCalledTimes(3);
     expect(api.put).not.toHaveBeenCalled();
+  });
+
+  test("back from the system settings with notifications allowed, the row says so", async () => {
+    mockPush.state = "blocked";
+    const listen = jest.spyOn(AppState, "addEventListener").mockReturnValue({ remove: jest.fn() });
+    await open();
+    expect(screen.getByText("Turned off in system settings — tap to open them.")).toBeTruthy();
+    mockPush.state = "granted";
+    const onChange = listen.mock.calls.filter(([event]) => event === "change").map(([, fn]) => fn);
+    await act(async () => onChange.forEach((fn) => fn("active")));
+    expect(screen.getByText("Reminders for medications and check-ins.")).toBeTruthy();
+    expect(sw("Notifications").props.value).toBe(true);
   });
 
   test("a choice saves as it is flipped", async () => {

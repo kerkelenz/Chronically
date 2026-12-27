@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { ActivityIndicator, AppState, KeyboardAvoidingView, Linking, Platform, Text, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import {
@@ -77,13 +77,20 @@ export default function ProfileScreen() {
     setPrefs({ ...DEFAULT_PREFS, ...(user?.notificationPrefs || {}) });
   }, [user?.notificationPrefs]);
 
-  useEffect(() => {
-    let active = true;
-    getPermissionState().then((s) => active && setPermission(s));
-    return () => {
-      active = false;
-    };
-  }, []);
+  // Read on every visit and every return to the app: the permission can change
+  // in the system settings while this screen stays open behind them.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      const read = () => getPermissionState().then((s) => active && setPermission(s));
+      read();
+      const sub = AppState.addEventListener("change", (state) => { if (state === "active") read(); });
+      return () => {
+        active = false;
+        sub.remove();
+      };
+    }, []),
+  );
 
   // Preferences are stored server-side (the scheduler reads them), so a failed
   // save has to roll the switch back rather than lie about the new state.

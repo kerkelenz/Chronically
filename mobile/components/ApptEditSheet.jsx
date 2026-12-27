@@ -65,12 +65,15 @@ export default function ApptEditSheet({
       error={error || undefined}
     >
       {saved.length > 0 ? (
-        <OptionList
-          label="Doctor"
-          options={[...saved.map((d) => ({ value: d.id, label: d.name })), { value: SOMEONE_ELSE, label: "Someone else" }]}
-          value={chosen ? chosen.id : showFields ? SOMEONE_ELSE : null}
-          onChange={choose}
-        />
+        <View style={{ gap: space[2] }}>
+          <Text style={[textStyle("overline"), { color: c.onBg2, paddingHorizontal: space[7] }]}>Doctor</Text>
+          <OptionList
+            label="Doctor"
+            options={[...saved.map((d) => ({ value: d.id, label: d.name })), { value: SOMEONE_ELSE, label: "Someone else" }]}
+            value={chosen ? chosen.id : showFields ? SOMEONE_ELSE : null}
+            onChange={choose}
+          />
+        </View>
       ) : null}
       {showFields ? (
         <ListGroup label={saved.length === 0 ? "Doctor" : undefined}>

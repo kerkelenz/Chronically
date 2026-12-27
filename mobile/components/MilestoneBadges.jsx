@@ -5,8 +5,9 @@ import { useTheme, textStyle } from "../theme/useTheme";
 
 /**
  * The milestones so far, as pills. One not reached yet keeps its lock and sits
- * on the plain background, so the colour is never the only difference. The web
- * twin is client/src/components/MilestoneBadges.jsx.
+ * on the plain background, so the colour is never the only difference. The name
+ * sits over the days, which keeps a pill narrow enough for two to share a row
+ * on a phone. The web twin is client/src/components/MilestoneBadges.jsx.
  */
 export default function MilestoneBadges({ milestones }) {
   const { c, radius, space } = useTheme();
@@ -26,14 +27,16 @@ export default function MilestoneBadges({ milestones }) {
             <View
               key={m}
               style={{
-                flexDirection: "row", alignItems: "center", gap: space[2], minHeight: 36,
+                flexDirection: "row", alignItems: "center", gap: space[2], minHeight: 44,
                 paddingLeft: space[1], paddingRight: space[5], paddingVertical: space[1],
                 borderRadius: radius.pill, backgroundColor: got ? c.accentSoft : c.bg,
               }}
             >
               <Badge days={m} earned={got} size={28} />
-              <Text style={[textStyle("caption"), { color, fontWeight: "700" }]}>{MILESTONE_META[m].name}</Text>
-              <Text style={[textStyle("caption"), { color }]}>{m} days</Text>
+              <View style={{ flexShrink: 1 }}>
+                <Text style={[textStyle("caption"), { color, fontWeight: "700" }]}>{MILESTONE_META[m].name}</Text>
+                <Text style={[textStyle("caption"), { color }]}>{m} days</Text>
+              </View>
             </View>
           );
         })}
